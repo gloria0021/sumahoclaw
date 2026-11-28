@@ -965,7 +965,8 @@ function release(p) {
   held.chat = held.chat.map((pair) => {
     if (!pair || !pair.includes(id)) return pair;
     const q = people.get(pair.find((v) => v !== id));
-    if (q) { q.chat = null; q.until = simT; }
+    // 相手は少し見送ってから次へ移る（2 人同時に歩き出すと重なって見える。マスター指摘 2026-11-28）
+    if (q) { q.chat = null; q.until = simT + (q.place === 'chat' ? rand(2.5, 6) : 0); }
     return null;
   });
   p.chat = null;

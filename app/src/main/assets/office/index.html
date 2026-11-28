@@ -125,7 +125,9 @@ const PRESETS = [
     head: [0.24, 0.2, 0.2], snout: [0.1, 0.06, 0.04], snoutColor: '#d8dbe0', ears: 'cat', earColor: '#9aa0a8', tail: 'long', eye: '#f2d14a', stripes: '#5f656d' },
 ];
 let FPS = 60;              // 描く回数の上限（電池のため。試作で 30 / 60 / 上限なし を比べる）
-const WALK_SPEED = 2.6;    // 1 秒に進むマス
+const WALK_SPEED = 2.6;    // 1 秒に進むマス（作業に向かうとき）
+const STROLL_SPEED = WALK_SPEED / 2;   // 手が空いているときの歩き（マスター指定 2026-11-28: 仕事に向かうとき以外は半分の速さ）
+const CHAT_QUAD_BACK = 0.35;  // 談笑で、動物が人より外へ下がる分
 const SEATS = 4;           // サイドパネルのエージェントは最大 4 体（MAX_SIDEBAR_AGENTS）
 
 // 決まった乱数（開くたびに同じ部屋）
@@ -833,8 +835,8 @@ const NODES = {
   bs0: V(AISLE.napX, beds[0].stand.z), bs1: V(AISLE.napX, beds[2].stand.z),             // ベッドの足元（2 台で 1 つ）
   ca: V(AISLE.officeX, -6.4),                                                           // 給湯の前の通路
   SL: V(1.5, 2.5), s0: V(SOFA.seats[0], 2.5), s1: V(SOFA.seats[1], 2.5),                // ラウンジ（ソファの前）
-  P1: V(-3.0, -4.6), h10: V(-3.45, -4.6), h11: V(-2.55, -4.6),                         // デスクの島の奥（談笑の場所 1。今の寄りで枠に入る所）
-  P2: V(-2.6, 2.45), h00: V(-3.05, 2.45), h01: V(-2.15, 2.45),                          // デスクの島の手前（談笑の場所 0）
+  P1: V(-3.0, -4.6), h10: V(-3.75, -4.6), h11: V(-2.25, -4.6),                         // デスクの島の奥（談笑の場所 1。今の寄りで枠に入る所）
+  P2: V(-2.6, 2.45), h00: V(-3.35, 2.45), h01: V(-1.85, 2.45),                          // デスクの島の手前（談笑の場所 0）
 };
 desks.forEach((d, i) => (NODES[`d${i}`] = d.stand.clone()));
 COFFEE_X.forEach((x, i) => (NODES[`c${i}`] = V(x, COFFEE_Z)));
@@ -895,7 +897,11 @@ function placeAt(p, spot) {
   } else {
     poseStand(c); const n = NODES[spot.node]; c.root.position.set(n.x, 0, n.z);
     if (spot.kind === 'coffee') c.root.rotation.y = 0;                                    // カウンターを向く
-    else if (spot.kind === 'chat') c.root.rotation.y = spot.side === 0 ? -Math.PI / 2 : Math.PI / 2;   // 向き合う
+    else if (spot.kind === 'chat') {
+      // 向き合う。人どうしで 1.5 マス空け、動物は顔が前に出ているので、さらに外へ下がる（マスター指摘 2026-11-28: 近すぎた）
+      c.root.rotation.y = spot.side === 0 ? -Math.PI / 2 : Math.PI / 2;
+      if (c.kind === 'quad') c.root.position.x += (spot.side === 0 ? -1 : 1) * CHAT_QUAD_BACK;
+    }
   }
   p.place = spot.kind; p.at = spot.node; p.spot = spot; p.walk = null; refreshFurniture();
 }
@@ -920,7 +926,7 @@ function goTo(p, spot, via = []) {
     from = stop;
   }
   if (points.length < 2) { placeAt(p, spot); return arrived(p); }
-  p.walk = { points, nodes, i: 1, target: spot, phase: p.walk?.phase ?? 0 };
+  p.walk = { points, nodes, i: 1, target: spot, phase: p.walk?.phase ?? 0, speed: spot.kind === 'desk' ? WALK_SPEED : STROLL_SPEED };
   p.place = 'walking'; refreshFurniture();
 }
 // 着いたとき: 過ごす時間を決める
@@ -1044,7 +1050,7 @@ function update(dt, t) {
     if (p.walk) {
       const w = p.walk, target = w.points[w.i];
       tmp.subVectors(target, c.root.position); tmp.y = 0;
-      const dist = tmp.length(), step = WALK_SPEED * dt;
+      const dist = tmp.length(), step = w.speed * dt;
       if (dist <= step || reduced) {
         c.root.position.set(target.x, 0, target.z);
         if (++w.i >= w.points.length || reduced) { placeAt(p, w.target); arrived(p); continue; }
@@ -1052,7 +1058,7 @@ function update(dt, t) {
         tmp.multiplyScalar(1 / dist);
         c.root.position.addScaledVector(tmp, step);
         c.root.rotation.y = Math.atan2(-tmp.x, -tmp.z);
-        w.phase += dt * 9;
+        w.phase += dt * 9 * (w.speed / WALK_SPEED);   // ゆっくり歩くときは足の運びもゆっくり
         const s = Math.sin(w.phase) * 0.6;
         c.legs[0].rotation.x = s; c.legs[1].rotation.x = -s; c.arms[0].rotation.x = -s;
         c.arms[1].rotation.x = p.mug ? MUG_ARM : s;   // カップを持っている手は振らない
@@ -1123,7 +1129,7 @@ const anyWalking = () => { for (const p of people.values()) if (p.walk) return t
 let stoppedAt = null;
 function noteStopped() { if (stoppedAt === null) stoppedAt = performance.now(); }
 function advanceWalk(p, seconds) {
-  let left = WALK_SPEED * seconds;
+  let left = p.walk.speed * seconds;
   const w = p.walk, pos = p.c.root.position;
   while (p.walk === w && left > 0) {
     const target = w.points[w.i];

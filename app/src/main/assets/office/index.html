@@ -128,6 +128,7 @@ let FPS = 60;              // 描く回数の上限（電池のため。試作�
 const WALK_SPEED = 2.6;    // 1 秒に進むマス（作業に向かうとき）
 const STROLL_SPEED = WALK_SPEED / 2;   // 手が空いているときの歩き（マスター指定 2026-11-28: 仕事に向かうとき以外は半分の速さ）
 const CHAT_QUAD_BACK = 0.35;  // 談笑で、動物が人より外へ下がる分
+const LANES = [[-0.16, -0.12], [0.16, 0.12], [-0.12, 0.16], [0.12, -0.16]];   // 人ごとの歩く筋のずれ（通路の幅に収まる大きさ）
 const SEATS = 4;           // サイドパネルのエージェントは最大 4 体（MAX_SIDEBAR_AGENTS）
 
 // 決まった乱数（開くたびに同じ部屋）
@@ -889,11 +890,17 @@ function placeAt(p, spot) {
     poseLie(c); c.root.position.copy(beds[p.slot].lie);
     c.root.position.y += c.lieDy; c.root.position.z += c.lieDz; c.root.rotation.y = c.lieRot;
   } else if (spot.kind === 'sofa') {
-    // ソファに座る（ローテーブルの方を向く）。人は手をひざに、動物は前を向いてお座り
-    poseSit(c);
-    if (c.kind === 'quad') c.head.rotation.x = c.longBody ? 0 : -c.body.rotation.x;
-    else c.arms.forEach((a) => (a.rotation.x = 0.35));
-    c.root.position.set(SOFA.seats[spot.seat], SOFA.seatY + c.sitDy, SOFA.seatZ); c.root.rotation.y = Math.PI;
+    if (c.kind === 'quad') {
+      // 動物はソファの上で伏せる（お座りは脚の角度が不自然だった。マスター指摘 2026-11-28）。座面の長い方に体を沿わせ、頭は肘掛けの方へ。
+      // 高さは座面（上面 0.57）に腹が乗るところ（座ったときと同じく、脚の長さ = 0.43 - sitDy で決まる）
+      poseLie(c); if (c.tail) c.tail.visible = true;
+      c.root.position.set(SOFA.seats[spot.seat], SOFA.seatY + c.sitDy, SOFA.seatZ);
+      c.root.rotation.y = spot.seat === 0 ? Math.PI / 2 : -Math.PI / 2;
+    } else {
+      // 人はソファに座る（ローテーブルの方を向き、手をひざに）
+      poseSit(c); c.arms.forEach((a) => (a.rotation.x = 0.35));
+      c.root.position.set(SOFA.seats[spot.seat], SOFA.seatY + c.sitDy, SOFA.seatZ); c.root.rotation.y = Math.PI;
+    }
   } else {
     poseStand(c); const n = NODES[spot.node]; c.root.position.set(n.x, 0, n.z);
     if (spot.kind === 'coffee') c.root.rotation.y = 0;                                    // カウンターを向く
@@ -926,6 +933,9 @@ function goTo(p, spot, via = []) {
     from = stop;
   }
   if (points.length < 2) { placeAt(p, spot); return arrived(p); }
+  // 同じ道を同時に歩いても重ならないよう、人ごとに少し横にずれた所を歩く（最後の点は席そのもの）
+  const lane = LANES[p.slot % LANES.length];
+  for (let k = 1; k < points.length - 1; k++) { points[k].x += lane[0]; points[k].z += lane[1]; }
   p.walk = { points, nodes, i: 1, target: spot, phase: p.walk?.phase ?? 0, speed: spot.kind === 'desk' ? WALK_SPEED : STROLL_SPEED };
   p.place = 'walking'; refreshFurniture();
 }
@@ -989,6 +999,8 @@ function chooseNext(p) {
     held.chat[freeChat] = [p.agent.id, q.agent.id];
     p.chat = { partner: q.agent.id }; q.chat = { partner: p.agent.id };
     goTo(p, spotChat(freeChat, 0)); goTo(q, spotChat(freeChat, 1));
+    // 誘われた方は、少し遅れて歩き出す（同じ所から同じ速さで出て、重なって見えないように。マスター指摘 2026-11-28）
+    if (q.walk) q.walk.wait = rand(1.2, 2.8);
   } else {
     // 通る所を 1 つ選び、ほかの人が立ち止まっていない所で立ち止まる
     const pool = STROLL.filter((n) => n !== p.at);
@@ -1064,7 +1076,9 @@ function update(dt, t) {
   simT += dt;
   for (const p of people.values()) {
     const c = p.c;
-    if (p.walk) {
+    if (p.walk && p.walk.wait > 0) {
+      p.walk.wait -= dt;   // 歩き出す前の間（立ったまま）
+    } else if (p.walk) {
       const w = p.walk, target = w.points[w.i];
       tmp.subVectors(target, c.root.position); tmp.y = 0;
       const dist = tmp.length(), step = w.speed * dt;
@@ -1145,7 +1159,8 @@ const anyWalking = () => { for (const p of people.values()) if (p.walk) return t
 let stoppedAt = null;
 function noteStopped() { if (stoppedAt === null) stoppedAt = performance.now(); }
 function advanceWalk(p, seconds) {
-  let left = p.walk.speed * seconds;
+  const wait = Math.min(p.walk.wait ?? 0, seconds); p.walk.wait = (p.walk.wait ?? 0) - wait;
+  let left = p.walk.speed * (seconds - wait);
   const w = p.walk, pos = p.c.root.position;
   while (p.walk === w && left > 0) {
     const target = w.points[w.i];

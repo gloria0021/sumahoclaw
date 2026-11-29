@@ -56,6 +56,11 @@ Replace the top of the side panel with a small office where your agents spend th
 - The office follows the app's light and dark appearance as day and night (or set it to day or night). Daytime naps are short.
 - Rendering uses your device's GPU, so battery use goes up. Movement stops when Remove animations is on.
 
+<p>
+  <img src="docs/media/virtual-office-day.png" width="220" alt="Virtual office by day: two agents working at their desks while two others chat">
+  <img src="docs/media/virtual-office-night.png" width="220" alt="Virtual office at night: one agent working at a desk while two sleep in the nap room">
+</p>
+
 ### Session view
 
 - View session conversations and access features from the session menu.

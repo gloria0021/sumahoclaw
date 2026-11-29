@@ -729,7 +729,7 @@
     <string name="settings_color_green">Verde</string>
     <string name="settings_color_red">Vermelho</string>
     <string name="settings_connection_address">Endereço</string>
-    <string name="settings_connection_state_connected">Conectado (%1$s)</string>
+    <string name="settings_connection_state_connected">Conectado</string>
     <string name="settings_custom_color">Cor personalizada</string>
     <string name="settings_custom_color_hint">#RRGGBB</string>
     <string name="settings_custom_color_invalid">Digite uma cor no formato #RRGGBB</string>
@@ -738,6 +738,8 @@
     <string name="settings_font_size">Tamanho da fonte</string>
     <string name="settings_forget">Esquecer conexão</string>
     <string name="settings_forget_confirm">Remove o endereço e o token deste dispositivo e volta para a tela de conexão.</string>
+    <string name="settings_gateway_uptime">Tempo ativo: %1$s</string>
+    <string name="settings_gateway_version">Versão: %1$s</string>
     <string name="settings_glass_refraction">Refração do vidro</string>
     <string name="settings_glass_refraction_desc">Quanto as bordas distorcem o que está atrás</string>
     <string name="settings_language">Idioma</string>
@@ -773,6 +775,9 @@
     <string name="settings_thinking_phrases_count">%1$d frases</string>
     <string name="settings_thinking_phrases_default">Padrão</string>
     <string name="settings_title">Configurações</string>
+    <string name="settings_uptime_days">%1$dd %2$dh %3$dmin</string>
+    <string name="settings_uptime_hours">%1$dh %2$dmin</string>
+    <string name="settings_uptime_minutes">%1$dmin</string>
     <string name="settings_version">Versão %1$s</string>
     <string name="settings_virtual_office">Escritório virtual (experimental)</string>
     <string name="settings_virtual_office_details">Substitui o rosto do agente no painel lateral por um escritório que mostra o agente trabalhando. A renderização usa o desempenho do dispositivo, então o consumo de bateria aumenta</string>

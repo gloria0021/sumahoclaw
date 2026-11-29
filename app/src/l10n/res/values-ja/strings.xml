@@ -723,7 +723,7 @@
     <string name="settings_color_green">緑</string>
     <string name="settings_color_red">赤</string>
     <string name="settings_connection_address">接続先</string>
-    <string name="settings_connection_state_connected">接続済み（%1$s）</string>
+    <string name="settings_connection_state_connected">接続済み</string>
     <string name="settings_custom_color">カスタムの色</string>
     <string name="settings_custom_color_hint">#RRGGBB</string>
     <string name="settings_custom_color_invalid">#RRGGBB の形で入力してください</string>
@@ -732,6 +732,8 @@
     <string name="settings_font_size">文字サイズ</string>
     <string name="settings_forget">接続情報を消す</string>
     <string name="settings_forget_confirm">接続先とトークンを端末から消して、接続画面に戻ります。</string>
+    <string name="settings_gateway_uptime">稼働時間: %1$s</string>
+    <string name="settings_gateway_version">バージョン: %1$s</string>
     <string name="settings_glass_refraction">ガラスの屈折</string>
     <string name="settings_glass_refraction_desc">縁で背景をどれだけ曲げて見せるか</string>
     <string name="settings_language">言語</string>
@@ -767,6 +769,9 @@
     <string name="settings_thinking_phrases_count">%1$d 個</string>
     <string name="settings_thinking_phrases_default">既定</string>
     <string name="settings_title">設定</string>
+    <string name="settings_uptime_days">%1$d日%2$d時間%3$d分</string>
+    <string name="settings_uptime_hours">%1$d時間%2$d分</string>
+    <string name="settings_uptime_minutes">%1$d分</string>
     <string name="settings_version">バージョン %1$s</string>
     <string name="settings_virtual_office">バーチャルオフィス（実験機能）</string>
     <string name="settings_virtual_office_details">サイドパネルのエージェントの顔を、エージェントが働く様子を見せるオフィスに替えます。描画に端末の性能を使うため、端末のバッテリー消費が増えます</string>

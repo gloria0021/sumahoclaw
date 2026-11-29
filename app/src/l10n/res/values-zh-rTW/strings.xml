@@ -723,7 +723,7 @@
     <string name="settings_color_green">綠</string>
     <string name="settings_color_red">紅</string>
     <string name="settings_connection_address">連線位址</string>
-    <string name="settings_connection_state_connected">已連線（%1$s）</string>
+    <string name="settings_connection_state_connected">已連線</string>
     <string name="settings_custom_color">自訂顏色</string>
     <string name="settings_custom_color_hint">#RRGGBB</string>
     <string name="settings_custom_color_invalid">請以 #RRGGBB 格式輸入</string>
@@ -732,6 +732,8 @@
     <string name="settings_font_size">字型大小</string>
     <string name="settings_forget">清除連線資訊</string>
     <string name="settings_forget_confirm">將從此裝置移除連線位址與權杖，並返回連線畫面。</string>
+    <string name="settings_gateway_uptime">運作時間：%1$s</string>
+    <string name="settings_gateway_version">版本：%1$s</string>
     <string name="settings_glass_refraction">玻璃折射</string>
     <string name="settings_glass_refraction_desc">邊緣讓背景彎曲的程度</string>
     <string name="settings_language">語言</string>
@@ -767,6 +769,9 @@
     <string name="settings_thinking_phrases_count">%1$d 則</string>
     <string name="settings_thinking_phrases_default">預設</string>
     <string name="settings_title">設定</string>
+    <string name="settings_uptime_days">%1$d 天 %2$d 小時 %3$d 分鐘</string>
+    <string name="settings_uptime_hours">%1$d 小時 %2$d 分鐘</string>
+    <string name="settings_uptime_minutes">%1$d 分鐘</string>
     <string name="settings_version">版本 %1$s</string>
     <string name="settings_virtual_office">虛擬辦公室（實驗性功能）</string>
     <string name="settings_virtual_office_details">將側邊面板中的代理程式臉孔，換成呈現代理程式工作情形的辦公室。繪製時會使用裝置效能，因此裝置的耗電量會增加</string>

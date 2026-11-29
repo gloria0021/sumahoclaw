@@ -729,7 +729,7 @@
     <string name="settings_color_green">Verde</string>
     <string name="settings_color_red">Rojo</string>
     <string name="settings_connection_address">Dirección</string>
-    <string name="settings_connection_state_connected">Conectado (%1$s)</string>
+    <string name="settings_connection_state_connected">Conectado</string>
     <string name="settings_custom_color">Color personalizado</string>
     <string name="settings_custom_color_hint">#RRGGBB</string>
     <string name="settings_custom_color_invalid">Introduce un color con el formato #RRGGBB</string>
@@ -738,6 +738,8 @@
     <string name="settings_font_size">Tamaño de fuente</string>
     <string name="settings_forget">Olvidar conexión</string>
     <string name="settings_forget_confirm">Se eliminarán la dirección y el token de este dispositivo y volverás a la pantalla de conexión.</string>
+    <string name="settings_gateway_uptime">Tiempo activo: %1$s</string>
+    <string name="settings_gateway_version">Versión: %1$s</string>
     <string name="settings_glass_refraction">Refracción del vidrio</string>
     <string name="settings_glass_refraction_desc">Cuánto se curva en los bordes lo que hay detrás</string>
     <string name="settings_language">Idioma</string>
@@ -773,6 +775,9 @@
     <string name="settings_thinking_phrases_count">%1$d frases</string>
     <string name="settings_thinking_phrases_default">Predeterminado</string>
     <string name="settings_title">Ajustes</string>
+    <string name="settings_uptime_days">%1$d d %2$d h %3$d min</string>
+    <string name="settings_uptime_hours">%1$d h %2$d min</string>
+    <string name="settings_uptime_minutes">%1$d min</string>
     <string name="settings_version">Versión %1$s</string>
     <string name="settings_virtual_office">Oficina virtual (función experimental)</string>
     <string name="settings_virtual_office_details">Sustituye la cara del agente en el panel lateral por una oficina que muestra al agente trabajando. Dibujarla usa el rendimiento del dispositivo, por lo que aumenta el consumo de batería</string>

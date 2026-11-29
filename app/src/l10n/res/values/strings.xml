@@ -726,7 +726,7 @@
     <string name="settings_color_green">Green</string>
     <string name="settings_color_red">Red</string>
     <string name="settings_connection_address">Address</string>
-    <string name="settings_connection_state_connected">Connected (%1$s)</string>
+    <string name="settings_connection_state_connected">Connected</string>
     <string name="settings_custom_color">Custom color</string>
     <string name="settings_custom_color_hint">#RRGGBB</string>
     <string name="settings_custom_color_invalid">Enter a color as #RRGGBB</string>
@@ -735,6 +735,8 @@
     <string name="settings_font_size">Font size</string>
     <string name="settings_forget">Forget connection</string>
     <string name="settings_forget_confirm">Remove the address and token from this device and return to the connect screen.</string>
+    <string name="settings_gateway_uptime">Uptime: %1$s</string>
+    <string name="settings_gateway_version">Version: %1$s</string>
     <string name="settings_glass_refraction">Glass refraction</string>
     <string name="settings_glass_refraction_desc">How much the edges bend what is behind</string>
     <string name="settings_language">Language</string>
@@ -770,6 +772,9 @@
     <string name="settings_thinking_phrases_count">%1$d phrases</string>
     <string name="settings_thinking_phrases_default">Default</string>
     <string name="settings_title">Settings</string>
+    <string name="settings_uptime_days">%1$dd %2$dh %3$dm</string>
+    <string name="settings_uptime_hours">%1$dh %2$dm</string>
+    <string name="settings_uptime_minutes">%1$dm</string>
     <string name="settings_version">Version %1$s</string>
     <string name="settings_virtual_office">Virtual office (experimental)</string>
     <string name="settings_virtual_office_details">Replaces the agent\'s face in the side panel with an office that shows the agent at work. Drawing it uses device performance, so battery drain increases</string>

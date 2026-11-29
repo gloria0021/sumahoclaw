@@ -723,7 +723,7 @@
     <string name="settings_color_green">초록</string>
     <string name="settings_color_red">빨강</string>
     <string name="settings_connection_address">연결 주소</string>
-    <string name="settings_connection_state_connected">연결됨(%1$s)</string>
+    <string name="settings_connection_state_connected">연결됨</string>
     <string name="settings_custom_color">사용자 지정 색상</string>
     <string name="settings_custom_color_hint">#RRGGBB</string>
     <string name="settings_custom_color_invalid">#RRGGBB 형식으로 입력하세요</string>
@@ -732,6 +732,8 @@
     <string name="settings_font_size">글꼴 크기</string>
     <string name="settings_forget">연결 정보 삭제</string>
     <string name="settings_forget_confirm">연결 주소와 토큰을 이 기기에서 삭제하고 연결 화면으로 돌아갑니다.</string>
+    <string name="settings_gateway_uptime">가동 시간: %1$s</string>
+    <string name="settings_gateway_version">버전: %1$s</string>
     <string name="settings_glass_refraction">유리 굴절</string>
     <string name="settings_glass_refraction_desc">가장자리에서 배경을 얼마나 휘어 보이게 할지 정합니다</string>
     <string name="settings_language">언어</string>
@@ -767,6 +769,9 @@
     <string name="settings_thinking_phrases_count">문구 %1$d개</string>
     <string name="settings_thinking_phrases_default">기본값</string>
     <string name="settings_title">설정</string>
+    <string name="settings_uptime_days">%1$d일 %2$d시간 %3$d분</string>
+    <string name="settings_uptime_hours">%1$d시간 %2$d분</string>
+    <string name="settings_uptime_minutes">%1$d분</string>
     <string name="settings_version">버전 %1$s</string>
     <string name="settings_virtual_office">가상 오피스(실험 기능)</string>
     <string name="settings_virtual_office_details">사이드 패널의 에이전트 얼굴을 에이전트가 일하는 모습을 보여 주는 오피스로 바꿉니다. 그리기에 기기 성능을 사용하므로 기기의 배터리 소모가 늘어납니다</string>

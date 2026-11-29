@@ -348,7 +348,12 @@
     <string name="shortcut_disabled_gateway">接続先が変わりました</string>
     <string name="settings_title">設定</string>
     <string name="back_cd">戻る</string>
-    <string name="settings_connection_state_connected">接続済み（%1$s）</string>
+    <string name="settings_connection_state_connected">接続済み</string>
+    <string name="settings_gateway_version">バージョン: %1$s</string>
+    <string name="settings_gateway_uptime">稼働時間: %1$s</string>
+    <string name="settings_uptime_days">%1$d日%2$d時間%3$d分</string>
+    <string name="settings_uptime_hours">%1$d時間%2$d分</string>
+    <string name="settings_uptime_minutes">%1$d分</string>
     <string name="settings_connection_address">接続先</string>
     <string name="settings_reconnect">接続し直す</string>
     <string name="settings_disconnect">切断</string>

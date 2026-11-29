@@ -94,6 +94,8 @@ data class SettingsState(
     val thinkingPhrases: Int? = null,
     /** バーチャルオフィス（実験機能。spec 009）。 */
     val virtualOffice: Boolean = false,
+    /** Gateway が起動してからの時間（`system.info` の `uptimeMs`）。設定を開いたときに 1 回だけ取る。取れていなければ null。 */
+    val gatewayUptimeMs: Long? = null,
 )
 
 data class SettingsActions(
@@ -299,10 +301,8 @@ fun SettingsContent(state: SettingsState, actions: SettingsActions, snackbar: Sn
                                 Text(state.url?.removePrefix("wss://")?.removePrefix("ws://")?.trimEnd('/') ?: "—", maxLines = 1, overflow = TextOverflow.Ellipsis)
                             },
                             supportingContent = {
-                                Text(
-                                    connected?.let { stringResource(R.string.settings_connection_state_connected, it.serverVersion) }
-                                        ?: stringResource(R.string.connection_offline),
-                                )
+                                // 版は下の情報の行に出す（マスター指定 2026-11-29）
+                                Text(stringResource(if (connected != null) R.string.settings_connection_state_connected else R.string.connection_offline))
                             },
                             trailingContent = {
                                 Row {
@@ -337,6 +337,17 @@ fun SettingsContent(state: SettingsState, actions: SettingsActions, snackbar: Sn
                             colors = transparentItem(),
                             modifier = Modifier.clickable(role = Role.Button, onClick = actions.restart),
                         )
+                        // 情報: 版と稼働時間（つないでいるときだけ。稼働時間は設定を開いたときに 1 回取った値。マスター指定 2026-11-29）
+                        if (connected != null) {
+                            ListItem(
+                                leadingContent = { Icon(painterResource(R.drawable.ic_huge_info), contentDescription = null) },
+                                headlineContent = { Text(stringResource(R.string.settings_gateway_version, connected.serverVersion)) },
+                                supportingContent = {
+                                    Text(stringResource(R.string.settings_gateway_uptime, state.gatewayUptimeMs?.let { uptimeText(it) } ?: "—"))
+                                },
+                                colors = transparentItem(),
+                            )
+                        }
                     }
                 }
                 // 情報（spec 003 US4）: 版と環境、コピー、プライバシーポリシー、オープンソースのライセンス
@@ -624,3 +635,20 @@ internal fun notificationsPermitted(context: android.content.Context): Boolean =
     androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) ==
         android.content.pm.PackageManager.PERMISSION_GRANTED &&
         androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled()
+
+/** 稼働時間を「2日14時間13分」の形に（日・時間が 0 なら省く）。 */
+@Composable
+private fun uptimeText(ms: Long): String {
+    val (days, hours, minutes) = uptimeParts(ms)
+    return when {
+        days > 0 -> stringResource(R.string.settings_uptime_days, days, hours, minutes)
+        hours > 0 -> stringResource(R.string.settings_uptime_hours, hours, minutes)
+        else -> stringResource(R.string.settings_uptime_minutes, minutes)
+    }
+}
+
+/** 稼働時間を 日・時間・分 に分ける（分未満は切り捨て）。 */
+internal fun uptimeParts(ms: Long): Triple<Long, Long, Long> {
+    val totalMinutes = ms.coerceAtLeast(0) / 60_000
+    return Triple(totalMinutes / (24 * 60), totalMinutes / 60 % 24, totalMinutes % 60)
+}

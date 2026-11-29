@@ -70,6 +70,8 @@ import jp.miyavi.android.sumahoclaw.core.designsystem.FloatingIconButton
 import jp.miyavi.android.sumahoclaw.core.designsystem.ScreenMotionScheme
 import jp.miyavi.android.sumahoclaw.core.designsystem.Spacing
 import jp.miyavi.android.sumahoclaw.core.gateway.ConnectionState
+import jp.miyavi.android.sumahoclaw.core.gateway.asObject
+import jp.miyavi.android.sumahoclaw.core.gateway.long
 import kotlinx.coroutines.flow.map
 import jp.miyavi.android.sumahoclaw.core.settings.ThemeSettings
 import jp.miyavi.android.sumahoclaw.feature.automation.AutomationsScreen
@@ -258,6 +260,19 @@ private fun MainNavigation(container: AppContainer) {
                 val connection by container.gateway.state.collectAsStateWithLifecycle()
                 var url by remember { mutableStateOf<String?>(null) }
                 LaunchedEffect(Unit) { url = container.secrets.loadConnection()?.url }
+                // Gateway の稼働時間は、設定を開いたとき（つながっていなければ、つながったとき）に 1 回だけ取る
+                var uptime by remember { mutableStateOf<Long?>(null) }
+                val isConnected = connection is ConnectionState.Connected
+                LaunchedEffect(isConnected) {
+                    if (!isConnected || uptime != null || !container.gateway.supports("system.info")) return@LaunchedEffect
+                    uptime = try {
+                        container.gateway.request("system.info", timeoutMs = 5_000).asObject()?.long("uptimeMs")?.takeIf { it >= 0 }
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        null
+                    }
+                }
                 val agentsState by container.sessions.agents.collectAsStateWithLifecycle()
                 val agentLayout by container.settings.agentLayout.collectAsStateWithLifecycle(AgentLayout())
                 val shown = remember(agentsState.agents, agentLayout) { agentLayout.visible(agentsState.agents).size }
@@ -271,7 +286,7 @@ private fun MainNavigation(container: AppContainer) {
                     state = SettingsState(
                         theme, connection, url, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE, shown, agentsState.agents.size, notifications, shortcuts.slots.size,
                         languages = languages, language = language, thinkingPhrases = thinkingPhrases?.size,
-                        virtualOffice = virtualOffice,
+                        virtualOffice = virtualOffice, gatewayUptimeMs = uptime,
                     ),
                     snackbar = snackbar,
                     actions = SettingsActions(

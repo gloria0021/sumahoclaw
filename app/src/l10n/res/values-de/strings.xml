@@ -726,7 +726,7 @@
     <string name="settings_color_green">Grün</string>
     <string name="settings_color_red">Rot</string>
     <string name="settings_connection_address">Adresse</string>
-    <string name="settings_connection_state_connected">Verbunden (%1$s)</string>
+    <string name="settings_connection_state_connected">Verbunden</string>
     <string name="settings_custom_color">Eigene Farbe</string>
     <string name="settings_custom_color_hint">#RRGGBB</string>
     <string name="settings_custom_color_invalid">Farbe im Format #RRGGBB eingeben</string>
@@ -735,6 +735,8 @@
     <string name="settings_font_size">Schriftgröße</string>
     <string name="settings_forget">Verbindung entfernen</string>
     <string name="settings_forget_confirm">Adresse und Token werden von diesem Gerät entfernt und du kehrst zum Verbindungsbildschirm zurück.</string>
+    <string name="settings_gateway_uptime">Laufzeit: %1$s</string>
+    <string name="settings_gateway_version">Version: %1$s</string>
     <string name="settings_glass_refraction">Glasbrechung</string>
     <string name="settings_glass_refraction_desc">Wie stark der Hintergrund an den Rändern gebrochen wird</string>
     <string name="settings_language">Sprache</string>
@@ -770,6 +772,9 @@
     <string name="settings_thinking_phrases_count">%1$d Zeilen</string>
     <string name="settings_thinking_phrases_default">Standard</string>
     <string name="settings_title">Einstellungen</string>
+    <string name="settings_uptime_days">%1$d d %2$d Std. %3$d Min.</string>
+    <string name="settings_uptime_hours">%1$d Std. %2$d Min.</string>
+    <string name="settings_uptime_minutes">%1$d Min.</string>
     <string name="settings_version">Version %1$s</string>
     <string name="settings_virtual_office">Virtuelles Büro (experimentell)</string>
     <string name="settings_virtual_office_details">Ersetzt das Gesicht des Agents im Seitenpanel durch ein Büro, in dem du den Agent bei der Arbeit siehst. Das Zeichnen beansprucht die Leistung des Geräts, daher steigt der Akkuverbrauch</string>

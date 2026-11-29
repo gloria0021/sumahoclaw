@@ -723,7 +723,7 @@
     <string name="settings_color_green">绿</string>
     <string name="settings_color_red">红</string>
     <string name="settings_connection_address">连接地址</string>
-    <string name="settings_connection_state_connected">已连接（%1$s）</string>
+    <string name="settings_connection_state_connected">已连接</string>
     <string name="settings_custom_color">自定义颜色</string>
     <string name="settings_custom_color_hint">#RRGGBB</string>
     <string name="settings_custom_color_invalid">请按 #RRGGBB 格式输入</string>
@@ -732,6 +732,8 @@
     <string name="settings_font_size">字体大小</string>
     <string name="settings_forget">清除连接信息</string>
     <string name="settings_forget_confirm">将从此设备清除连接地址和令牌，并返回连接界面。</string>
+    <string name="settings_gateway_uptime">运行时间:%1$s</string>
+    <string name="settings_gateway_version">版本:%1$s</string>
     <string name="settings_glass_refraction">玻璃折射</string>
     <string name="settings_glass_refraction_desc">边缘对背景的弯曲程度</string>
     <string name="settings_language">语言</string>
@@ -767,6 +769,9 @@
     <string name="settings_thinking_phrases_count">%1$d 条</string>
     <string name="settings_thinking_phrases_default">默认</string>
     <string name="settings_title">设置</string>
+    <string name="settings_uptime_days">%1$d天%2$d小时%3$d分钟</string>
+    <string name="settings_uptime_hours">%1$d小时%2$d分钟</string>
+    <string name="settings_uptime_minutes">%1$d分钟</string>
     <string name="settings_version">版本 %1$s</string>
     <string name="settings_virtual_office">虚拟办公室（实验功能）</string>
     <string name="settings_virtual_office_details">将侧边栏中的智能体头像替换为展示智能体工作情景的办公室。绘制时会占用设备性能，因此会增加设备的耗电量</string>

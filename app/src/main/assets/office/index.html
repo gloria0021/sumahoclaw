@@ -127,7 +127,10 @@ const PRESETS = [
 let FPS = 60;              // 描く回数の上限（電池のため。試作で 30 / 60 / 上限なし を比べる）
 const WALK_SPEED = 2.6;    // 1 秒に進むマス（作業に向かうとき）
 const STROLL_SPEED = WALK_SPEED / 2;   // 手が空いているときの歩き（マスター指定 2026-11-28: 仕事に向かうとき以外は半分の速さ）
+const CHAT_HALF = 0.75;       // 談笑で、真ん中から立ち位置まで（人どうしで 1.5 マス空く）。これがいちばん離れたとき
+const CHAT_HALF_MIN = 0.63;   // いちばん寄ったとき（マスター指定 2026-11-29: 毎回同じ距離に見えないよう少しだけ変える。寄りすぎると重なる）
 const CHAT_QUAD_BACK = 0.35;  // 談笑で、動物が人より外へ下がる分
+const CHAT_SIDE = 0.55;       // 談笑の場所へ出入りするときに通る脇（真ん中からの距離）
 const LANES = [[-0.16, -0.12], [0.16, 0.12], [-0.12, 0.16], [0.12, -0.16]];   // 人ごとの歩く筋のずれ（通路の幅に収まる大きさ）
 const SEATS = 4;           // サイドパネルのエージェントは最大 4 体（MAX_SIDEBAR_AGENTS）
 
@@ -836,8 +839,11 @@ const NODES = {
   bs0: V(AISLE.napX, beds[0].stand.z), bs1: V(AISLE.napX, beds[2].stand.z),             // ベッドの足元（2 台で 1 つ）
   ca: V(AISLE.officeX, -6.4),                                                           // 給湯の前の通路
   SL: V(1.5, 2.5), s0: V(SOFA.seats[0], 2.5), s1: V(SOFA.seats[1], 2.5),                // ラウンジ（ソファの前）
-  P1: V(-3.0, -4.6), h10: V(-3.75, -4.6), h11: V(-2.25, -4.6),                         // デスクの島の奥（談笑の場所 1。今の寄りで枠に入る所）
-  P2: V(-2.6, 2.45), h00: V(-3.35, 2.45), h01: V(-1.85, 2.45),                          // デスクの島の手前（談笑の場所 0）
+  // 談笑の場所 4 か所の真ん中（今の寄りで枠に入る所）。2 人は真ん中をはさんで向き合い、向きは集まるたびに決める（chatPair）
+  P0: V(1.4, 4.0),      // デスクの島とラウンジのあいだ。鉢植えの右下（画面の左下）
+  P1: V(-4.7, -4.75),   // デスクの島の奥の左。複合機の前（左上）
+  P2: V(-1.3, -4.6),    // デスクの島の奥の右。給湯の手前（上の真ん中）
+  P3: V(6.4, 0.25),     // 仮眠室の手前、ソファの右（下の真ん中。ソファの裏はソファに隠れる）
 };
 desks.forEach((d, i) => (NODES[`d${i}`] = d.stand.clone()));
 COFFEE_X.forEach((x, i) => (NODES[`c${i}`] = V(x, COFFEE_Z)));
@@ -846,12 +852,17 @@ const EDGES = [
   ['oa0', 'ca'], ['ca', 'c3'], ['c3', 'c2'], ['c2', 'c1'], ['c1', 'c0'],
   ['F', 'ND'], ['ND', 'NA'], ['NA', 'bs1'], ['bs1', 'bs0'],
   ['oa1', 'SL'], ['SL', 's0'], ['s0', 's1'],
-  ['ca', 'P1'], ['P1', 'h10'], ['P1', 'h11'],
-  ['oa1', 'P2'], ['d2', 'P2'], ['d3', 'P2'], ['P2', 'h00'], ['P2', 'h01'],
+  ['ca', 'P2'], ['P2', 'P1'],
+  ['oa1', 'P0'], ['F', 'P3'],
 ];
 const LINKS = {};
 for (const [a, b] of EDGES) { (LINKS[a] ??= []).push(b); (LINKS[b] ??= []).push(a); }
-const STROLL = ['F', 'oa0', 'oa1', 'SL', 'P1', 'P2', 'ca'];   // 散歩で通る所
+// 談笑で向き合う軸の向きの幅（x 軸からの角度。床を上から見て z の負へ回る向き）。画面の奥行き（45°）に近い軸だと
+// 2 人が前後に重なって見えるので、そこから 40° 以上ずらす。仮眠室の手前は奥行きが浅いので横に近い向きだけ、
+// 島とラウンジのあいだは、左奥の鉢植えに重ならない向きだけ
+const CHAT_RANGE = { P0: [-95, -30], P1: [-95, 5], P2: [-95, 5], P3: [-15, 15] };
+const CHAT_SPOTS = Object.keys(CHAT_RANGE);
+const STROLL = ['F', 'oa0', 'oa1', 'SL', 'ca', ...CHAT_SPOTS];   // 散歩で通る所
 const STROLL_END = ['F', 'oa0', 'oa1', 'SL', 'ca'];          // 散歩の終わりに立ち止まる所（談笑の場所の真ん中は避ける）
 // いちばん短い道（点の名前の並び。a を含まない）
 function pathBetween(a, b) {
@@ -877,10 +888,23 @@ const spotDesk = (slot) => ({ kind: 'desk', node: `d${slot}` });
 const spotBed = (slot) => ({ kind: 'bed', node: slot < 2 ? 'bs0' : 'bs1' });
 const spotSofa = (k) => ({ kind: 'sofa', node: `s${k}`, seat: k });
 const spotCoffee = (k) => ({ kind: 'coffee', node: `c${k}` });
-const spotChat = (j, side) => ({ kind: 'chat', node: `h${j}${side}`, side });
+// 談笑: 場所 j の真ん中をはさんで向き合う。dir は真ん中から自分の立ち位置への向き（単位ベクトル）
+const spotChat = (j, side, dir, half = CHAT_HALF) => ({ kind: 'chat', node: CHAT_SPOTS[j], side, dir, pos: NODES[CHAT_SPOTS[j]].clone().addScaledVector(dir, half) });
+// 談笑の場所の脇（向き合う軸に直角にずらした所）のうち、[toward] に近い方
+function chatSide(spot, toward) {
+  const c = NODES[spot.node], perp = V(-spot.dir.z, spot.dir.x);
+  const s = Math.sign((toward.x - c.x) * perp.x + (toward.z - c.z) * perp.z) || 1;
+  return c.clone().addScaledVector(perp, s * CHAT_SIDE);
+}
+// 向き合う軸を決める（マスター指定 2026-11-29: 話す位置が定位置で面白くない）。場所ごとの幅の中から選び、どちらがどちら側に立つかも選ぶ
+function chatAxis(j) {
+  const [lo, hi] = CHAT_RANGE[CHAT_SPOTS[j]];
+  const a = THREE.MathUtils.degToRad(rand(lo, hi)), d = V(Math.cos(a), Math.sin(a));
+  return Math.random() < 0.5 ? d : d.negate();
+}
 const spotStand = (node) => ({ kind: 'stand', node });
 // 埋まっている席（エージェントの id）
-const held = { sofa: [null, null], coffee: [null, null, null, null], chat: [null, null] };
+const held = { sofa: [null, null], coffee: [null, null, null, null], chat: CHAT_SPOTS.map(() => null) };
 
 function placeAt(p, spot) {
   const c = p.c;
@@ -902,12 +926,12 @@ function placeAt(p, spot) {
       c.root.position.set(SOFA.seats[spot.seat], SOFA.seatY + c.sitDy, SOFA.seatZ); c.root.rotation.y = Math.PI;
     }
   } else {
-    poseStand(c); const n = NODES[spot.node]; c.root.position.set(n.x, 0, n.z);
+    poseStand(c); const n = spot.pos ?? NODES[spot.node]; c.root.position.set(n.x, 0, n.z);
     if (spot.kind === 'coffee') c.root.rotation.y = 0;                                    // カウンターを向く
     else if (spot.kind === 'chat') {
       // 向き合う。人どうしで 1.5 マス空け、動物は顔が前に出ているので、さらに外へ下がる（マスター指摘 2026-11-28: 近すぎた）
-      c.root.rotation.y = spot.side === 0 ? -Math.PI / 2 : Math.PI / 2;
-      if (c.kind === 'quad') c.root.position.x += (spot.side === 0 ? -1 : 1) * CHAT_QUAD_BACK;
+      c.root.rotation.y = Math.atan2(spot.dir.x, spot.dir.z);
+      if (c.kind === 'quad') c.root.position.addScaledVector(spot.dir, CHAT_QUAD_BACK);
     }
   }
   p.place = spot.kind; p.at = spot.node; p.spot = spot; p.walk = null; refreshFurniture();
@@ -915,22 +939,35 @@ function placeAt(p, spot) {
 // [spot] へ歩く。[via] を順に通ってから向かう（散歩）。歩いている途中なら、来た点へ戻ってから道を選び直す
 function goTo(p, spot, via = []) {
   const points = [], nodes = [];
-  let origin;
+  let origin, leaving = null;   // 出ていく談笑の場所
   if (p.walk) {
     const w = p.walk;
     origin = w.nodes[w.i - 1] ?? w.nodes[w.i];
+    if (w.target.pos && origin === w.target.node) leaving = w.target;
     points.push(p.c.root.position.clone().setY(0)); nodes.push(null);
     points.push(NODES[origin].clone()); nodes.push(origin);
   } else {
     origin = p.at;
-    if (origin === spot.node && !via.length) { placeAt(p, spot); return arrived(p); }
-    poseStand(p.c); p.c.root.position.copy(NODES[origin]);
+    const offNode = !!p.spot?.pos;   // 談笑の立ち位置は点の上ではない
+    if (offNode) leaving = p.spot;
+    if (origin === spot.node && !via.length && !offNode && !spot.pos) { placeAt(p, spot); return arrived(p); }
+    const here = p.c.root.position.clone().setY(0);
+    poseStand(p.c);
+    if (offNode) { p.c.root.position.copy(here); points.push(here); nodes.push(null); }
+    else p.c.root.position.copy(NODES[origin]);
     points.push(NODES[origin].clone()); nodes.push(origin);
   }
   let from = origin;
   for (const stop of [...via, spot.node]) {
     for (const n of pathBetween(from, stop)) { points.push(NODES[n].clone()); nodes.push(n); }
     from = stop;
+  }
+  // 談笑の場所の出入りは、真ん中ではなく脇を通る（真ん中を通ると、先に立っている相手を突き抜けることがある）
+  if (leaving && points.length > 2) points[1] = chatSide(leaving, points[2]);
+  if (spot.pos) {
+    const k = points.length - 1;
+    if (k >= 1) points[k] = chatSide(spot, points[k - 1]);
+    points.push(spot.pos.clone()); nodes.push(spot.node);
   }
   if (points.length < 2) { placeAt(p, spot); return arrived(p); }
   // 同じ道を同時に歩いても重ならないよう、人ごとに少し横にずれた所を歩く（最後の点は席そのもの）
@@ -999,12 +1036,15 @@ function chooseNext(p) {
     release(q); q.mug = q.place === 'coffee';
     held.chat[freeChat] = [p.agent.id, q.agent.id];
     p.chat = { partner: q.agent.id }; q.chat = { partner: p.agent.id };
-    goTo(p, spotChat(freeChat, 0)); goTo(q, spotChat(freeChat, 1));
+    const dir = chatAxis(freeChat), half = rand(CHAT_HALF_MIN, CHAT_HALF);   // 向きと間合いは、談笑のたびに決める
+    goTo(p, spotChat(freeChat, 0, dir, half)); goTo(q, spotChat(freeChat, 1, dir.clone().negate(), half));
     // 誘われた方は、少し遅れて歩き出す（同じ所から同じ速さで出て、重なって見えないように。マスター指摘 2026-11-28）
     if (q.walk) q.walk.wait = rand(1.2, 2.8);
   } else {
     // 通る所を 1 つ選び、ほかの人が立ち止まっていない所で立ち止まる
-    const pool = STROLL.filter((n) => n !== p.at);
+    // 談笑している 2 人のあいだは通らない
+    const chatting = new Set(held.chat.flatMap((v, i) => (v ? [CHAT_SPOTS[i]] : [])));
+    const pool = STROLL.filter((n) => n !== p.at && !chatting.has(n));
     const a = pool[Math.floor(Math.random() * pool.length)];
     const taken = new Set([...people.values()].filter((q) => q !== p).map((q) => (q.walk ? q.walk.target.node : q.at)));
     const ends = STROLL_END.filter((n) => n !== a && n !== p.at && !taken.has(n));

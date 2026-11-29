@@ -38,13 +38,23 @@ Enter your Gateway URL and token, then approve the connection. Tailscale is reco
 - Switch between Chat and Dev modes.
 - Check Git diffs, branches, and worktrees in Dev mode.
 - Quickly switch between up to four agents using tabs.
-- (Experimental) Turn the top of the panel into a virtual office where your agents work and sleep.
+- (Experimental) Turn the top of the panel into a [virtual office](#virtual-office-experimental).
 
 <p>
   <img src="docs/media/side-panel-chat.png" width="220" alt="Chat list">
   <img src="docs/media/side-panel-dev.png" width="220" alt="Sessions grouped by project">
   <img src="docs/media/side-panel-agent-settings.png" width="220" alt="Settings for agents shown in the side panel">
 </p>
+
+### Virtual office (experimental)
+
+Replace the top of the side panel with a small office where your agents spend their day. Turn it on in Settings → Agents → Virtual office.
+
+- Each agent in the side panel (up to four) appears as a character. Choose from 16 looks: people, dogs, and cats.
+- When a session is running, its agent works at their own desk, with symbols popping up overhead.
+- When idle, agents pick what to do next on their own: sleep in the nap room, relax on the sofa, make coffee, read at the bookshelf, look over the whiteboard, take a walk, or chat with each other.
+- The office follows the app's light and dark appearance as day and night (or set it to day or night). Daytime naps are short.
+- Rendering uses your device's GPU, so battery use goes up. Movement stops when Remove animations is on.
 
 ### Session view
 

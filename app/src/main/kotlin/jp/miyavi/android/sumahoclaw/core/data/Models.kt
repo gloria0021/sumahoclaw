@@ -144,6 +144,11 @@ data class ChatMessage(
     val modelChange: ModelChange? = null,
     /** 会話ではなくシステムのお知らせ（コンテキストの圧縮など）。吹き出しではなく区切りで出す。 */
     val notice: SystemNotice? = null,
+    /**
+     * ほかの会話から届いたメッセージ（`provenance.kind = inter_session`。`sessions_send` の依頼・返事）。
+     * 記録の上は assistant だが、モデルの返信ではなく、受け取った側が答える元（依頼）になる。
+     */
+    val interSession: Boolean = false,
 ) {
     enum class Role { USER, ASSISTANT, TOOL_RESULT, SYSTEM }
 
@@ -416,6 +421,7 @@ internal object Parse {
             modelSelection = selectedModel(selection)?.let { ModelSelection(it, selectedModel(selection?.obj("previous"))) },
             modelChange = modelChange,
             notice = notice,
+            interSession = (obj.obj("provenance") ?: meta?.obj("provenance"))?.string("kind") == "inter_session",
         )
     }
 

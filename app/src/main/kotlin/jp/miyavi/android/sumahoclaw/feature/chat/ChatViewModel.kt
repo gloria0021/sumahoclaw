@@ -915,11 +915,13 @@ internal fun formatMessages(messages: List<ChatMessage>, timeFormatter: (Long) -
                 null
             }
         }
-        if (message.role == ChatMessage.Role.USER) {
+        // ほかの会話から届いた依頼も、答える元になる（返信の時間はここから測る）。それ自体は返信ではないので時間を出さない
+        // （前は前の利用者の発言から測っていて、丸一日以上の「回答まで」が出ていた。マスター指摘 2026-11-30）
+        if (message.role == ChatMessage.Role.USER || message.interSession) {
             latestPrompt = message
             message.runId?.let { promptsByRun[it] = message }
         }
-        val elapsed = if (message.role == ChatMessage.Role.ASSISTANT && !message.isError) {
+        val elapsed = if (message.role == ChatMessage.Role.ASSISTANT && !message.isError && !message.interSession) {
             val runId = message.runId
             val prompt = if (runId == null) latestPrompt else {
                 promptsByRun[runId] ?: latestPrompt?.takeIf { it.runId == null }

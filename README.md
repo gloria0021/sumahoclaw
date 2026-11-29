@@ -46,21 +46,6 @@ Enter your Gateway URL and token, then approve the connection. Tailscale is reco
   <img src="docs/media/side-panel-agent-settings.png" width="220" alt="Settings for agents shown in the side panel">
 </p>
 
-### Virtual office (experimental)
-
-Replace the top of the side panel with a small office where your agents spend their day. Turn it on in Settings → Agents → Virtual office.
-
-- Each agent in the side panel (up to four) appears as a character. Choose from 16 looks: people, dogs, and cats.
-- When a session is running, its agent works at their own desk, with symbols popping up overhead.
-- When idle, agents pick what to do next on their own: sleep in the nap room, relax on the sofa, make coffee, read at the bookshelf, look over the whiteboard, take a walk, or chat with each other.
-- The office follows the app's light and dark appearance as day and night (or set it to day or night). Daytime naps are short.
-- Rendering uses your device's GPU, so battery use goes up. Movement stops when Remove animations is on.
-
-<p>
-  <img src="docs/media/virtual-office-day.png" width="220" alt="Virtual office by day: two agents working at their desks while two others chat">
-  <img src="docs/media/virtual-office-night.png" width="220" alt="Virtual office at night: one agent working at a desk while two sleep in the nap room">
-</p>
-
 ### Session view
 
 - View session conversations and access features from the session menu.
@@ -69,6 +54,16 @@ Replace the top of the side panel with a small office where your agents spend th
 <p>
   <img src="docs/media/session-menu.png" width="220" alt="Session menu">
   <img src="docs/media/session-model-usage.png" width="220" alt="Model, usage, and host resources">
+</p>
+
+### Virtual office (experimental)
+
+- The agents in the side panel (up to four) appear as characters. Choose from 16 looks: people, dogs, and cats.
+- While a session is running, its agent works at their own desk.
+
+<p>
+  <img src="docs/media/virtual-office-day.png" width="220" alt="Virtual office by day: two agents working at their desks while two others chat">
+  <img src="docs/media/virtual-office-night.png" width="220" alt="Virtual office at night: one agent working at a desk while two sleep in the nap room">
 </p>
 
 ### Files, terminal, and parallel development

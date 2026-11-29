@@ -922,8 +922,8 @@ const spotBook = () => ({ kind: 'book', node: 'bk0' });
 const spotBoard = (k) => ({ kind: 'board', node: `wb${k}` });
 // 埋まっている席（エージェントの id）
 const held = { sofa: [null, null], coffee: [null, null, null, null], chat: CHAT_SPOTS.map(() => null), book: [null], board: [null, null] };
-// 昼（6〜18 時。端末の時計）は、昼寝なので短く、選ぶ割合も夜の半分（マスター指定 2026-11-29）
-const isDaytime = () => { const h = new Date().getHours(); return h >= 6 && h < 18; };
+// 昼（ライトのテーマ。窓の外も昼の空）は、昼寝なので短く、選ぶ割合も夜（ダーク）の半分（マスター指定 2026-11-29）
+const isDaytime = () => !theme.night;
 const bedTime = () => (isDaytime() ? rand(20, 30) : rand(60, 70));
 
 function placeAt(p, spot) {

@@ -527,6 +527,21 @@
         <item quantity="other">已上傳 %d 個檔案</item>
     </plurals>
     <string name="files_wrap_cd">切換自動換行</string>
+    <string name="git_commit_failed">無法載入提交內容</string>
+    <string name="git_commit_missing">找不到這個提交</string>
+    <string name="git_commit_no_changes">沒有檔案變更</string>
+    <string name="git_commit_truncated">差異內容過大，僅顯示部分內容</string>
+    <string name="git_history_empty">尚無提交</string>
+    <string name="git_history_failed">無法載入記錄</string>
+    <string name="git_history_more_failed">無法載入更多內容，點一下即可重試</string>
+    <string name="git_history_no_folder">找不到工作資料夾</string>
+    <string name="git_history_not_git">工作資料夾不是 Git 儲存庫</string>
+    <string name="git_history_open_cd">檢視提交內容</string>
+    <string name="git_history_reload_cd">重新載入記錄</string>
+    <string name="git_history_title">記錄</string>
+    <string name="git_history_unavailable">僅支援終端機的連線才能檢視記錄</string>
+    <string name="git_ref_current">HEAD → %1$s</string>
+    <string name="git_ref_tag">標籤 %1$s</string>
     <string name="host_amount">%1$s / %2$s</string>
     <string name="host_bytes_gb">%1$s GiB</string>
     <string name="host_bytes_mb">%1$s MiB</string>
@@ -690,6 +705,7 @@
     <string name="session_menu_delete">刪除</string>
     <string name="session_menu_diff">變更</string>
     <string name="session_menu_finish">結束平行開發</string>
+    <string name="session_menu_history">記錄</string>
     <string name="session_menu_new_worktree">開始平行開發</string>
     <string name="session_menu_open_label">開啟工作階段選單</string>
     <string name="session_menu_pin">釘選</string>

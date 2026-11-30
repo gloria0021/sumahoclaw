@@ -60,6 +60,15 @@ class AppContainer(app: Application) {
         ),
         secrets,
     )
+    /** Git の履歴（使い捨てのシェルで読む。会話のターミナルの記録には触れない）。 */
+    val gitHistory = jp.miyavi.android.sumahoclaw.core.data.GitHistoryRepository(
+        jp.miyavi.android.sumahoclaw.core.data.TerminalRepository(
+            gateway,
+            jp.miyavi.android.sumahoclaw.core.data.SharedPreferencesTerminalIdStore(
+                app.getSharedPreferences("terminal_ids", Application.MODE_PRIVATE),
+            ),
+        ),
+    )
     val inboundImages = jp.miyavi.android.sumahoclaw.core.data.InboundImageLoader(gateway)
     /** 会話のリンクのタイトルとファビコン（端末から読む）。 */
     val linkPreviews = jp.miyavi.android.sumahoclaw.core.data.LinkPreviewLoader(httpClient)

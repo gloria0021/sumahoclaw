@@ -97,6 +97,10 @@ object Dimens {
     val agentHeroHeight = 180.dp
     /** Gateway につながっていないときに会話の画面の真ん中に出すマスコットの大きさ。 */
     val offlineMascot = 96.dp
+    /** Git の履歴のグラフの 1 列の幅・コミットの点の半径・線の太さ。 */
+    val gitGraphLane = 16.dp
+    val gitGraphNode = 4.dp
+    val gitGraphStroke = 2.dp
 }
 
 /** 使えない（Gateway につながっていないなど）部品の不透明度（AGENTS.md 2.2 の無効・折りたたみ 0.6）。 */

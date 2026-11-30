@@ -34,6 +34,7 @@
 | | `sessions.patch` | dynamic | 改名（`label`）・アーカイブ（`archived` ＋ `expectedSessionId`）・ピン留め（`pinned`）・既読 |
 | | `sessions.delete` | dynamic | 削除（確認付き） |
 | US1 セッションのメニュー | `sessions.diff` | read | 変更量（`scope: "all"`、`poll: true`。メニューの合計は `summaryOnly: true`、集計中は取り直す） |
+| | `terminal.open` / `terminal.input` / `terminal.data` / `terminal.close` | admin | 履歴（使い捨てのシェルで `git log` / `git show`。`contracts/git-history-shell.md`）。`sessions.diff` の `scope: "commit"` は既定のブランチより先のコミットしか受け付けないので使わない |
 | US1 補完 | `commands.list` | read | `/` のコマンドと `$` のスキルの候補 |
 | US1 会話 | `chat.startup` | read | 会話を開く（モデルの一覧の準備を待たない） |
 | | `chat.history` | read | 履歴（遡って読み込む） |

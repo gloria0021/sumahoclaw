@@ -530,6 +530,21 @@
         <item quantity="other">%d Dateien hochgeladen</item>
     </plurals>
     <string name="files_wrap_cd">Zeilenumbruch umschalten</string>
+    <string name="git_commit_failed">Commit-Inhalt konnte nicht geladen werden</string>
+    <string name="git_commit_missing">Dieser Commit wurde nicht gefunden</string>
+    <string name="git_commit_no_changes">Keine Dateiänderungen</string>
+    <string name="git_commit_truncated">Der Diff ist groß, daher wird nur ein Teil angezeigt</string>
+    <string name="git_history_empty">Noch keine Commits</string>
+    <string name="git_history_failed">Verlauf konnte nicht geladen werden</string>
+    <string name="git_history_more_failed">Weitere Einträge konnten nicht geladen werden. Tippen, um es erneut zu versuchen</string>
+    <string name="git_history_no_folder">Arbeitsordner nicht gefunden</string>
+    <string name="git_history_not_git">Der Arbeitsordner ist kein Git-Repository</string>
+    <string name="git_history_open_cd">Commit-Inhalt anzeigen</string>
+    <string name="git_history_reload_cd">Verlauf neu laden</string>
+    <string name="git_history_title">Verlauf</string>
+    <string name="git_history_unavailable">Der Verlauf ist nur bei Verbindungen verfügbar, die das Terminal unterstützen</string>
+    <string name="git_ref_current">HEAD → %1$s</string>
+    <string name="git_ref_tag">Tag %1$s</string>
     <string name="host_amount">%1$s / %2$s</string>
     <string name="host_bytes_gb">%1$s GiB</string>
     <string name="host_bytes_mb">%1$s MiB</string>
@@ -693,6 +708,7 @@
     <string name="session_menu_delete">Löschen</string>
     <string name="session_menu_diff">Änderungen</string>
     <string name="session_menu_finish">Parallelentwicklung beenden</string>
+    <string name="session_menu_history">Verlauf</string>
     <string name="session_menu_new_worktree">Parallelentwicklung starten</string>
     <string name="session_menu_open_label">Sitzungsmenü öffnen</string>
     <string name="session_menu_pin">Anheften</string>

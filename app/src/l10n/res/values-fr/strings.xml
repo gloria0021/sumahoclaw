@@ -533,6 +533,21 @@
         <item quantity="other">%d fichiers importés</item>
     </plurals>
     <string name="files_wrap_cd">Activer/désactiver le retour à la ligne</string>
+    <string name="git_commit_failed">Impossible de charger le contenu du commit</string>
+    <string name="git_commit_missing">Ce commit est introuvable</string>
+    <string name="git_commit_no_changes">Aucune modification de fichier</string>
+    <string name="git_commit_truncated">Le diff est volumineux, seule une partie est affichée</string>
+    <string name="git_history_empty">Aucun commit pour le moment</string>
+    <string name="git_history_failed">Impossible de charger l\'historique</string>
+    <string name="git_history_more_failed">Impossible de charger la suite. Appuyez pour réessayer</string>
+    <string name="git_history_no_folder">Dossier de travail introuvable</string>
+    <string name="git_history_not_git">Le dossier de travail n\'est pas un dépôt Git</string>
+    <string name="git_history_open_cd">Voir le contenu du commit</string>
+    <string name="git_history_reload_cd">Recharger l\'historique</string>
+    <string name="git_history_title">Historique</string>
+    <string name="git_history_unavailable">L\'historique n\'est disponible que sur les connexions compatibles avec le terminal</string>
+    <string name="git_ref_current">HEAD → %1$s</string>
+    <string name="git_ref_tag">Tag %1$s</string>
     <string name="host_amount">%1$s / %2$s</string>
     <string name="host_bytes_gb">%1$s Gio</string>
     <string name="host_bytes_mb">%1$s Mio</string>
@@ -696,6 +711,7 @@
     <string name="session_menu_delete">Supprimer</string>
     <string name="session_menu_diff">Modifications</string>
     <string name="session_menu_finish">Terminer le développement parallèle</string>
+    <string name="session_menu_history">Historique</string>
     <string name="session_menu_new_worktree">Démarrer le développement parallèle</string>
     <string name="session_menu_open_label">Ouvrir le menu de la session</string>
     <string name="session_menu_pin">Épingler</string>

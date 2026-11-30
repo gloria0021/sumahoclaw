@@ -527,6 +527,21 @@
         <item quantity="other">%d 件アップロードしました</item>
     </plurals>
     <string name="files_wrap_cd">折り返しを切り替える</string>
+    <string name="git_commit_failed">コミットの中身を読み込めませんでした</string>
+    <string name="git_commit_missing">このコミットは見つかりません</string>
+    <string name="git_commit_no_changes">ファイルの変更はありません</string>
+    <string name="git_commit_truncated">差分が大きいため、途中までを表示しています</string>
+    <string name="git_history_empty">まだコミットがありません</string>
+    <string name="git_history_failed">履歴を読み込めませんでした</string>
+    <string name="git_history_more_failed">続きを読み込めませんでした。押すと再試行します</string>
+    <string name="git_history_no_folder">作業フォルダが見つかりません</string>
+    <string name="git_history_not_git">作業フォルダが Git のリポジトリではありません</string>
+    <string name="git_history_open_cd">コミットの中身を見る</string>
+    <string name="git_history_reload_cd">履歴を読み直す</string>
+    <string name="git_history_title">履歴</string>
+    <string name="git_history_unavailable">履歴は、ターミナルを使える接続でだけ見られます</string>
+    <string name="git_ref_current">HEAD → %1$s</string>
+    <string name="git_ref_tag">タグ %1$s</string>
     <string name="host_amount">%1$s / %2$s</string>
     <string name="host_bytes_gb">%1$s GiB</string>
     <string name="host_bytes_mb">%1$s MiB</string>
@@ -690,6 +705,7 @@
     <string name="session_menu_delete">削除</string>
     <string name="session_menu_diff">変更量</string>
     <string name="session_menu_finish">並行開発を終える</string>
+    <string name="session_menu_history">履歴</string>
     <string name="session_menu_new_worktree">並行開発を開始</string>
     <string name="session_menu_open_label">セッションのメニューを開く</string>
     <string name="session_menu_pin">ピン留め</string>

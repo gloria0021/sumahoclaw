@@ -530,6 +530,21 @@
         <item quantity="other">Uploaded %d files</item>
     </plurals>
     <string name="files_wrap_cd">Toggle word wrap</string>
+    <string name="git_commit_failed">Couldn\'t load the commit contents</string>
+    <string name="git_commit_missing">This commit wasn\'t found</string>
+    <string name="git_commit_no_changes">No file changes</string>
+    <string name="git_commit_truncated">The diff is large, so only part of it is shown</string>
+    <string name="git_history_empty">No commits yet</string>
+    <string name="git_history_failed">Couldn\'t load history</string>
+    <string name="git_history_more_failed">Couldn\'t load more. Tap to retry</string>
+    <string name="git_history_no_folder">Working folder not found</string>
+    <string name="git_history_not_git">The working folder isn\'t a Git repository</string>
+    <string name="git_history_open_cd">View commit contents</string>
+    <string name="git_history_reload_cd">Reload history</string>
+    <string name="git_history_title">History</string>
+    <string name="git_history_unavailable">History is only available on connections that support the terminal</string>
+    <string name="git_ref_current">HEAD → %1$s</string>
+    <string name="git_ref_tag">Tag %1$s</string>
     <string name="host_amount">%1$s / %2$s</string>
     <string name="host_bytes_gb">%1$s GiB</string>
     <string name="host_bytes_mb">%1$s MiB</string>
@@ -693,6 +708,7 @@
     <string name="session_menu_delete">Delete</string>
     <string name="session_menu_diff">Changes</string>
     <string name="session_menu_finish">End parallel development</string>
+    <string name="session_menu_history">History</string>
     <string name="session_menu_new_worktree">Start parallel work</string>
     <string name="session_menu_open_label">Open session menu</string>
     <string name="session_menu_pin">Pin</string>

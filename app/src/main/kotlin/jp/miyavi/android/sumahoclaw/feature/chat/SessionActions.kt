@@ -73,6 +73,10 @@ internal fun SessionMoreMenu(
     /** ファイル（開けないときは null）。 */
     onOpenFiles: (() -> Unit)? = null,
     onOpenTerminal: (() -> Unit)? = null,
+    /** Git の履歴（開けないときは null）。 */
+    onOpenHistory: (() -> Unit)? = null,
+    /** 履歴を読めるか（ターミナルを開ける接続か）。メニューを開くたびに見る。 */
+    historyAvailable: () -> Boolean = { false },
     /** メニューを開く部品（既定は ⋮ のアイコン）。 */
     anchor: @Composable (onClick: () -> Unit) -> Unit = { onClick ->
         IconButton(onClick = onClick) { Icon(painterResource(R.drawable.ic_huge_more), stringResource(R.string.session_more_cd)) }
@@ -90,7 +94,7 @@ internal fun SessionMoreMenu(
         // 右へ開こうとするため、ボタンの右下に幅 0 の起点を置き、入りきらない側として右揃えで開かせる（マスター指定 2026-11-26）
         Box(Modifier.align(androidx.compose.ui.Alignment.BottomEnd).requiredSize(androidx.compose.ui.unit.DpSize.Zero)) {
         GlassDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            // 並び（マスター指定 2026-11-23）: 名前を変更・ピン留め、区切って ファイル・ターミナル・並行開発・変更量
+            // 並び（マスター指定 2026-11-23）: 名前を変更・ピン留め、区切って ファイル・ターミナル・並行開発・変更量・履歴
             // （別のフォルダで続けるは廃止）。新しいチャットではファイル・ターミナルだけ
             val files: @Composable () -> Unit = {
                 onOpenFiles?.let { MenuRow(R.drawable.ic_huge_folder, R.string.menu_files) { open = false; it() } }
@@ -139,6 +143,10 @@ internal fun SessionMoreMenu(
                     },
                     onClick = { open = false; onAction(SessionAction.DIFF) },
                 )
+                // 変更量の下に Git の履歴（使い捨てのシェルで読むので、ターミナルを開ける接続のときだけ。マスター指定 2026-12-01）
+                if (onOpenHistory != null && remember(open) { historyAvailable() }) {
+                    MenuRow(R.drawable.ic_huge_commit, R.string.session_menu_history) { open = false; onOpenHistory() }
+                }
             }
             debug()
         }
@@ -325,8 +333,9 @@ internal fun SessionDiffSheet(session: SessionSummary, hazeState: HazeState, loa
     }
 }
 
+/** 変更のあった 1 ファイル。押すと差分の中身を開く（変更量のシートと履歴のコミットのシートで使う）。 */
 @Composable
-private fun DiffFileRow(file: DiffFile) {
+internal fun DiffFileRow(file: DiffFile) {
     var open by rememberSaveable(file.path) { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth()) {
@@ -367,7 +376,7 @@ private fun DiffFileRow(file: DiffFile) {
 
 /** 合計の「+12 −3」。数は桁ごとに回して数え上げる（追加は tertiary、削除は error）。 */
 @Composable
-private fun DiffCounts(additions: Int, deletions: Int, style: androidx.compose.ui.text.TextStyle) {
+internal fun DiffCounts(additions: Int, deletions: Int, style: androidx.compose.ui.text.TextStyle) {
     val colors = MaterialTheme.colorScheme
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         jp.miyavi.android.sumahoclaw.core.designsystem.RollingCounter(additions, style, colors.tertiary, prefix = "+")

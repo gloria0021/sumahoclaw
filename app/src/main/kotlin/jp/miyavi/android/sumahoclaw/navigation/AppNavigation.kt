@@ -99,6 +99,7 @@ import kotlinx.serialization.Serializable
 @Serializable data object LicensesRoute : NavKey
 @Serializable data class TerminalRoute(val sessionKey: String? = null, val agentId: String? = null, val cwd: String? = null) : NavKey
 @Serializable data class FilesRoute(val sessionKey: String, val agentId: String) : NavKey
+@Serializable data class GitHistoryRoute(val sessionKey: String, val agentId: String?, val cwd: String) : NavKey
 @Serializable data object UsageRoute : NavKey
 @Serializable data class AgentSettingsRoute(val agentId: String) : NavKey
 @Serializable data class AgentFileRoute(val agentId: String, val name: String) : NavKey
@@ -249,6 +250,8 @@ private fun MainNavigation(container: AppContainer) {
                         openAutomations = { agent -> gate.run { backStack.push(AutomationsRoute(agent.id, agent.name)) } },
                         openTerminal = { key, agentId, cwd -> gate.run { backStack.push(TerminalRoute(key, agentId, cwd)) } },
                         openFiles = { key, agentId -> gate.run { backStack.push(FilesRoute(key, agentId)) } },
+                        openHistory = { key, agentId, cwd -> gate.run { backStack.push(GitHistoryRoute(key, agentId, cwd)) } },
+                        historyAvailable = container.gitHistory::available,
                         restartGateway = { confirmRestart = true },
                         openAgentSettings = { agentId -> gate.run { backStack.push(AgentSettingsRoute(agentId)) } },
                     ),
@@ -501,6 +504,27 @@ private fun MainNavigation(container: AppContainer) {
                         viewModel = vm,
                         onBack = { gate.run { backStack.pop() } },
                     )
+                }
+            }
+            entry<GitHistoryRoute> { route ->
+                val gate = rememberNavGate(onBack = { backStack.pop() })
+                WithWorkStore(workStores, route.sessionKey, route.agentId) {
+                    val vm: jp.miyavi.android.sumahoclaw.feature.history.GitHistoryViewModel = viewModel(
+                        key = "git-history|${route.cwd}",
+                        factory = viewModelFactory {
+                            initializer {
+                                jp.miyavi.android.sumahoclaw.feature.history.GitHistoryViewModel(
+                                    repository = container.gitHistory,
+                                    agentId = route.agentId,
+                                    root = route.cwd,
+                                    formatTime = { ms ->
+                                        DateUtils.formatDateTime(context, ms, DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_ALL)
+                                    },
+                                )
+                            }
+                        },
+                    )
+                    jp.miyavi.android.sumahoclaw.feature.history.GitHistoryScreen(viewModel = vm, onBack = { gate.run { backStack.pop() } })
                 }
             }
             entry<UsageRoute> { ComingSoon(R.string.usage_title) { backStack.pop() } }

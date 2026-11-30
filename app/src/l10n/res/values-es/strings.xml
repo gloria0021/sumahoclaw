@@ -533,6 +533,21 @@
         <item quantity="other">Se subieron %d archivos</item>
     </plurals>
     <string name="files_wrap_cd">Alternar ajuste de línea</string>
+    <string name="git_commit_failed">No se pudo cargar el contenido del commit</string>
+    <string name="git_commit_missing">No se encontró este commit</string>
+    <string name="git_commit_no_changes">No hay cambios en archivos</string>
+    <string name="git_commit_truncated">El diff es grande, por lo que solo se muestra una parte</string>
+    <string name="git_history_empty">Aún no hay commits</string>
+    <string name="git_history_failed">No se pudo cargar el historial</string>
+    <string name="git_history_more_failed">No se pudo cargar más. Toca para reintentar</string>
+    <string name="git_history_no_folder">No se encontró la carpeta de trabajo</string>
+    <string name="git_history_not_git">La carpeta de trabajo no es un repositorio de Git</string>
+    <string name="git_history_open_cd">Ver el contenido del commit</string>
+    <string name="git_history_reload_cd">Recargar el historial</string>
+    <string name="git_history_title">Historial</string>
+    <string name="git_history_unavailable">El historial solo está disponible en conexiones compatibles con el terminal</string>
+    <string name="git_ref_current">HEAD → %1$s</string>
+    <string name="git_ref_tag">Etiqueta %1$s</string>
     <string name="host_amount">%1$s / %2$s</string>
     <string name="host_bytes_gb">%1$s GiB</string>
     <string name="host_bytes_mb">%1$s MiB</string>
@@ -696,6 +711,7 @@
     <string name="session_menu_delete">Eliminar</string>
     <string name="session_menu_diff">Cambios</string>
     <string name="session_menu_finish">Terminar desarrollo paralelo</string>
+    <string name="session_menu_history">Historial</string>
     <string name="session_menu_new_worktree">Iniciar desarrollo paralelo</string>
     <string name="session_menu_open_label">Abrir el menú de la sesión</string>
     <string name="session_menu_pin">Fijar</string>

@@ -527,6 +527,21 @@
         <item quantity="other">已上传 %d 个文件</item>
     </plurals>
     <string name="files_wrap_cd">切换自动换行</string>
+    <string name="git_commit_failed">无法加载提交内容</string>
+    <string name="git_commit_missing">未找到此提交</string>
+    <string name="git_commit_no_changes">没有文件更改</string>
+    <string name="git_commit_truncated">差异内容过大,仅显示部分</string>
+    <string name="git_history_empty">还没有提交</string>
+    <string name="git_history_failed">无法加载历史记录</string>
+    <string name="git_history_more_failed">无法加载更多内容。点按即可重试</string>
+    <string name="git_history_no_folder">未找到工作文件夹</string>
+    <string name="git_history_not_git">工作文件夹不是 Git 仓库</string>
+    <string name="git_history_open_cd">查看提交内容</string>
+    <string name="git_history_reload_cd">重新加载历史记录</string>
+    <string name="git_history_title">历史记录</string>
+    <string name="git_history_unavailable">仅在支持终端的连接上才能查看历史记录</string>
+    <string name="git_ref_current">HEAD → %1$s</string>
+    <string name="git_ref_tag">标签 %1$s</string>
     <string name="host_amount">%1$s / %2$s</string>
     <string name="host_bytes_gb">%1$s GiB</string>
     <string name="host_bytes_mb">%1$s MiB</string>
@@ -690,6 +705,7 @@
     <string name="session_menu_delete">删除</string>
     <string name="session_menu_diff">更改量</string>
     <string name="session_menu_finish">结束并行开发</string>
+    <string name="session_menu_history">历史记录</string>
     <string name="session_menu_new_worktree">开始并行开发</string>
     <string name="session_menu_open_label">打开会话菜单</string>
     <string name="session_menu_pin">置顶</string>

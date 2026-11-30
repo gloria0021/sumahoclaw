@@ -155,6 +155,10 @@ data class ChatNavigation(
     val openTerminal: (sessionKey: String?, agentId: String?, cwd: String?) -> Unit,
     val openFiles: (sessionKey: String, agentId: String) -> Unit,
     val restartGateway: () -> Unit,
+    /** Git の履歴（作業フォルダ）。 */
+    val openHistory: (sessionKey: String, agentId: String?, cwd: String) -> Unit = { _, _, _ -> },
+    /** 履歴を読めるか（ターミナルを開ける接続か）。メニューを開くたびに見る。 */
+    val historyAvailable: () -> Boolean = { false },
     /** エージェントの設定（spec 004）。 */
     val openAgentSettings: (agentId: String) -> Unit = {},
 )
@@ -973,6 +977,8 @@ private fun SessionTitleBar(
                 onDebugPanelHint = onDebugPanelHint,
                 onOpenFiles = if (key != null && agentId != null) ({ navigation.openFiles(key, agentId) }) else null,
                 onOpenTerminal = { navigation.openTerminal(key, agentId, state.currentSession?.cwd) },
+                onOpenHistory = if (key != null) ({ state.currentSession?.cwd?.let { navigation.openHistory(key, agentId, it) } }) else null,
+                historyAvailable = navigation.historyAvailable,
                 anchor = { onClick ->
                     Row(
                         Modifier

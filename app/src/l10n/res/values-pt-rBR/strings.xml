@@ -533,6 +533,21 @@
         <item quantity="other">%d arquivos enviados</item>
     </plurals>
     <string name="files_wrap_cd">Alternar quebra de linha</string>
+    <string name="git_commit_failed">Não foi possível carregar o conteúdo do commit</string>
+    <string name="git_commit_missing">Este commit não foi encontrado</string>
+    <string name="git_commit_no_changes">Nenhuma alteração nos arquivos</string>
+    <string name="git_commit_truncated">O diff é grande, então só uma parte é exibida</string>
+    <string name="git_history_empty">Ainda não há commits</string>
+    <string name="git_history_failed">Não foi possível carregar o histórico</string>
+    <string name="git_history_more_failed">Não foi possível carregar mais. Toque para tentar novamente</string>
+    <string name="git_history_no_folder">Pasta de trabalho não encontrada</string>
+    <string name="git_history_not_git">A pasta de trabalho não é um repositório Git</string>
+    <string name="git_history_open_cd">Ver conteúdo do commit</string>
+    <string name="git_history_reload_cd">Recarregar histórico</string>
+    <string name="git_history_title">Histórico</string>
+    <string name="git_history_unavailable">O histórico só está disponível em conexões compatíveis com o terminal</string>
+    <string name="git_ref_current">HEAD → %1$s</string>
+    <string name="git_ref_tag">Tag %1$s</string>
     <string name="host_amount">%1$s / %2$s</string>
     <string name="host_bytes_gb">%1$s GiB</string>
     <string name="host_bytes_mb">%1$s MiB</string>
@@ -696,6 +711,7 @@
     <string name="session_menu_delete">Excluir</string>
     <string name="session_menu_diff">Alterações</string>
     <string name="session_menu_finish">Encerrar desenvolvimento paralelo</string>
+    <string name="session_menu_history">Histórico</string>
     <string name="session_menu_new_worktree">Iniciar desenvolvimento paralelo</string>
     <string name="session_menu_open_label">Abrir menu da sessão</string>
     <string name="session_menu_pin">Fixar</string>

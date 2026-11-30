@@ -422,7 +422,7 @@ private fun Usage(session: SessionSummary?, breakdown: ContextBreakdown?, provid
                 Meter(
                     title = R.string.host_memory_title,
                     fraction = ready?.memoryUsedFraction,
-                    amount = ready?.let { usedOfTotal(it.memoryTotalBytes - it.memoryFreeBytes, it.memoryTotalBytes) },
+                    amount = ready?.let { usedOfTotal(it.memoryTotalBytes - it.memoryFreeBytes, it.memoryTotalBytes, alwaysDecimal = true) },
                     warn = ready != null && ready.memoryUsedFraction >= HOST_HIGH,
                     modifier = Modifier.weight(1f),
                 )
@@ -507,14 +507,15 @@ private fun Meter(title: Int, fraction: Float?, amount: String?, warn: Boolean, 
 /**
  * 「9.5 / 15 GiB」「512 MiB / 15 GiB」。使った量と全体を、帯の幅に収まるよう単位を 1 つにまとめて出す
  * （1024 単位なので単位も GiB・MiB。10 未満だけ小数 1 桁。マスター指定 2026-11-25）。
+ * [alwaysDecimal] なら GiB は 10 以上でも小数 1 桁（メモリの「12.8 / 15.5 GiB」。マスター指定 2026-11-30）。
  */
 @Composable
-private fun usedOfTotal(used: Long, total: Long): String {
+private fun usedOfTotal(used: Long, total: Long, alwaysDecimal: Boolean = false): String {
     val locale = LocalConfiguration.current.locales[0]
     fun parts(bytes: Long): Pair<String, Int> {
         val gib = bytes / BYTES_PER_GIB
         val (number, unit) = if (gib >= 1) gib to R.string.host_bytes_gb else bytes / BYTES_PER_MIB to R.string.host_bytes_mb
-        val digits = if (number < 10) 1 else 0
+        val digits = if (number < 10 || (alwaysDecimal && unit == R.string.host_bytes_gb)) 1 else 0
         // 10 未満は小数 1 桁を必ず出す（5 と 5.1 で桁が揺れないように。マスター指定 2026-11-25）
         val format = NumberFormat.getNumberInstance(locale).apply { minimumFractionDigits = digits; maximumFractionDigits = digits }
         return format.format(number) to unit

@@ -995,11 +995,9 @@ private fun SessionTitleBar(
                                 scaleY = jp.miyavi.android.sumahoclaw.feature.chat.sidebar.LauncherForegroundViewportScale
                             },
                         )
-                        Text(
-                            stringResource(R.string.app_name),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-                            maxLines = 1,
+                        // 2 段: 上に「SumahoClaw」、下にセッション名（1 段小さい字。マスター指定 2026-12-01）
+                        PillTitle(
+                            sessionName = state.currentSession?.title ?: stringResource(R.string.session_untitled),
                             modifier = Modifier.padding(start = Spacing.xs),
                         )
                     }
@@ -1010,6 +1008,70 @@ private fun SessionTitleBar(
 }
 
 
+
+/**
+ * 右上のピルの文字。上に「SumahoClaw」、下にセッション名（1 段小さい `titleSmall`・`onSurfaceVariant`）。
+ * ピルの幅は「SumahoClaw」の幅のまま変えず、入りきらないセッション名は右端を透明へ溶かして切る（省略記号にしない。
+ * マスター指定 2026-12-01。`docs/design/screens.md` のグラデーション禁止の例外）。
+ */
+@Composable
+internal fun PillTitle(sessionName: String, modifier: Modifier = Modifier) {
+    androidx.compose.ui.layout.Layout(
+        modifier = modifier,
+        content = {
+            Text(
+                stringResource(R.string.app_name),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                maxLines = 1,
+            )
+            FadingLine(sessionName)
+        },
+    ) { measurables, constraints ->
+        // 幅は 1 段目で決め、2 段目はその幅に収める
+        val title = measurables[0].measure(constraints.copy(minWidth = 0, minHeight = 0))
+        val name = measurables[1].measure(androidx.compose.ui.unit.Constraints(maxWidth = title.width))
+        layout(title.width, title.height + name.height) {
+            title.place(0, 0)
+            name.place(0, title.height)
+        }
+    }
+}
+
+/** 1 行に収め、はみ出すときだけ右端を透明へ溶かす。 */
+@Composable
+private fun FadingLine(text: String) {
+    var overflow by remember(text) { mutableStateOf(false) }
+    Text(
+        text,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        softWrap = false,
+        overflow = androidx.compose.ui.text.style.TextOverflow.Clip,
+        onTextLayout = { overflow = it.hasVisualOverflow },
+        modifier = Modifier
+            .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+            .drawWithContent {
+                drawContent()
+                if (overflow) {
+                    val fade = PILL_TITLE_FADE.toPx().coerceAtMost(size.width)
+                    drawRect(
+                        brush = androidx.compose.ui.graphics.Brush.horizontalGradient(
+                            0f to Color.Black,
+                            1f to Color.Transparent,
+                            startX = size.width - fade,
+                            endX = size.width,
+                        ),
+                        blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+                    )
+                }
+            },
+    )
+}
+
+/** ピルのセッション名を溶かす幅。 */
+private val PILL_TITLE_FADE = Spacing.xl
 
 /**
  * Gateway につながっていないときの新しい会話の画面。淡いマスコットと状態の一言。つなぎ直している間は読み込みの表示、

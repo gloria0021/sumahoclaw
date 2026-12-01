@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
@@ -984,8 +985,8 @@ private fun SessionTitleBar(
                         Modifier
                             .clickable(onClickLabel = menuLabel, onClick = onClick)
                             .heightIn(min = Dimens.floatingButtonSize)
-                            // 2 段の文字の上下にも余白（マスター指定 2026-12-01）
-                            .padding(start = Spacing.s, end = Spacing.l, top = Spacing.s, bottom = Spacing.s),
+                            // 2 段の文字の上下にも余白。区切り線のぶん、区切りの無いときより 4dp ずつ削って同じ高さにする（マスター指定 2026-12-01）
+                            .padding(start = Spacing.s, end = Spacing.l, top = Spacing.xs, bottom = Spacing.xs),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Image(
@@ -1027,17 +1028,43 @@ internal fun PillTitle(sessionName: String, modifier: Modifier = Modifier) {
                 fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
                 maxLines = 1,
             )
+            // 段の間の区切り（右へ溶ける線。マスター指定 2026-12-01）
+            PillDivider()
             FadingLine(sessionName)
         },
     ) { measurables, constraints ->
-        // 幅は 1 段目で決め、2 段目はその幅に収める
+        // 幅は 1 段目で決め、区切りと 2 段目はその幅に収める
         val title = measurables[0].measure(constraints.copy(minWidth = 0, minHeight = 0))
-        val name = measurables[1].measure(androidx.compose.ui.unit.Constraints(maxWidth = title.width))
-        layout(title.width, title.height + name.height) {
+        val divider = measurables[1].measure(androidx.compose.ui.unit.Constraints.fixedWidth(title.width))
+        val name = measurables[2].measure(androidx.compose.ui.unit.Constraints(maxWidth = title.width))
+        // 段の間は PILL_DIVIDER_GAP だけあけ、線はその真ん中に置く（線の太さも間に含める）
+        val gap = PILL_DIVIDER_GAP.roundToPx()
+        layout(title.width, title.height + gap + name.height) {
             title.place(0, 0)
-            name.place(0, title.height)
+            divider.place(0, title.height + (gap - divider.height) / 2)
+            name.place(0, title.height + gap)
         }
     }
+}
+
+/**
+ * 段の間の区切り。左から右へ透明へ溶ける細い線で、両端は丸める（セッション名の右端の溶け方とそろえる。
+ * マスター指定 2026-12-01。`docs/design/screens.md` のグラデーション禁止の例外）。
+ */
+@Composable
+private fun PillDivider() {
+    val color = MaterialTheme.colorScheme.onSurfaceVariant
+    androidx.compose.foundation.layout.Box(
+        Modifier
+            .fillMaxWidth()
+            .height(Dimens.pillDivider)
+            .drawBehind {
+                drawRoundRect(
+                    brush = androidx.compose.ui.graphics.Brush.horizontalGradient(0f to color, 1f to Color.Transparent),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2),
+                )
+            },
+    )
 }
 
 /** 1 行に収め、はみ出すときだけ右端を透明へ溶かす。 */
@@ -1074,6 +1101,9 @@ private fun FadingLine(text: String) {
 
 /** ピルのセッション名を溶かす幅。 */
 private val PILL_TITLE_FADE = Spacing.xl
+
+/** ピルの 2 段の間（区切り線を真ん中に置く）。 */
+private val PILL_DIVIDER_GAP = Spacing.s
 
 /** ピルの 2 段の行の高さの余白の落とし方（上の段は下を、下の段は上を落とす）。 */
 private val PillUpperLine = androidx.compose.ui.text.style.LineHeightStyle(

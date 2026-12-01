@@ -101,6 +101,8 @@ object Dimens {
     val gitGraphLane = 16.dp
     val gitGraphNode = 4.dp
     val gitGraphStroke = 2.dp
+    /** 会話の右上のピルの 2 段の間の線の太さ（1dp では丸めた両端が見えず、2dp では太いので 1.5dp。マスター指定 2026-12-01）。 */
+    val pillDivider = 1.5.dp
 }
 
 /** 使えない（Gateway につながっていないなど）部品の不透明度（AGENTS.md 2.2 の無効・折りたたみ 0.6）。 */

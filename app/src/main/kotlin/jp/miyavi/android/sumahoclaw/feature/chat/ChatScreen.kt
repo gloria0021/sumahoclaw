@@ -984,7 +984,8 @@ private fun SessionTitleBar(
                         Modifier
                             .clickable(onClickLabel = menuLabel, onClick = onClick)
                             .heightIn(min = Dimens.floatingButtonSize)
-                            .padding(start = Spacing.s, end = Spacing.l),
+                            // 2 段の文字の上下にも余白（マスター指定 2026-12-01）
+                            .padding(start = Spacing.s, end = Spacing.l, top = Spacing.s, bottom = Spacing.s),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Image(
@@ -1019,9 +1020,10 @@ internal fun PillTitle(sessionName: String, modifier: Modifier = Modifier) {
     androidx.compose.ui.layout.Layout(
         modifier = modifier,
         content = {
+            // 段と段の間を詰める: 上の段は行の下の余白を、下の段は行の上の余白を落とす（マスター指定 2026-12-01）
             Text(
                 stringResource(R.string.app_name),
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleMedium.copy(lineHeightStyle = PillUpperLine),
                 fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
                 maxLines = 1,
             )
@@ -1044,7 +1046,7 @@ private fun FadingLine(text: String) {
     var overflow by remember(text) { mutableStateOf(false) }
     Text(
         text,
-        style = MaterialTheme.typography.titleSmall,
+        style = MaterialTheme.typography.titleSmall.copy(lineHeightStyle = PillLowerLine),
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         maxLines = 1,
         softWrap = false,
@@ -1072,6 +1074,16 @@ private fun FadingLine(text: String) {
 
 /** ピルのセッション名を溶かす幅。 */
 private val PILL_TITLE_FADE = Spacing.xl
+
+/** ピルの 2 段の行の高さの余白の落とし方（上の段は下を、下の段は上を落とす）。 */
+private val PillUpperLine = androidx.compose.ui.text.style.LineHeightStyle(
+    alignment = androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center,
+    trim = androidx.compose.ui.text.style.LineHeightStyle.Trim.LastLineBottom,
+)
+private val PillLowerLine = androidx.compose.ui.text.style.LineHeightStyle(
+    alignment = androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center,
+    trim = androidx.compose.ui.text.style.LineHeightStyle.Trim.FirstLineTop,
+)
 
 /**
  * Gateway につながっていないときの新しい会話の画面。淡いマスコットと状態の一言。つなぎ直している間は読み込みの表示、

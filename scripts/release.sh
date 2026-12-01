@@ -23,7 +23,7 @@ for arg in "$@"; do
   esac
 done
 
-OUT=${SUMAHOCLAW_RELEASE_DIR:-$HOME/Dev/android/sumahoclaw-release}
+OUT=${SUMAHOCLAW_RELEASE_DIR:-$HOME/Dev/Android/Release/sumahoclaw}
 GRADLE_FILE=app/build.gradle.kts
 
 step() { printf '\n== %s\n' "$1"; }

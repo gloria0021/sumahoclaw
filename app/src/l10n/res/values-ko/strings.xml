@@ -767,12 +767,16 @@
     <string name="settings_notify_enabled">알림 설정</string>
     <string name="settings_notify_replies">응답 완료</string>
     <string name="settings_notify_test">테스트 알림 보내기</string>
+    <string name="settings_provider_usage">제공업체 사용 한도 표시</string>
+    <string name="settings_provider_usage_details">세션 시트에 사용 한도를 표시할 제공업체를 선택합니다. 끈 제공업체는 사용량을 조회하지 않습니다.</string>
+    <string name="settings_provider_usage_value">%2$d개 중 %1$d개 표시</string>
     <string name="settings_reconnect">다시 연결</string>
     <string name="settings_restart">다시 시작</string>
     <string name="settings_restart_desc">실행 중인 작업이 한 단락 끝난 뒤에 다시 시작합니다</string>
     <string name="settings_section_about">정보</string>
     <string name="settings_section_agents">에이전트</string>
     <string name="settings_section_appearance">디스플레이</string>
+    <string name="settings_section_features">기능</string>
     <string name="settings_section_gateway">Gateway</string>
     <string name="settings_section_notifications">알림</string>
     <string name="settings_section_theme">테마</string>
@@ -788,6 +792,7 @@
     <string name="settings_uptime_days">%1$d일 %2$d시간 %3$d분</string>
     <string name="settings_uptime_hours">%1$d시간 %2$d분</string>
     <string name="settings_uptime_minutes">%1$d분</string>
+    <string name="settings_usage_source_gateway">Gateway 값</string>
     <string name="settings_version">버전 %1$s</string>
     <string name="settings_virtual_office">가상 오피스(실험 기능)</string>
     <string name="settings_virtual_office_details">사이드 패널의 에이전트 얼굴을 에이전트가 일하는 모습을 보여 주는 오피스로 바꿉니다. 그리기에 기기 성능을 사용하므로 기기의 배터리 소모가 늘어납니다</string>
@@ -975,6 +980,7 @@
     <string name="usage_remaining_minutes">%1$d분 남음</string>
     <string name="usage_reset_soon">곧 초기화</string>
     <string name="usage_title">사용량</string>
+    <string name="usage_unused">미사용</string>
     <string name="usage_window_5h">5시간</string>
     <string name="usage_window_day">1일</string>
     <string name="usage_window_week">주간</string>

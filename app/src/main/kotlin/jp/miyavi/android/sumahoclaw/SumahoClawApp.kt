@@ -60,6 +60,16 @@ class AppContainer(app: Application) {
         ),
         secrets,
     )
+    /** Antigravity（agy）の使用枠（ホストの CLI から。Claude と同じく使い捨てのシェルで読む）。 */
+    val agyUsage = jp.miyavi.android.sumahoclaw.core.data.AntigravityUsageRepository(
+        jp.miyavi.android.sumahoclaw.core.data.TerminalRepository(
+            gateway,
+            jp.miyavi.android.sumahoclaw.core.data.SharedPreferencesTerminalIdStore(
+                app.getSharedPreferences("terminal_ids", Application.MODE_PRIVATE),
+            ),
+        ),
+        secrets,
+    )
     /** Git の履歴（使い捨てのシェルで読む。会話のターミナルの記録には触れない）。 */
     val gitHistory = jp.miyavi.android.sumahoclaw.core.data.GitHistoryRepository(
         jp.miyavi.android.sumahoclaw.core.data.TerminalRepository(

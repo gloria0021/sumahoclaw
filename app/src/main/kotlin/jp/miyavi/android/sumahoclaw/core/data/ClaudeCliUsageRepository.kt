@@ -17,33 +17,65 @@ class ClaudeCliUsageRepository(
     private val elapsedMillis: () -> Long = { System.nanoTime() / 1_000_000 },
 ) {
     private val lock = Mutex()
-    private val cache = mutableMapOf<Pair<String, String?>, Pair<Long, ProviderUsage?>>()
+    private val cache = mutableMapOf<Pair<String, String?>, Pair<Long, CliUsageResult>>()
 
-    suspend fun load(agentId: String?): ProviderUsage? = lock.withLock {
-        val host = secrets.loadConnection()?.url ?: return@withLock null
+    suspend fun load(agentId: String?): ProviderUsage? = loadResult(agentId).usage
+
+    /** [CliUsageResult.Missing] はホストに `claude` が無い（設定をオフにする合図。マスター指定 2026-12-01）。 */
+    suspend fun loadResult(agentId: String?): CliUsageResult = lock.withLock {
+        val host = secrets.loadConnection()?.url ?: return@withLock CliUsageResult.Failed
         val key = host to agentId
         cache[key]?.takeIf { elapsedMillis() - it.first < REFRESH_MS }?.let { return@withLock it.second }
         val nonce = UUID.randomUUID().toString()
-        val usage = try {
-            terminal.runOnce(agentId, claudeUsageCommand(nonce), 65_000) {
-                parseClaudeUsageOutput(it, nonce, System.currentTimeMillis())
-            }?.singleOrNull()
+        val result = try {
+            terminal.runOnce(agentId, claudeUsageCommand(nonce), 65_000) { output ->
+                cliUsageResult(output, nonce) { parseClaudeUsageOutput(output, nonce, System.currentTimeMillis()) }
+            } ?: CliUsageResult.Failed
         } catch (_: TimeoutCancellationException) {
-            null
+            CliUsageResult.Failed
         } catch (error: CancellationException) {
             throw error
         } catch (_: Exception) {
-            null
+            CliUsageResult.Failed
         }
         // 失敗時も連続で CLI を起動せず、期限切れの使用枠は表示しない。
-        cache[key] = elapsedMillis() to usage
-        usage
+        // 無いと分かったときは覚えない（設定がオフになるので起動は続かない。入れてから手でオンに戻したらすぐ試す）
+        if (result != CliUsageResult.Missing) cache[key] = elapsedMillis() to result
+        result
     }
 
     private companion object {
         const val REFRESH_MS = 5 * 60_000L
     }
 }
+
+/** ホストの CLI で取った使用枠の結果。 */
+sealed interface CliUsageResult {
+    data class Loaded(val value: ProviderUsage) : CliUsageResult
+    /** コマンドが見つからない・実行できない（シェルの終了コード 127・126）。測り損ねとは分ける。 */
+    data object Missing : CliUsageResult
+    /** 動いたが取れなかった（ログインしていない・出力が読めない・時間切れなど）。 */
+    data object Failed : CliUsageResult
+
+    val usage: ProviderUsage? get() = (this as? Loaded)?.value
+}
+
+/** 終わりの印の終了コード。まだ届いていなければ null。 */
+internal fun cliExitCode(output: String, nonce: String): Int? {
+    val start = "\u001e$nonce:start\u001e"
+    val from = output.indexOf(start).takeIf { it >= 0 } ?: return null
+    return Regex("\u001e${Regex.escape(nonce)}:end:(\\d+)\u001e").find(output, from + start.length)?.groupValues?.get(1)?.toIntOrNull()
+}
+
+/** 出力待ちなら null。終了コードが 127・126 なら Missing、それ以外は [parse] の結果。 */
+internal fun cliUsageResult(output: String, nonce: String, parse: () -> List<ProviderUsage>?): CliUsageResult? {
+    val code = cliExitCode(output, nonce) ?: return null
+    if (code == COMMAND_NOT_FOUND || code == COMMAND_NOT_EXECUTABLE) return CliUsageResult.Missing
+    return parse()?.singleOrNull()?.let(CliUsageResult::Loaded) ?: CliUsageResult.Failed
+}
+
+private const val COMMAND_NOT_FOUND = 127
+private const val COMMAND_NOT_EXECUTABLE = 126
 
 internal fun isClaudeCliModel(reference: String?): Boolean =
     reference?.substringBefore('/')?.equals("claude-cli", ignoreCase = true) == true

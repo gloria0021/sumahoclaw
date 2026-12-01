@@ -14,6 +14,9 @@ import jp.miyavi.android.sumahoclaw.core.data.Agent
 import jp.miyavi.android.sumahoclaw.core.data.AgentsState
 import jp.miyavi.android.sumahoclaw.core.data.ChatMessage
 import jp.miyavi.android.sumahoclaw.core.data.ClaudeCliUsageRepository
+import jp.miyavi.android.sumahoclaw.core.data.AntigravityUsageRepository
+import jp.miyavi.android.sumahoclaw.core.data.CliUsageResult
+import jp.miyavi.android.sumahoclaw.core.data.ANTIGRAVITY_PROVIDER_IDS
 import jp.miyavi.android.sumahoclaw.core.data.ChatRepository
 import jp.miyavi.android.sumahoclaw.core.data.ChatSession
 import jp.miyavi.android.sumahoclaw.core.data.ChatState
@@ -40,7 +43,12 @@ import jp.miyavi.android.sumahoclaw.core.gateway.GatewayRpcException
 import jp.miyavi.android.sumahoclaw.core.gateway.asObject
 import jp.miyavi.android.sumahoclaw.core.gateway.bool
 import jp.miyavi.android.sumahoclaw.core.settings.SettingsStore
+import jp.miyavi.android.sumahoclaw.core.settings.UsageProvider
+import jp.miyavi.android.sumahoclaw.core.data.providerBrand
+import jp.miyavi.android.sumahoclaw.core.data.ProviderBrand
 import jp.miyavi.android.sumahoclaw.core.settings.visible
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -92,6 +100,8 @@ class SheetUsageCache {
         get() = providerValues.value
         set(value) { providerValues.value = value }
     @Volatile var host: HostStats? = null
+    /** 設定で使用枠を出さないプロバイダがあるか（すべて消えたときに節ごと畳む）。 */
+    @Volatile var anyProviderHidden: Boolean = false
     @Volatile private var breakdown: Pair<String, ContextBreakdown>? = null
 
     fun breakdown(sessionKey: String?): ContextBreakdown? = breakdown?.takeIf { it.first == sessionKey }?.second
@@ -194,6 +204,7 @@ class ChatViewModel(
     private val sessions: SessionsRepository,
     private val chats: ChatRepository,
     private val claudeUsage: ClaudeCliUsageRepository,
+    private val agyUsage: AntigravityUsageRepository,
     private val settings: SettingsStore,
     private val drafts: DraftDao,
     private val positions: ReadingPositionDao,
@@ -270,6 +281,13 @@ class ChatViewModel(
     val sheetCache = SheetUsageCache()
 
     init {
+        // 設定で使用枠を消したプロバイダは、前回の値からもすぐ外す（次にシートを開いたとき一瞬も出さない）
+        viewModelScope.launch {
+            settings.hiddenUsageProviders.collect { hidden ->
+                sheetCache.anyProviderHidden = hidden.isNotEmpty()
+                sheetCache.providers = sheetCache.providers?.filterNot { it.usageProvider() in hidden }
+            }
+        }
         editorResults?.let { flow ->
             viewModelScope.launch {
                 flow.collect { r ->
@@ -449,18 +467,33 @@ class ChatViewModel(
      * （別のプロバイダのエージェントに渡す前に、そちらの残りも確かめられるように。マスター指定 2026-11-26）。
      * Gateway の分（`models.authStatus` / `usage.status`）を先に出し、Claude Code CLI の分はホストの CLI から取れ次第加える。
      * Claude Code CLI は Gateway の値を使わない（取れなければ行を出さない）。
+     * Antigravity（agy）もホストの CLI から取る（今のエージェントのシェルで。ホストに無ければ行を出さない。マスター指定 2026-12-01）。
      */
     suspend fun loadProviderUsage(): List<ProviderUsage> = withContext(Dispatchers.Default) {
-        val gatewayUsage = gatewayProviderUsage()
+        // 設定で消したプロバイダは出さず、CLI も起動しない（マスター指定 2026-12-01）
+        val hidden = settings.hiddenUsageProviders.first()
+        val gatewayUsage = gatewayProviderUsage().filterNot { it.usageProvider() in hidden }
         val current = state.value
         val draftModel = _composer.value.sessionOptions[SessionSetting.MODEL]
-        val cliAgent = claudeCliAgent(current, draftModel, gatewayUsage)
+        val cliAgent = claudeCliAgent(current, draftModel, gatewayUsage).takeUnless { UsageProvider.CLAUDE in hidden }
+        val agyAgent = current.selectedAgentId.takeUnless { UsageProvider.ANTIGRAVITY in hidden }
         val others = gatewayUsage.filterNot { "claude-cli" in it.ids }
-        if (cliAgent == null) return@withContext sortedForCurrent(others).also { sheetCache.providers = it }
-        // CLI を待つあいだも、ほかのプロバイダを先に出す（前回の Claude の行があれば残して、高さを変えない）
-        val previousClaude = sheetCache.providers?.firstOrNull { "claude-cli" in it.ids }
-        sheetCache.providers = sortedForCurrent(others + listOfNotNull(previousClaude))
-        sortedForCurrent(others + listOfNotNull(claudeUsage.load(cliAgent))).also { sheetCache.providers = it }
+        if (cliAgent == null && agyAgent == null) return@withContext sortedForCurrent(others).also { sheetCache.providers = it }
+        // CLI を待つあいだも、ほかのプロバイダを先に出す（前回の CLI の行があれば残して、高さを変えない）
+        val previous = sheetCache.providers.orEmpty()
+        val previousClaude = previous.firstOrNull { "claude-cli" in it.ids }.takeIf { cliAgent != null }
+        val previousAgy = previous.firstOrNull { it.ids == ANTIGRAVITY_PROVIDER_IDS }.takeIf { agyAgent != null }
+        sheetCache.providers = sortedForCurrent(others + listOfNotNull(previousClaude, previousAgy))
+        // 2 つの CLI は別々のシェルで同時に動かす
+        coroutineScope {
+            val claude = async { cliAgent?.let { claudeUsage.loadResult(it) } }
+            val agy = async { agyAgent?.let { agyUsage.loadResult(it) } }
+            val results = listOf(UsageProvider.CLAUDE to claude.await(), UsageProvider.ANTIGRAVITY to agy.await())
+            // コマンドがホストに無いと分かったら、設定をオフにして次から取りに行かない（測り損ねではオフにしない。
+            // 手でオンに戻せるが、また無ければオフに戻る。マスター指定 2026-12-01）
+            results.filter { it.second == CliUsageResult.Missing }.forEach { (provider, _) -> settings.setUsageProviderShown(provider, false) }
+            sortedForCurrent(others + results.mapNotNull { it.second?.usage })
+        }.also { sheetCache.providers = it }
     }
 
     /** 今のモデルのプロバイダを先頭にする（ほかは Gateway の並びのまま）。 */
@@ -950,3 +983,13 @@ internal class MarkdownCache(private val limit: Int = 2_000) {
 }
 
 private data class Quad<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
+
+/** 設定で切り替えられるプロバイダのどれに当たるか（Claude は CLI と API の両方）。当たらなければ null（常に出す）。 */
+internal fun ProviderUsage.usageProvider(): UsageProvider? = when {
+    ids == ANTIGRAVITY_PROVIDER_IDS -> UsageProvider.ANTIGRAVITY
+    else -> when (providerBrand(ids, name)) {
+        ProviderBrand.OPENAI -> UsageProvider.CHATGPT
+        ProviderBrand.CLAUDE -> UsageProvider.CLAUDE
+        else -> null
+    }
+}

@@ -773,12 +773,16 @@
     <string name="settings_notify_enabled">Paramètres de notification</string>
     <string name="settings_notify_replies">Réponse terminée</string>
     <string name="settings_notify_test">Envoyer une notification de test</string>
+    <string name="settings_provider_usage">Afficher les limites d\'utilisation des fournisseurs</string>
+    <string name="settings_provider_usage_details">Choisissez les fournisseurs dont les limites d\'utilisation s\'affichent dans la feuille de session. Les fournisseurs désactivés ne seront pas interrogés pour leur consommation.</string>
+    <string name="settings_provider_usage_value">%1$d sur %2$d affichés</string>
     <string name="settings_reconnect">Se reconnecter</string>
     <string name="settings_restart">Redémarrer</string>
     <string name="settings_restart_desc">Redémarre une fois que le travail en cours a atteint un point d\'arrêt sûr</string>
     <string name="settings_section_about">À propos</string>
     <string name="settings_section_agents">Agents</string>
     <string name="settings_section_appearance">Affichage</string>
+    <string name="settings_section_features">Fonctionnalités</string>
     <string name="settings_section_gateway">Gateway</string>
     <string name="settings_section_notifications">Notifications</string>
     <string name="settings_section_theme">Thème</string>
@@ -794,6 +798,7 @@
     <string name="settings_uptime_days">%1$d j %2$d h %3$d min</string>
     <string name="settings_uptime_hours">%1$d h %2$d min</string>
     <string name="settings_uptime_minutes">%1$d min</string>
+    <string name="settings_usage_source_gateway">Valeur du Gateway</string>
     <string name="settings_version">Version %1$s</string>
     <string name="settings_virtual_office">Bureau virtuel (fonction expérimentale)</string>
     <string name="settings_virtual_office_details">Remplace le visage de l\'agent dans le panneau latéral par un bureau où l\'on voit l\'agent travailler. L\'affichage sollicite les performances de l\'appareil, ce qui augmente la consommation de batterie</string>
@@ -981,6 +986,7 @@
     <string name="usage_remaining_minutes">Encore %1$d min</string>
     <string name="usage_reset_soon">Réinitialisation imminente</string>
     <string name="usage_title">Utilisation</string>
+    <string name="usage_unused">Non utilisé</string>
     <string name="usage_window_5h">5 heures</string>
     <string name="usage_window_day">Jour</string>
     <string name="usage_window_week">Semaine</string>

@@ -773,12 +773,16 @@
     <string name="settings_notify_enabled">Configurações de notificação</string>
     <string name="settings_notify_replies">Resposta concluída</string>
     <string name="settings_notify_test">Enviar notificação de teste</string>
+    <string name="settings_provider_usage">Mostrar limites de uso dos provedores</string>
+    <string name="settings_provider_usage_details">Escolha quais provedores mostram os limites de uso na folha da sessão. Os provedores desativados não serão consultados para obter o uso.</string>
+    <string name="settings_provider_usage_value">Mostrando %1$d de %2$d</string>
     <string name="settings_reconnect">Reconectar</string>
     <string name="settings_restart">Reiniciar</string>
     <string name="settings_restart_desc">Reinicia quando o trabalho em andamento chegar a um ponto seguro</string>
     <string name="settings_section_about">Sobre</string>
     <string name="settings_section_agents">Agentes</string>
     <string name="settings_section_appearance">Exibição</string>
+    <string name="settings_section_features">Recursos</string>
     <string name="settings_section_gateway">Gateway</string>
     <string name="settings_section_notifications">Notificações</string>
     <string name="settings_section_theme">Tema</string>
@@ -794,6 +798,7 @@
     <string name="settings_uptime_days">%1$dd %2$dh %3$dmin</string>
     <string name="settings_uptime_hours">%1$dh %2$dmin</string>
     <string name="settings_uptime_minutes">%1$dmin</string>
+    <string name="settings_usage_source_gateway">Valor do Gateway</string>
     <string name="settings_version">Versão %1$s</string>
     <string name="settings_virtual_office">Escritório virtual (experimental)</string>
     <string name="settings_virtual_office_details">Substitui o rosto do agente no painel lateral por um escritório que mostra o agente trabalhando. A renderização usa o desempenho do dispositivo, então o consumo de bateria aumenta</string>
@@ -981,6 +986,7 @@
     <string name="usage_remaining_minutes">Faltam %1$d min</string>
     <string name="usage_reset_soon">Redefine em breve</string>
     <string name="usage_title">Uso</string>
+    <string name="usage_unused">Não utilizado</string>
     <string name="usage_window_5h">5 horas</string>
     <string name="usage_window_day">Dia</string>
     <string name="usage_window_week">Semana</string>

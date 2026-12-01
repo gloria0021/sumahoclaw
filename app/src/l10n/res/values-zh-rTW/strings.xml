@@ -767,12 +767,16 @@
     <string name="settings_notify_enabled">通知設定</string>
     <string name="settings_notify_replies">回覆完成</string>
     <string name="settings_notify_test">傳送測試通知</string>
+    <string name="settings_provider_usage">顯示供應商使用額度</string>
+    <string name="settings_provider_usage_details">選擇要在工作階段面板中顯示使用額度的供應商。已關閉的供應商不會查詢使用量。</string>
+    <string name="settings_provider_usage_value">顯示 %1$d / %2$d 筆</string>
     <string name="settings_reconnect">重新連線</string>
     <string name="settings_restart">重新啟動</string>
     <string name="settings_restart_desc">待執行中的工作告一段落後再重新啟動</string>
     <string name="settings_section_about">關於</string>
     <string name="settings_section_agents">代理</string>
     <string name="settings_section_appearance">顯示</string>
+    <string name="settings_section_features">功能</string>
     <string name="settings_section_gateway">Gateway</string>
     <string name="settings_section_notifications">通知</string>
     <string name="settings_section_theme">主題</string>
@@ -788,6 +792,7 @@
     <string name="settings_uptime_days">%1$d 天 %2$d 小時 %3$d 分鐘</string>
     <string name="settings_uptime_hours">%1$d 小時 %2$d 分鐘</string>
     <string name="settings_uptime_minutes">%1$d 分鐘</string>
+    <string name="settings_usage_source_gateway">來自 Gateway 的值</string>
     <string name="settings_version">版本 %1$s</string>
     <string name="settings_virtual_office">虛擬辦公室（實驗性功能）</string>
     <string name="settings_virtual_office_details">將側邊面板中的代理程式臉孔，換成呈現代理程式工作情形的辦公室。繪製時會使用裝置效能，因此裝置的耗電量會增加</string>
@@ -975,6 +980,7 @@
     <string name="usage_remaining_minutes">剩餘 %1$d 分鐘</string>
     <string name="usage_reset_soon">即將重設</string>
     <string name="usage_title">用量</string>
+    <string name="usage_unused">未使用</string>
     <string name="usage_window_5h">5 小時</string>
     <string name="usage_window_day">1 天</string>
     <string name="usage_window_week">每週</string>

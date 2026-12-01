@@ -767,12 +767,16 @@
     <string name="settings_notify_enabled">通知設定</string>
     <string name="settings_notify_replies">応答の完了</string>
     <string name="settings_notify_test">テスト通知を送る</string>
+    <string name="settings_provider_usage">プロバイダの使用枠を表示</string>
+    <string name="settings_provider_usage_details">セッションのシートに使用枠を出すプロバイダを選びます。オフにしたプロバイダは使用量を取りに行きません。</string>
+    <string name="settings_provider_usage_value">%1$d / %2$d 件を表示</string>
     <string name="settings_reconnect">接続し直す</string>
     <string name="settings_restart">再起動</string>
     <string name="settings_restart_desc">実行中の作業がひと区切りついてから再起動します</string>
     <string name="settings_section_about">情報</string>
     <string name="settings_section_agents">エージェント</string>
     <string name="settings_section_appearance">表示</string>
+    <string name="settings_section_features">機能</string>
     <string name="settings_section_gateway">Gateway</string>
     <string name="settings_section_notifications">通知</string>
     <string name="settings_section_theme">テーマ</string>
@@ -788,6 +792,7 @@
     <string name="settings_uptime_days">%1$d日%2$d時間%3$d分</string>
     <string name="settings_uptime_hours">%1$d時間%2$d分</string>
     <string name="settings_uptime_minutes">%1$d分</string>
+    <string name="settings_usage_source_gateway">Gateway の値</string>
     <string name="settings_version">バージョン %1$s</string>
     <string name="settings_virtual_office">バーチャルオフィス（実験機能）</string>
     <string name="settings_virtual_office_details">サイドパネルのエージェントの顔を、エージェントが働く様子を見せるオフィスに替えます。描画に端末の性能を使うため、端末のバッテリー消費が増えます</string>
@@ -975,6 +980,7 @@
     <string name="usage_remaining_minutes">あと%1$d分</string>
     <string name="usage_reset_soon">まもなくリセット</string>
     <string name="usage_title">使用量</string>
+    <string name="usage_unused">未使用</string>
     <string name="usage_window_5h">5時間</string>
     <string name="usage_window_day">1日</string>
     <string name="usage_window_week">週間</string>

@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -187,6 +188,19 @@ class SettingsStore(context: Context) {
         p[EDITOR_LANGUAGES] = json.encodeToString<Map<String, String>>(next)
     }
 
+    /**
+     * セッションのシートで使用枠を出さないプロバイダ（設定の「機能」。マスター指定 2026-12-01）。既定はすべて出す。
+     * 出さないプロバイダは CLI も起動しない。
+     */
+    val hiddenUsageProviders: Flow<Set<UsageProvider>> = store.data.map { p ->
+        p[HIDDEN_USAGE_PROVIDERS].orEmpty().mapNotNull { name -> UsageProvider.entries.firstOrNull { it.name == name } }.toSet()
+    }.distinctUntilChanged()
+
+    suspend fun setUsageProviderShown(provider: UsageProvider, shown: Boolean) = store.edit { p ->
+        val current = p[HIDDEN_USAGE_PROVIDERS].orEmpty()
+        p[HIDDEN_USAGE_PROVIDERS] = if (shown) current - provider.name else current + provider.name
+    }
+
     /** バーチャルオフィス（実験機能。spec 009）。既定はオフ（電池を使うため）。 */
     val virtualOffice: Flow<Boolean> = store.data.map { it[VIRTUAL_OFFICE] ?: false }.distinctUntilChanged()
 
@@ -269,6 +283,7 @@ class SettingsStore(context: Context) {
         val NOTIFICATIONS_ENABLED = booleanPreferencesKey("notifications_enabled")
         val THINKING_PHRASES = stringPreferencesKey("thinking_phrases")
         val VIRTUAL_OFFICE = booleanPreferencesKey("virtual_office")
+        val HIDDEN_USAGE_PROVIDERS = stringSetPreferencesKey("hidden_usage_providers")
         val OFFICE_THEME = stringPreferencesKey("office_theme")
         val OFFICE_AVATARS = stringPreferencesKey("office_avatars")
     }
@@ -276,3 +291,6 @@ class SettingsStore(context: Context) {
 
 private inline fun <reified T : Enum<T>> String?.toEnum(default: T): T =
     this?.let { name -> enumValues<T>().firstOrNull { it.name == name } } ?: default
+
+/** 使用枠の表示を設定で切り替えられるプロバイダ（設定の並びの順）。 */
+enum class UsageProvider { CHATGPT, CLAUDE, ANTIGRAVITY }

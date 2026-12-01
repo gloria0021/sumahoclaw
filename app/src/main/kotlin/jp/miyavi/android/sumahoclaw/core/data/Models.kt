@@ -127,7 +127,8 @@ data class ProviderUsage(
     /** この使用量に当たるプロバイダの id（CLI の別名を含む。例: claude-cli と anthropic）。 */
     val ids: List<String> = emptyList(),
 )
-data class UsageWindow(val label: String, val usedFraction: Float, val resetAt: Long?)
+/** [group] は 1 つのプロバイダの中の枠の組（Antigravity の「Gemini」「Claude・GPT」など）。無ければ null。 */
+data class UsageWindow(val label: String, val usedFraction: Float, val resetAt: Long?, val group: String? = null)
 
 data class ChatMessage(
     /** 表示の key。transcript の id があればそれ、無ければ位置から作る。 */
@@ -709,6 +710,8 @@ fun providerBrand(ids: List<String>, name: String?): ProviderBrand? {
     val keys = (ids + listOfNotNull(name)).map { it.lowercase() }
     fun any(vararg words: String) = keys.any { k -> words.any { k.contains(it) } }
     return when {
+        // Antigravity の使用枠（ANTIGRAVITY_PROVIDER_IDS）。中の組に Claude も入るので先に見る
+        any("antigravity") || keys.any { it == "agy" || it == "agy-p" } -> ProviderBrand.ANTIGRAVITY
         any("anthropic", "claude") -> ProviderBrand.CLAUDE
         any("openai", "codex", "chatgpt", "gpt") -> ProviderBrand.OPENAI
         any("google", "gemini") -> ProviderBrand.GEMINI
@@ -723,4 +726,4 @@ fun providerBrand(ids: List<String>, name: String?): ProviderBrand? {
     }
 }
 
-enum class ProviderBrand { CLAUDE, OPENAI, GEMINI, DEEPSEEK, GROK, MISTRAL, META, PERPLEXITY, QWEN }
+enum class ProviderBrand { CLAUDE, OPENAI, GEMINI, DEEPSEEK, GROK, MISTRAL, META, PERPLEXITY, QWEN, ANTIGRAVITY }

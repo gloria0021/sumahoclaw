@@ -770,12 +770,16 @@
     <string name="settings_notify_enabled">Benachrichtigungseinstellungen</string>
     <string name="settings_notify_replies">Antwort abgeschlossen</string>
     <string name="settings_notify_test">Testbenachrichtigung senden</string>
+    <string name="settings_provider_usage">Nutzungslimits der Anbieter anzeigen</string>
+    <string name="settings_provider_usage_details">Wähle, bei welchen Anbietern die Nutzungslimits im Sitzungs-Sheet angezeigt werden. Für deaktivierte Anbieter wird die Nutzung nicht abgefragt.</string>
+    <string name="settings_provider_usage_value">%1$d von %2$d angezeigt</string>
     <string name="settings_reconnect">Neu verbinden</string>
     <string name="settings_restart">Neustart</string>
     <string name="settings_restart_desc">Startet neu, sobald laufende Aufgaben an einem sicheren Punkt angelangt sind</string>
     <string name="settings_section_about">Info</string>
     <string name="settings_section_agents">Agenten</string>
     <string name="settings_section_appearance">Anzeige</string>
+    <string name="settings_section_features">Funktionen</string>
     <string name="settings_section_gateway">Gateway</string>
     <string name="settings_section_notifications">Benachrichtigungen</string>
     <string name="settings_section_theme">Design</string>
@@ -791,6 +795,7 @@
     <string name="settings_uptime_days">%1$d d %2$d Std. %3$d Min.</string>
     <string name="settings_uptime_hours">%1$d Std. %2$d Min.</string>
     <string name="settings_uptime_minutes">%1$d Min.</string>
+    <string name="settings_usage_source_gateway">Wert vom Gateway</string>
     <string name="settings_version">Version %1$s</string>
     <string name="settings_virtual_office">Virtuelles Büro (experimentell)</string>
     <string name="settings_virtual_office_details">Ersetzt das Gesicht des Agents im Seitenpanel durch ein Büro, in dem du den Agent bei der Arbeit siehst. Das Zeichnen beansprucht die Leistung des Geräts, daher steigt der Akkuverbrauch</string>
@@ -978,6 +983,7 @@
     <string name="usage_remaining_minutes">Noch %1$d Min.</string>
     <string name="usage_reset_soon">Wird bald zurückgesetzt</string>
     <string name="usage_title">Nutzung</string>
+    <string name="usage_unused">Ungenutzt</string>
     <string name="usage_window_5h">5 Stunden</string>
     <string name="usage_window_day">Tag</string>
     <string name="usage_window_week">Woche</string>

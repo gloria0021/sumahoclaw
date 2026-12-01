@@ -78,6 +78,15 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.em
+import jp.miyavi.android.sumahoclaw.core.designsystem.UsageWatermarkFamily
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import dev.chrisbanes.haze.HazeState
 import java.text.DateFormat
 import java.text.NumberFormat
@@ -222,7 +231,7 @@ fun ComposerSessionSheet(
                         }
                     },
                 )
-                Usage(session = session, breakdown = breakdown, providers = providers, host = host)
+                Usage(session = session, breakdown = breakdown, providers = providers, host = host, collapseEmptyProviders = cache.anyProviderHidden)
             }
         }
     }
@@ -299,7 +308,7 @@ private class CenterOnAnchor(
 }
 
 @Composable
-private fun Usage(session: SessionSummary?, breakdown: ContextBreakdown?, providers: List<ProviderUsage>?, host: HostLoad) {
+private fun Usage(session: SessionSummary?, breakdown: ContextBreakdown?, providers: List<ProviderUsage>?, host: HostLoad, collapseEmptyProviders: Boolean = false) {
     val locale = LocalConfiguration.current.locales[0]
     val percent = remember(locale) { NumberFormat.getPercentInstance(locale) }
     // リセットまでの残りは、シートを開いた時点から数える
@@ -345,68 +354,85 @@ private fun Usage(session: SessionSummary?, breakdown: ContextBreakdown?, provid
             MutedText(stringResource(R.string.chat_usage_unavailable))
         }
 
-        SectionTitle(R.string.chat_usage_provider)
+        // 設定で消したプロバイダしか無ければ、節ごと出さない（「データなし」も出さない）
+        if (!(collapseEmptyProviders && providers?.isEmpty() == true)) SectionTitle(R.string.chat_usage_provider)
         // 取得中も細い読み込みの棒ではなく、帯の形を空のまま先に出す（届いたら同じ形で中身が入る。マスター指定 2026-11-25）
         AnimatedVisibility(providers == null, enter = expandEnter(), exit = shrinkExit()) {
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+                // 届いた後と同じ位置・高さ（アイコンの幅をあけ、2 段の帯）
+                Spacer(Modifier.width(Spacing.l + Spacing.xs + Spacing.m - Spacing.s))
                 repeat(METERS_PER_ROW) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                        Text(
-                            stringResource(R.string.host_value_pending),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        UsageMeter(fraction = 0f, remaining = stringResource(R.string.host_value_pending), warn = false)
-                    }
+                    UsageMeter(
+                        fraction = 0f,
+                        percent = stringResource(R.string.host_value_pending),
+                        remaining = stringResource(R.string.host_value_pending),
+                        warn = false,
+                        modifier = Modifier.weight(1f),
+                    )
                 }
             }
         }
-        if (providers != null && providers.isEmpty()) MutedText(stringResource(R.string.chat_usage_unavailable))
+        if (providers != null && providers.isEmpty() && !collapseEmptyProviders) MutedText(stringResource(R.string.chat_usage_unavailable))
         AnimatedVisibility(!providers.isNullOrEmpty(), enter = expandEnter(), exit = shrinkExit()) {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
         providers?.forEach { provider ->
-            Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
-                    val brand = providerBrand(provider.ids, provider.name)
-                    brand?.let {
-                        Icon(painterResource(brand.icon()), contentDescription = null, modifier = Modifier.size(Spacing.l + Spacing.xs))
-                    }
-                    Text(when (brand) {
-                        ProviderBrand.OPENAI -> "ChatGPT"
-                        ProviderBrand.CLAUDE -> "Claude"
-                        else -> provider.name
-                    }, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
-                    provider.plan?.let { plan ->
-                        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainer) {
-                            Text(plan, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = Spacing.s, vertical = Spacing.xs / 2))
+            val brand = providerBrand(provider.ids, provider.name)
+            val name = when (brand) {
+                ProviderBrand.OPENAI -> "ChatGPT"
+                ProviderBrand.CLAUDE -> "Claude"
+                else -> provider.name
+            }
+            // 見出しの行は置かず、プロバイダのアイコンを帯の左に置く（高さを抑える。マスター指定 2026-12-01）。
+            // 名前（とプラン）は読み上げで伝える。アイコンの無いプロバイダだけ、名前の行を帯の上に残す
+            val meters: @Composable (Modifier) -> Unit = { modifier ->
+                // 枠（5時間・週間など）は 2 つずつ横に並べる（横幅を活かす。マスター指定 2026-11-24）
+                Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
+                    provider.windows.chunked(METERS_PER_ROW).forEach { row ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+                            row.forEach { window ->
+                                // 枠の名前は透かし（5H・7D）。透かしの無い枠だけ、名前を割合の横に文字で出す
+                                val watermark = windowWatermark(window.label)
+                                val name = windowLabel(window.label)
+                                UsageMeter(
+                                    fraction = window.usedFraction,
+                                    // 組のあるプロバイダ（Antigravity）は割合の横に組の名前（Gemini・Claude/GPT）
+                                    group = listOfNotNull(window.group, name.takeIf { watermark == null }).joinToString(" ").ifEmpty { null },
+                                    // まだ使っていない枠はリセットの時刻が無い
+                                    remaining = window.resetAt?.let { remainingText(it - now) }
+                                        ?: stringResource(R.string.usage_unused).takeIf { window.usedFraction == 0f },
+                                    percent = percent.format(window.usedFraction),
+                                    watermark = watermark,
+                                    windowName = name,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                            // 端数の枠も同じ幅にそろえる
+                            repeat(METERS_PER_ROW - row.size) { Spacer(Modifier.weight(1f)) }
                         }
                     }
                 }
-                // 枠（5時間・週間など）は 2 つずつ横に並べる（横幅を活かす。マスター指定 2026-11-24）。
-                // ラベルと割合はインジケーターの上に重ねる（Control UI と同じ見せ方）
-                provider.windows.chunked(METERS_PER_ROW).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
-                        row.forEach { window ->
-                            // 枠の名前と割合は帯の上、帯の中はリセットまでの残り時間だけ（幅いっぱいに使い、切らない。マスター指定 2026-11-24）
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                                val high = contextLevel(window.usedFraction) == ContextLevel.HIGH
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(windowLabel(window.label), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-                                    Text(
-                                        percent.format(window.usedFraction),
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = if (high) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-                                    )
-                                }
-                                UsageMeter(
-                                    fraction = window.usedFraction,
-                                    remaining = window.resetAt?.let { remainingText(it - now) },
-                                )
+            }
+            if (brand != null) {
+                // アイコンは枠の行がいくつあっても、全体の上下の中央に（マスター指定 2026-12-01）
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
+                    Icon(
+                        painterResource(brand.icon()),
+                        contentDescription = listOfNotNull(name, provider.plan).joinToString(" "),
+                        modifier = Modifier.size(Spacing.l + Spacing.xs),
+                    )
+                    meters(Modifier.weight(1f))
+                }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+                        Text(name, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+                        provider.plan?.let { plan ->
+                            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainer) {
+                                Text(plan, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = Spacing.s, vertical = Spacing.xs / 2))
                             }
                         }
-                        // 端数の枠も同じ幅にそろえる
-                        repeat(METERS_PER_ROW - row.size) { Spacer(Modifier.weight(1f)) }
                     }
+                    meters(Modifier)
                 }
             }
         }
@@ -547,6 +573,7 @@ private fun ProviderBrand.icon(): Int = when (this) {
     ProviderBrand.META -> R.drawable.ic_huge_brand_meta
     ProviderBrand.PERPLEXITY -> R.drawable.ic_huge_brand_perplexity
     ProviderBrand.QWEN -> R.drawable.ic_huge_brand_qwen
+    ProviderBrand.ANTIGRAVITY -> R.drawable.ic_brand_antigravity
 }
 
 @Composable
@@ -555,11 +582,9 @@ private fun MutedText(text: String) {
 }
 
 /**
- * 使用量の 1 行。ラベルと割合の下に細い棒を 1 本だけ引く（枠や塗りの面は重ねない）。
- * 上限に近いと棒を error の色にする。
- */
-/**
- * 使用量の 1 行。角丸の帯の中を使った割合だけ塗り、その上にラベル・リセット時刻・割合を重ねる。
+ * 使用量の 1 行。角丸の帯の中を使った割合だけ塗り、その上に文字を重ねる。
+ * プロバイダの枠は 1 段目に [percent]（と [group]）、2 段目に [remaining]。[watermark]（5H・7D）は右下に薄く大きく描く透かし。
+ * コンテキストウィンドウ・リソースは [remaining] の 1 段だけ。
  * 塗りはテーマの強い色、上限に近い（80% 以上）ときは error のくすみ色。伸びはばねで動く。
  */
 @Composable
@@ -568,6 +593,11 @@ private fun UsageMeter(
     remaining: String? = null,
     warn: Boolean = contextLevel(fraction) == ContextLevel.HIGH,
     modifier: Modifier = Modifier,
+    percent: String? = null,
+    group: String? = null,
+    watermark: String? = null,
+    /** 読み上げで伝える枠の名前（透かしは読み上げない）。 */
+    windowName: String? = null,
 ) {
     val motion = MaterialTheme.motionScheme
     val colors = MaterialTheme.colorScheme
@@ -580,26 +610,66 @@ private fun UsageMeter(
     val density = LocalDensity.current
     val edge = with(density) { Dimens.usageMeterEdge.toPx() }
     val shape = MaterialTheme.shapes.medium
+    // 枠の名前（5H・7D）を帯の飾りの透かしとして、右下に薄く描く（文字と重なってよい。マスター指定 2026-12-02）。
+    // 大きさは帯の高さに比例（文字 15sp・端末の倍率 1.0 で帯 46dp のとき 20sp）、文字の下の線を帯の下の縁の線に接する
+    val measurer = rememberTextMeasurer()
+    // 塗りは一色の半透明（グラデーションにしない。マスター指定 2026-12-02）
+    val watermarkColor = if (warn) colors.error.copy(alpha = WATERMARK_WARN_ALPHA) else colors.onSurface.copy(alpha = WATERMARK_ALPHA)
+    // 右端は文字の余白（12dp）より詰めて端に寄せる（角の丸みの内側には収まる。マスター指定 2026-12-02）
+    val inset = with(density) { Spacing.s.toPx() }
+    val twoLines = percent != null || group != null
     Box(
         modifier
             .fillMaxWidth()
             .heightIn(min = Dimens.compactTouchTarget + Spacing.s)
             .clip(shape)
             .background(colors.surfaceContainer)
-            .drawBehind {
-                val width = size.width * progress.value
-                drawRect(fill, size = size.copy(width = width))
-                drawRect(strong, topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - edge), size = androidx.compose.ui.geometry.Size(width, edge))
-            },
+            .drawWithCache {
+                // 透かしの形は大きさと文字が変わったときだけ測り直す（帯の伸びのフレームごとには測らない）
+                val mark = watermark?.let { text ->
+                    measurer.measure(
+                        text,
+                        style = TextStyle(
+                            fontFamily = UsageWatermarkFamily,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = (size.height * WATERMARK_BAND_RATIO).toSp(),
+                            // 字と字のすき間を半分に詰める（マスター指定 2026-12-02）
+                            letterSpacing = (-WATERMARK_GAP_EM * (1f - WATERMARK_GAP_SCALE)).em,
+                        ),
+                    )
+                }
+                onDrawBehind {
+                    val width = size.width * progress.value
+                    drawRect(fill, size = size.copy(width = width))
+                    drawRect(strong, topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - edge), size = androidx.compose.ui.geometry.Size(width, edge))
+                    mark?.let {
+                        drawText(it, color = watermarkColor, topLeft = androidx.compose.ui.geometry.Offset(size.width - inset - it.size.width, size.height - edge - it.firstBaseline))
+                    }
+                }
+            }
+            // 読み上げは「5時間、21%、あと50分」の順に 1 つにまとめる（透かしは読まない）
+            .then(
+                if (twoLines) Modifier.clearAndSetSemantics {
+                    contentDescription = listOfNotNull(windowName, group, percent, remaining).joinToString("、")
+                } else Modifier,
+            ),
         contentAlignment = Alignment.CenterStart,
     ) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = Spacing.m, vertical = Spacing.xs),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
-        ) {
+        // 2 段のときは下の縁の線に文字が掛からないよう上下を広めに
+        Column(Modifier.fillMaxWidth().padding(horizontal = Spacing.m, vertical = if (twoLines) Spacing.s else Spacing.xs)) {
+            // 1 段目に割合（と組の名前）、2 段目に残り（マスター指定 2026-12-02）。
+            // 切らずに出し切る（文字が大きいときは折り返して帯が高くなる）
+            if (twoLines) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                    percent?.let {
+                        Text(it, style = MaterialTheme.typography.labelLarge, color = if (warn) colors.error else colors.onSurface, modifier = Modifier.alignByBaseline())
+                    }
+                    group?.let {
+                        Text(it, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant, modifier = Modifier.alignByBaseline())
+                    }
+                }
+            }
             if (remaining != null) {
-                // 切らずに出し切る（文字が大きいときは折り返して帯が高くなる）
                 Text(remaining, style = MaterialTheme.typography.labelMedium, color = colors.onSurface)
             }
         }
@@ -631,6 +701,13 @@ private const val METERS_PER_ROW = 2
 
 /** 使用量の塗りで、強調の色を背景に溶かす割合（文字が読める淡さ）。 */
 private const val METER_FILL_MIX = 0.78f
+/** 透かし（5H・7D）の大きさ（帯の高さに対する割合。帯 46dp で 20sp）・字のすき間・濃さ（一色）（マスター指定 2026-12-02）。 */
+private const val WATERMARK_BAND_RATIO = 20f / 46f
+/** Jost Medium の「5」「H」「7」「D」の字の左右の余白の合計の平均（0.095em）と、それを何倍にするか。 */
+private const val WATERMARK_GAP_EM = 0.095f
+private const val WATERMARK_GAP_SCALE = 0.5f
+private const val WATERMARK_ALPHA = 0.14f
+private const val WATERMARK_WARN_ALPHA = 0.28f
 
 /** Gateway の窓の名前（5h・Week など）を、分かるものだけ訳す。 */
 @Composable
@@ -639,6 +716,15 @@ private fun windowLabel(label: String): String = when (label.trim().lowercase())
     "week", "weekly", "7d" -> stringResource(R.string.usage_window_week)
     "day", "daily", "24h" -> stringResource(R.string.usage_window_day)
     else -> label
+}
+
+/** 透かしの枠の名前（5H・7D・1D）。知らない枠は null（名前を文字で出す）。 */
+@Composable
+private fun windowWatermark(label: String): String? = when (label.trim().lowercase()) {
+    "5h", "5 hours", "5-hour" -> stringResource(R.string.usage_watermark_5h)
+    "week", "weekly", "7d" -> stringResource(R.string.usage_watermark_week)
+    "day", "daily", "24h" -> stringResource(R.string.usage_watermark_day)
+    else -> null
 }
 
 

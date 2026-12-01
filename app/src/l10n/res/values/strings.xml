@@ -770,12 +770,16 @@
     <string name="settings_notify_enabled">Notification settings</string>
     <string name="settings_notify_replies">Reply completed</string>
     <string name="settings_notify_test">Send test notification</string>
+    <string name="settings_provider_usage">Show provider usage limits</string>
+    <string name="settings_provider_usage_details">Choose which providers show usage limits in the session sheet. Providers you turn off won\'t be queried for usage.</string>
+    <string name="settings_provider_usage_value">Showing %1$d of %2$d</string>
     <string name="settings_reconnect">Reconnect</string>
     <string name="settings_restart">Restart</string>
     <string name="settings_restart_desc">Restarts after running work reaches a safe point</string>
     <string name="settings_section_about">About</string>
     <string name="settings_section_agents">Agents</string>
     <string name="settings_section_appearance">Display</string>
+    <string name="settings_section_features">Features</string>
     <string name="settings_section_gateway">Gateway</string>
     <string name="settings_section_notifications">Notifications</string>
     <string name="settings_section_theme">Theme</string>
@@ -791,6 +795,7 @@
     <string name="settings_uptime_days">%1$dd %2$dh %3$dm</string>
     <string name="settings_uptime_hours">%1$dh %2$dm</string>
     <string name="settings_uptime_minutes">%1$dm</string>
+    <string name="settings_usage_source_gateway">Value from Gateway</string>
     <string name="settings_version">Version %1$s</string>
     <string name="settings_virtual_office">Virtual office (experimental)</string>
     <string name="settings_virtual_office_details">Replaces the agent\'s face in the side panel with an office that shows the agent at work. Drawing it uses device performance, so battery drain increases</string>
@@ -978,6 +983,7 @@
     <string name="usage_remaining_minutes">%1$dm left</string>
     <string name="usage_reset_soon">Resets soon</string>
     <string name="usage_title">Usage</string>
+    <string name="usage_unused">Unused</string>
     <string name="usage_window_5h">5 hours</string>
     <string name="usage_window_day">Day</string>
     <string name="usage_window_week">Week</string>

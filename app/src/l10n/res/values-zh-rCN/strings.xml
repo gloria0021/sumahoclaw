@@ -767,12 +767,16 @@
     <string name="settings_notify_enabled">通知设置</string>
     <string name="settings_notify_replies">回复完成</string>
     <string name="settings_notify_test">发送测试通知</string>
+    <string name="settings_provider_usage">显示提供商用量额度</string>
+    <string name="settings_provider_usage_details">选择在会话面板中显示用量额度的提供商。已关闭的提供商不会查询用量。</string>
+    <string name="settings_provider_usage_value">显示 %1$d / %2$d 条</string>
     <string name="settings_reconnect">重新连接</string>
     <string name="settings_restart">重启</string>
     <string name="settings_restart_desc">等正在运行的任务告一段落后再重启</string>
     <string name="settings_section_about">关于</string>
     <string name="settings_section_agents">智能体</string>
     <string name="settings_section_appearance">显示</string>
+    <string name="settings_section_features">功能</string>
     <string name="settings_section_gateway">Gateway</string>
     <string name="settings_section_notifications">通知</string>
     <string name="settings_section_theme">主题</string>
@@ -788,6 +792,7 @@
     <string name="settings_uptime_days">%1$d天%2$d小时%3$d分钟</string>
     <string name="settings_uptime_hours">%1$d小时%2$d分钟</string>
     <string name="settings_uptime_minutes">%1$d分钟</string>
+    <string name="settings_usage_source_gateway">来自 Gateway 的值</string>
     <string name="settings_version">版本 %1$s</string>
     <string name="settings_virtual_office">虚拟办公室（实验功能）</string>
     <string name="settings_virtual_office_details">将侧边栏中的智能体头像替换为展示智能体工作情景的办公室。绘制时会占用设备性能，因此会增加设备的耗电量</string>
@@ -975,6 +980,7 @@
     <string name="usage_remaining_minutes">还剩 %1$d 分钟</string>
     <string name="usage_reset_soon">即将重置</string>
     <string name="usage_title">用量</string>
+    <string name="usage_unused">未使用</string>
     <string name="usage_window_5h">5 小时</string>
     <string name="usage_window_day">每日</string>
     <string name="usage_window_week">每周</string>

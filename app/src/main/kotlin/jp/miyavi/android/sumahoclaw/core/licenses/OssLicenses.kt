@@ -39,6 +39,8 @@ object OssLicenses {
     /** 依存関係に出ないもの。ファイルは assets/licenses/ に置く。 */
     private val bundled = listOf(
         Bundled("hugeicons", "Hugeicons (Stroke Rounded)", "MIT License", "hugeicons-MIT.md"),
+        // 使用枠の帯の透かしの数字
+        Bundled("jost", "Jost", "SIL Open Font License 1.1", "jost-OFL.md"),
         Bundled("line-seed-jp", "LINE Seed JP", "SIL Open Font License 1.1", "line-seed-jp-OFL.md"),
         Bundled("openclaw", "OpenClaw", "MIT License", "openclaw-MIT.md"),
         // バーチャルオフィスの 3D の描画（spec 009。assets/office に同梱）

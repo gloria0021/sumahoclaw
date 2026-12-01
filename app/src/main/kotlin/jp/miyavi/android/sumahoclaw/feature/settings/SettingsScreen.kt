@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -94,6 +95,8 @@ data class SettingsState(
     val thinkingPhrases: Int? = null,
     /** バーチャルオフィス（実験機能。spec 009）。 */
     val virtualOffice: Boolean = false,
+    /** セッションのシートで使用枠を出さないプロバイダ（「機能」の節）。 */
+    val hiddenUsageProviders: Set<jp.miyavi.android.sumahoclaw.core.settings.UsageProvider> = emptySet(),
     /** Gateway が起動してからの時間（`system.info` の `uptimeMs`）。設定を開いたときに 1 回だけ取る。取れていなければ null。 */
     val gatewayUptimeMs: Long? = null,
 )
@@ -118,6 +121,7 @@ data class SettingsActions(
     val openShortcuts: () -> Unit = {},
     val openThinkingPhrases: () -> Unit = {},
     val setVirtualOffice: (Boolean) -> Unit = {},
+    val setUsageProviderShown: (jp.miyavi.android.sumahoclaw.core.settings.UsageProvider, Boolean) -> Unit = { _, _ -> },
     val openVirtualOffice: () -> Unit = {},
     val openLicenses: () -> Unit = {},
     /** 言語を切り替える（null なら端末の言語）。 */
@@ -154,7 +158,7 @@ fun SettingsContent(state: SettingsState, actions: SettingsActions, snackbar: Sn
                 contentPadding = padding,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                // 並び: 通知・表示・エージェント・接続・情報（マスター指定 2026-11-25）
+                // 並び: 通知・表示・機能・エージェント・接続・情報（マスター指定 2026-11-25、機能は 2026-12-01）
                 // 通知（spec 006）
                 // 設定を読み込む前から行を置く。後から先頭に差し込むと、LazyColumn が見えていた「表示」の位置を保とうとして、
                 // 開いたときに通知が上に隠れていたため（マスター指定 2026-11-26: 先頭から出す）
@@ -238,6 +242,18 @@ fun SettingsContent(state: SettingsState, actions: SettingsActions, snackbar: Sn
                         } else {
                             LevelSlider(R.string.settings_blur_strength, R.string.settings_blur_strength_desc, state.theme.blurStrength, actions.setBlurStrength)
                         }
+                    }
+                }
+                // 機能: セッションのシートに使用枠を出すプロバイダ（マスター指定 2026-12-01）。
+                // 設定の画面には 1 行だけ置き、押すとプロバイダごとのスイッチのダイアログ（テーマ・言語と同じ出し方）
+                item(key = "features") {
+                    Section(R.string.settings_section_features) {
+                        val total = jp.miyavi.android.sumahoclaw.core.settings.UsageProvider.entries.size
+                        ChoiceItem(
+                            icon = R.drawable.ic_huge_usage,
+                            title = stringResource(R.string.settings_provider_usage),
+                            value = stringResource(R.string.settings_provider_usage_value, total - state.hiddenUsageProviders.size, total),
+                        ) { dialog = "usageProviders" }
                     }
                 }
                 // エージェント: サイドパネルに出すエージェントと並び
@@ -360,6 +376,7 @@ fun SettingsContent(state: SettingsState, actions: SettingsActions, snackbar: Sn
         }
     }
     when (dialog) {
+        "usageProviders" -> UsageProvidersDialog(state.hiddenUsageProviders, actions.setUsageProviderShown) { dialog = null }
         "theme" -> ChoiceDialog(
             title = stringResource(R.string.settings_section_theme),
             options = AppTheme.entries,
@@ -417,6 +434,61 @@ private fun Section(title: Int, content: @Composable () -> Unit) {
         )
         content()
     }
+}
+
+/** 使用枠を出すプロバイダのオン・オフ。スイッチはその場で保存し、閉じるボタンだけ置く。 */
+@Composable
+private fun UsageProvidersDialog(
+    hidden: Set<jp.miyavi.android.sumahoclaw.core.settings.UsageProvider>,
+    onShownChange: (jp.miyavi.android.sumahoclaw.core.settings.UsageProvider, Boolean) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.settings_provider_usage)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(
+                    stringResource(R.string.settings_provider_usage_details),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = Spacing.s),
+                )
+                jp.miyavi.android.sumahoclaw.core.settings.UsageProvider.entries.forEach { provider ->
+                    val shown = provider !in hidden
+                    ListItem(
+                        leadingContent = { Icon(painterResource(usageProviderIcon(provider)), contentDescription = null) },
+                        headlineContent = { Text(stringResource(usageProviderName(provider))) },
+                        // 2 行目は取り方（Gateway の値か、ホストのどのコマンドか。1 行に収まる短さで。マスター指定 2026-12-01）
+                        supportingContent = { Text(usageProviderSource(provider)) },
+                        trailingContent = { Switch(checked = shown, onCheckedChange = null) },
+                        colors = transparentItem(),
+                        modifier = Modifier.fillMaxWidth().toggleable(value = shown, role = Role.Switch) { onShownChange(provider, it) },
+                    )
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_close)) } },
+    )
+}
+
+@Composable
+private fun usageProviderSource(provider: jp.miyavi.android.sumahoclaw.core.settings.UsageProvider): String = when (provider) {
+    jp.miyavi.android.sumahoclaw.core.settings.UsageProvider.CHATGPT -> stringResource(R.string.settings_usage_source_gateway)
+    jp.miyavi.android.sumahoclaw.core.settings.UsageProvider.CLAUDE -> stringResource(R.string.usage_command_claude)
+    jp.miyavi.android.sumahoclaw.core.settings.UsageProvider.ANTIGRAVITY -> stringResource(R.string.usage_command_agy)
+}
+
+private fun usageProviderIcon(provider: jp.miyavi.android.sumahoclaw.core.settings.UsageProvider) = when (provider) {
+    jp.miyavi.android.sumahoclaw.core.settings.UsageProvider.CHATGPT -> R.drawable.ic_huge_brand_openai
+    jp.miyavi.android.sumahoclaw.core.settings.UsageProvider.CLAUDE -> R.drawable.ic_huge_brand_claude
+    jp.miyavi.android.sumahoclaw.core.settings.UsageProvider.ANTIGRAVITY -> R.drawable.ic_brand_antigravity
+}
+
+private fun usageProviderName(provider: jp.miyavi.android.sumahoclaw.core.settings.UsageProvider) = when (provider) {
+    jp.miyavi.android.sumahoclaw.core.settings.UsageProvider.CHATGPT -> R.string.provider_chatgpt
+    jp.miyavi.android.sumahoclaw.core.settings.UsageProvider.CLAUDE -> R.string.provider_claude
+    jp.miyavi.android.sumahoclaw.core.settings.UsageProvider.ANTIGRAVITY -> R.string.provider_antigravity
 }
 
 @Composable

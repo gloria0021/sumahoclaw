@@ -227,6 +227,7 @@ private fun MainNavigation(container: AppContainer) {
                                 sessions = container.sessions,
                                 chats = container.chats,
                                 claudeUsage = container.claudeUsage,
+                                agyUsage = container.agyUsage,
                                 settings = container.settings,
                                 drafts = container.database.drafts(),
                                 positions = container.database.readingPositions(),
@@ -281,6 +282,7 @@ private fun MainNavigation(container: AppContainer) {
                 val shown = remember(agentsState.agents, agentLayout) { agentLayout.visible(agentsState.agents).size }
                 val notifications by container.settings.notifications.collectAsStateWithLifecycle(null)
                 val shortcuts by container.settings.shortcuts.collectAsStateWithLifecycle(jp.miyavi.android.sumahoclaw.core.shortcut.ShortcutSettings())
+                val hiddenUsageProviders by container.settings.hiddenUsageProviders.collectAsStateWithLifecycle(emptySet())
                 // 言語を切り替えると端末が画面を作り直すので、開いたときに読めばよい
                 val languageContext = androidx.compose.ui.platform.LocalContext.current
                 val languages = remember { jp.miyavi.android.sumahoclaw.core.settings.AppLanguage.supported(languageContext) }
@@ -289,7 +291,7 @@ private fun MainNavigation(container: AppContainer) {
                     state = SettingsState(
                         theme, connection, url, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE, shown, agentsState.agents.size, notifications, shortcuts.slots.size,
                         languages = languages, language = language, thinkingPhrases = thinkingPhrases?.size,
-                        virtualOffice = virtualOffice, gatewayUptimeMs = uptime,
+                        virtualOffice = virtualOffice, gatewayUptimeMs = uptime, hiddenUsageProviders = hiddenUsageProviders,
                     ),
                     snackbar = snackbar,
                     actions = SettingsActions(
@@ -312,6 +314,7 @@ private fun MainNavigation(container: AppContainer) {
                         openShortcuts = { gate.run { backStack.push(ShortcutSettingsRoute) } },
                         openThinkingPhrases = { gate.run { backStack.push(ThinkingPhrasesRoute) } },
                         setVirtualOffice = { scope.launch { container.settings.setVirtualOffice(it) } },
+                        setUsageProviderShown = { provider, shown -> scope.launch { container.settings.setUsageProviderShown(provider, shown) } },
                         openVirtualOffice = { gate.run { backStack.push(VirtualOfficeSettingsRoute) } },
                         openLicenses = { gate.run { backStack.push(LicensesRoute) } },
                         setLanguage = { jp.miyavi.android.sumahoclaw.core.settings.AppLanguage.set(languageContext, it) },

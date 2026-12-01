@@ -90,6 +90,12 @@ val LocalSurfaceStyle = staticCompositionLocalOf { SurfaceStyle.GLASS }
 
 private val SystemTypography = Typography()
 
+/**
+ * 使用枠の帯の透かしの文字（「5H」「7D」。Jost Medium。Futura に近い幾何学的な形。マスター指定 2026-12-01・02）。
+ * 本文の文字ではなく帯の飾りなので、この透かしだけに使う（docs/design/screens.md）。
+ */
+val UsageWatermarkFamily = FontFamily(Font(R.font.jost_medium, FontWeight.Medium))
+
 private val LineSeedFamily = FontFamily(
     Font(R.font.line_seed_jp_regular, FontWeight.Normal),
     Font(R.font.line_seed_jp_bold, FontWeight.Bold),

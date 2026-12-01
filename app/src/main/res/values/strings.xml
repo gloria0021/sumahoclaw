@@ -289,6 +289,16 @@
     <string name="menu_disconnect">切断</string>
 
     <!-- 設定 -->
+    <string name="settings_section_features">機能</string>
+    <string name="settings_provider_usage">プロバイダの使用枠を表示</string>
+    <string name="settings_provider_usage_details">セッションのシートに使用枠を出すプロバイダを選びます。オフにしたプロバイダは使用量を取りに行きません。</string>
+    <string name="settings_provider_usage_value">%1$d / %2$d 件を表示</string>
+    <string name="settings_usage_source_gateway">Gateway の値</string>
+    <string name="usage_command_claude" translatable="false">claude -p /usage</string>
+    <string name="usage_command_agy" translatable="false">agy -p /usage</string>
+    <string name="provider_chatgpt" translatable="false">ChatGPT</string>
+    <string name="provider_claude" translatable="false">Claude</string>
+    <string name="provider_antigravity" translatable="false">Antigravity</string>
     <string name="settings_section_agents">エージェント</string>
     <string name="settings_agents_layout">サイドパネルのエージェント</string>
     <string name="settings_agents_layout_value">%1$d / %2$d 体を表示</string>
@@ -586,6 +596,10 @@
     <string name="usage_window_5h">5時間</string>
     <string name="usage_window_week">週間</string>
     <string name="usage_window_day">1日</string>
+    <string name="usage_watermark_5h" translatable="false">5H</string>
+    <string name="usage_watermark_week" translatable="false">7D</string>
+    <string name="usage_watermark_day" translatable="false">1D</string>
+    <string name="usage_unused">未使用</string>
     <string-array name="chat_thinking_phrases">
         <!-- 開発者あるある -->
         <item>スタックトレースを遡上中…</item>

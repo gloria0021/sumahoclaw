@@ -73,6 +73,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.produceState
@@ -163,6 +164,8 @@ data class ChatNavigation(
     val historyAvailable: () -> Boolean = { false },
     /** エージェントの設定（spec 004）。 */
     val openAgentSettings: (agentId: String) -> Unit = {},
+    /** 会話の検索の画面（すべてのエージェントの会話を探す）。 */
+    val openSearch: (() -> Unit)? = null,
 )
 
 @Composable
@@ -176,6 +179,8 @@ internal fun ChatScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val composer by viewModel.composer.collectAsStateWithLifecycle()
     val slashCommands by viewModel.slashCommands.collectAsStateWithLifecycle()
+    val messageSearch by viewModel.messageSearch.collectAsStateWithLifecycle()
+    val searchRevealFailed = stringResource(R.string.chat_search_reveal_failed)
     // あとで答えることにした、この会話への質問（入力欄の上から開き直す）
     val questionRequests = questions?.requests?.collectAsStateWithLifecycle()?.value.orEmpty()
     val snoozedQuestions = questions?.snoozed?.collectAsStateWithLifecycle()?.value.orEmpty()
@@ -206,6 +211,7 @@ internal fun ChatScreen(
                     snackbar.showSnackbar(pastedAsAttachment, expandLabel, duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed
                 ) viewModel.expandText(event.id)
                 ChatEvent.PendingAlreadyTaken -> snackbar.showSnackbar(pendingAlreadyTaken)
+                ChatEvent.SearchRevealFailed -> snackbar.showSnackbar(searchRevealFailed)
                 ChatEvent.AttachmentTooLarge -> snackbar.showSnackbar(attachmentTooLarge)
                 ChatEvent.WorktreeCreating -> snackbar.showSnackbar(worktreeCreating)
                 is ChatEvent.WorktreePreserved -> snackbar.showSnackbar(
@@ -246,6 +252,16 @@ internal fun ChatScreen(
         },
         grouping = grouping,
         inboundImages = inboundImages,
+        search = messageSearch,
+        searchActions = remember(viewModel) {
+            ChatSearchActions(
+                onQuery = viewModel::setMessageSearchQuery,
+                onSubmit = viewModel::submitMessageSearch,
+                onStep = viewModel::stepMessageSearch,
+                onClose = viewModel::closeMessageSearch,
+            )
+        },
+        onOpenSearch = viewModel::openMessageSearch,
         state = state,
         composer = composer,
         slashCommands = slashCommands,
@@ -275,6 +291,9 @@ internal fun ChatScreen(
             send = viewModel::send,
             stop = viewModel::abort,
             retryHistory = viewModel::retryHistory,
+            loadOlder = viewModel::loadOlder,
+            loadNewer = viewModel::loadNewer,
+            returnToLatest = viewModel::returnToLatest,
             cancelPending = viewModel::cancelPending,
             restorePending = viewModel::restorePending,
             loadUsage = viewModel::loadProviderUsage,
@@ -321,6 +340,12 @@ data class ChatActions(
     val send: () -> Unit,
     val stop: () -> Unit,
     val retryHistory: () -> Unit,
+    /** 古いメッセージを読み足す（true は押しての再試行）。 */
+    val loadOlder: (Boolean) -> Unit = {},
+    /** 検索で飛んだ先の窓から、新しい方へ読み進める。 */
+    val loadNewer: () -> Unit = {},
+    /** 検索で飛んだ先の窓を捨てて、最新に戻る。 */
+    val returnToLatest: () -> Unit = {},
     val cancelPending: (String) -> Unit,
     val restorePending: (String) -> Unit,
     val loadUsage: suspend () -> List<ProviderUsage>,
@@ -360,8 +385,14 @@ fun ChatContent(
     panelHintPending: Boolean = false,
     /** のぞかせた、または自分でパネルを開いた（もう知らせない）。 */
     onPanelHintDone: () -> Unit = {},
+    /** セッション内の検索（開いていなければ null）。 */
+    search: MessageSearchState? = null,
+    searchActions: ChatSearchActions? = null,
+    onOpenSearch: () -> Unit = {},
 ) {
     var pickingFolder by rememberSaveable { mutableStateOf(false) }
+    // 検索中は「戻る」で検索を閉じる
+    BackHandler(enabled = search != null) { searchActions?.onClose?.invoke() }
     // タイトルバーの ⋮ から開いたもの（名前の変更・変更量・別のフォルダ）
     var sessionAction by rememberSaveable { mutableStateOf<SessionAction?>(null) }
     val drawerState = rememberDrawerState(DrawerValue.Closed)
@@ -618,6 +649,10 @@ fun ChatContent(
                         actions.selectSession(session)
                         scope.launch { drawerState.close() }
                     },
+                    // 会話の検索は専用の画面で（サイドパネルの中は狭くて見づらい。マスター指定 2026-12-02）
+                    onOpenSearch = navigation.openSearch?.let { open ->
+                        { scope.launch { drawerState.close() }; open() }
+                    },
                     onRename = actions.rename,
                     onArchive = actions.archive,
                     onDelete = actions.delete,
@@ -681,6 +716,7 @@ fun ChatContent(
                             navigation = navigation,
                             onSessionAction = { sessionAction = it },
                             onTogglePin = { state.currentSession?.let { actions.setPinned(it, !it.pinned) } },
+                            onOpenSearch = onOpenSearch,
                             loadDiffSummary = actions.loadDiffSummary,
                             // デバッグ版だけ: 初回の案内をもう一度流す（リリース版からは外した。マスター指定 2026-11-26）
                             onDebugPanelHint = if (jp.miyavi.android.sumahoclaw.BuildConfig.DEBUG) playPanelHint else null,
@@ -705,7 +741,14 @@ fun ChatContent(
                                 MaterialTheme.motionScheme.defaultEffectsSpec(),
                                 label = "composerAlpha",
                             )
-                            ComposerPill(
+                            if (search != null && searchActions != null) {
+                                ChatSearchBar(
+                                    hazeState = hazeState,
+                                    search = search,
+                                    actions = searchActions,
+                                    modifier = Modifier.widthIn(max = Dimens.composerMaxWidth).padding(horizontal = Spacing.l, vertical = Spacing.s),
+                                )
+                            } else ComposerPill(
                                 hazeState = hazeState,
                                 state = composer,
                                 slashCommands = slashCommands,
@@ -786,6 +829,11 @@ fun ChatContent(
                             modifier = Modifier.fillMaxSize(),
                         ) {
                         MessageList(
+                            onLoadOlder = actions.loadOlder,
+                            onLoadNewer = actions.loadNewer,
+                            searchQuery = search?.query?.takeIf { search.target != null },
+                            searchTarget = search?.target,
+                            searchRevealTick = search?.revealTick ?: 0,
                             newSessionCwd = composer.newSessionCwd,
                             onPickFolder = { pickingFolder = true },
                             onReconnect = actions.reconnect,
@@ -818,7 +866,7 @@ fun ChatContent(
                         }
                     }
                     Box(Modifier.align(Alignment.BottomCenter).padding(bottom = padding.calculateBottomPadding())) {
-                        ScrollToBottomButton(listState, hazeState)
+                        ScrollToBottomButton(listState, hazeState, detached = state.chat?.detached == true, onReturnToLatest = actions.returnToLatest)
                     }
                 }
             }
@@ -968,6 +1016,7 @@ private fun SessionTitleBar(
     onTogglePin: () -> Unit = {},
     loadDiffSummary: suspend (jp.miyavi.android.sumahoclaw.core.data.SessionSummary) -> jp.miyavi.android.sumahoclaw.core.data.SessionDiff? = { null },
     onDebugPanelHint: (() -> Unit)? = null,
+    onOpenSearch: () -> Unit = {},
 ) {
     // 試し（マスター指定 2026-11-23）: 帯のガラスをやめ、サイドパネルと同じ「SumahoClaw」のガラスのピルと、
     // ファイル・ターミナル・⋮ の丸いガラスのボタンだけを浮かせる。ピルを押すとサイドパネルが開く
@@ -997,6 +1046,7 @@ private fun SessionTitleBar(
                 onOpenTerminal = { navigation.openTerminal(key, agentId, state.currentSession?.cwd) },
                 onOpenHistory = if (key != null) ({ state.currentSession?.cwd?.let { navigation.openHistory(key, agentId, it) } }) else null,
                 historyAvailable = navigation.historyAvailable,
+                onOpenSearch = if (key != null) onOpenSearch else null,
                 anchor = { onClick ->
                     Row(
                         Modifier
@@ -1249,6 +1299,15 @@ private fun MessageList(
     newSessionCwd: String? = null,
     onPickFolder: () -> Unit = {},
     onReconnect: () -> Unit = {},
+    /** 古いメッセージを読み足す（true は押しての再試行）。 */
+    onLoadOlder: (Boolean) -> Unit = {},
+    /** 検索で飛んだ先の窓から、新しい方へ読み進める。 */
+    onLoadNewer: () -> Unit = {},
+    /** 検索の語（当たったメッセージの一致に色を付ける）。 */
+    searchQuery: String? = null,
+    /** 検索で当たったメッセージ（そこへスクロールする）。 */
+    searchTarget: String? = null,
+    searchRevealTick: Int = 0,
     modifier: Modifier = Modifier,
 ) {
     // 透かす元は会話の中身だけ（高速スクロールの吹き出しは透かす側なので、元に含めない）
@@ -1304,9 +1363,38 @@ private fun MessageList(
             }
         }
         // 右端の高速スクロールバー。古い方へ一気に戻れる。吹き出しはその位置の日時
-        else -> FastScroller(
+        else -> {
+        // 上の端に近づいたら古い分を読み足す（Web と同じく遡れる。日次リセットより前も Gateway に残っている）。
+        // 読み足した行は一覧の上に足すだけで、キーが変わらないので読んでいる位置は動かない
+        val nearOldest by remember(listState) {
+            androidx.compose.runtime.derivedStateOf {
+                val info = listState.layoutInfo
+                val last = info.visibleItemsInfo.lastOrNull()?.index ?: -1
+                info.totalItemsCount > 0 && last >= info.totalItemsCount - 1 - OLDER_PREFETCH_ROWS
+            }
+        }
+        val canLoadOlder = chat.hasOlder && !chat.loadingOlder && !chat.olderFailed
+        LaunchedEffect(nearOldest, canLoadOlder) { if (nearOldest && canLoadOlder) onLoadOlder(false) }
+        // 検索で飛んだ先の窓では、下の端に近づいたら新しい方へ読み進める（末尾に追いついたら最新とつながる）
+        val nearNewest by remember(listState) {
+            androidx.compose.runtime.derivedStateOf { listState.firstVisibleItemIndex <= NEWER_PREFETCH_ROWS }
+        }
+        val canLoadNewer = chat.detached && chat.hasNewer && !chat.loadingNewer
+        LaunchedEffect(nearNewest, canLoadNewer) { if (nearNewest && canLoadNewer) onLoadNewer() }
+        // 検索で当たったメッセージへ送る（押した移動なので動かす。遠ければ LazyColumn が途中を飛ばす）
+        // 行は ViewModel が裏で組むので、読み足した直後はまだ無いことがある。行がそろったときに 1 回だけ送る
+        var scrolledTick by remember(listState) { mutableIntStateOf(0) }
+        LaunchedEffect(searchTarget, searchRevealTick, latestFirst) {
+            val target = searchTarget ?: return@LaunchedEffect
+            if (scrolledTick == searchRevealTick) return@LaunchedEffect
+            val index = latestFirst.indexOfFirst { row -> row.items.any { it.message.id == target } }
+            if (index < 0) return@LaunchedEffect
+            scrolledTick = searchRevealTick
+            listState.animateScrollToItem(index + 1)
+        }
+        FastScroller(
             listState = listState,
-            itemCount = latestFirst.size + 1,
+            itemCount = latestFirst.size + 1 + (if (chat.hasOlder) 1 else 0),
             label = { index -> if (index == 0) null else latestFirst.getOrNull(index - 1)?.last?.timeLabel },
             hazeState = hazeState,
             reverseLayout = true,
@@ -1326,7 +1414,12 @@ private fun MessageList(
             // 履歴へスクロールしていれば LazyColumn がその行のキーと位置を維持する。
             item(key = "chat-tail") {
                 Column(Modifier.widthIn(max = Dimens.maxReadingWidth).fillMaxWidth()) {
-                    if (chat.running || liveText.isNotBlank()) {
+                    // 検索で飛んだ先の窓では、末尾の生成中・未読を出さない（古い会話の続きに見えてしまうため）。下の端では新しい方を読み込み中に
+                    if (chat.detached) {
+                        if (chat.hasNewer) Box(Modifier.fillMaxWidth().padding(top = Spacing.l), contentAlignment = Alignment.Center) {
+                            LoadingIndicator(Modifier.size(Dimens.minTouchTarget))
+                        }
+                    } else if (chat.running || liveText.isNotBlank()) {
                         LiveAssistantMessage(
                             text = liveText,
                             agent = agent,
@@ -1339,10 +1432,12 @@ private fun MessageList(
                     }
                     // 送信済みで、まだ読まれていない送信。流れてくる応答より常に下に置き、読まれたらその位置で会話に入る
                     // （送った時点の位置に入れると、読む前の応答がその下に続いて答えたように見えるため）
-                    SentInputs(chat.sentInputs, onOpenImage, onOpenVideo, onCopy, top = chat.running || liveText.isNotBlank() || rows.isNotEmpty())
+                    if (!chat.detached) SentInputs(chat.sentInputs, onOpenImage, onOpenVideo, onCopy, top = chat.running || liveText.isNotBlank() || rows.isNotEmpty())
                 }
             }
             items(latestFirst, key = { it.key }, contentType = { it.contentType }) { row ->
+                val highlight = if (searchQuery != null && row.items.any { it.message.id == searchTarget }) searchQuery else null
+                CompositionLocalProvider(jp.miyavi.android.sumahoclaw.feature.chat.message.LocalSearchHighlight provides highlight) {
                 val item = row.last
                 val message = item.message
                 val itemModifier = Modifier.widthIn(max = Dimens.maxReadingWidth).fillMaxWidth()
@@ -1381,12 +1476,30 @@ private fun MessageList(
                     )
                     ChatMessage.Role.TOOL_RESULT -> Unit
                 }
+                }
             }
-
+            // いちばん上: 古い分の読み込み中・読み込めなかったときの再試行
+            if (chat.hasOlder) {
+                item(key = "chat-older", contentType = "older") {
+                    Box(Modifier.widthIn(max = Dimens.maxReadingWidth).fillMaxWidth().padding(bottom = Spacing.l), contentAlignment = Alignment.Center) {
+                        if (chat.olderFailed) {
+                            TextButton(onClick = { onLoadOlder(true) }) { Text(stringResource(R.string.chat_older_failed)) }
+                        } else {
+                            LoadingIndicator(Modifier.size(Dimens.minTouchTarget))
+                        }
+                    }
+                }
+            }
+        }
         }
         }
     }
 }
+
+/** 上の端から何行手前で古い分を読み足し始めるか。 */
+private const val OLDER_PREFETCH_ROWS = 5
+/** 検索で飛んだ先の窓で、下の端から何行手前で新しい方を読み進めるか。 */
+private const val NEWER_PREFETCH_ROWS = 3
 
 /** 送信済みで読まれ待ちの送信（未読の吹き出し）。淡く出し、時刻の代わりに「未読」と示す。取り消しの操作は出さない。 */
 @Composable
@@ -1427,13 +1540,19 @@ private const val SENT_UNREAD_ALPHA = 0.6f
 
 /** 上へスクロールしているときだけ出る「最新へ」のボタン。 */
 @Composable
-private fun ScrollToBottomButton(listState: LazyListState, hazeState: dev.chrisbanes.haze.HazeState) {
+private fun ScrollToBottomButton(
+    listState: LazyListState,
+    hazeState: dev.chrisbanes.haze.HazeState,
+    /** 検索で飛んだ先を見ている（押すと最新の末尾に戻る）。 */
+    detached: Boolean = false,
+    onReturnToLatest: () -> Unit = {},
+) {
     val scope = rememberCoroutineScope()
     // 会話を切り替えると一覧の状態（listState）も作り直されるので、それを鍵にして見直す。
     // 鍵が無いと最初に渡された状態を見続け、切り替えたあとはスクロールしても出なかった（マスター指摘 2026-11-28）
-    val show by remember(listState) { androidx.compose.runtime.derivedStateOf { listState.canScrollBackward } }
+    val atEnd by remember(listState) { androidx.compose.runtime.derivedStateOf { !listState.canScrollBackward } }
     AnimatedVisibility(
-        visible = show,
+        visible = detached || !atEnd,
         enter = scaleIn(MaterialTheme.motionScheme.fastSpatialSpec()) + fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
         exit = scaleOut(MaterialTheme.motionScheme.fastSpatialSpec()) + fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
     ) {
@@ -1441,7 +1560,13 @@ private fun ScrollToBottomButton(listState: LazyListState, hazeState: dev.chrisb
             hazeState = hazeState,
             icon = painterResource(R.drawable.ic_huge_arrow_down),
             contentDescription = stringResource(R.string.chat_scroll_bottom_cd),
-            onClick = { scope.launch { listState.animateScrollToItem(0) } },
+            onClick = {
+                if (detached) {
+                    // 飛んだ先の窓を捨てて最新に戻す。差し替えなので位置は一瞬で末尾へ（AGENTS.md 2.8: 表示の切り替えは動かさない）
+                    onReturnToLatest()
+                    scope.launch { listState.scrollToItem(0) }
+                } else scope.launch { listState.animateScrollToItem(0) }
+            },
             modifier = Modifier.padding(bottom = Spacing.s),
         )
     }

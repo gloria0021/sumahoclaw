@@ -233,6 +233,7 @@
     <string name="chat_notice_reset_soft">会话已重置，历史记录已保留</string>
     <string name="chat_notice_show">展开内容</string>
     <string name="chat_notice_task">后台任务通知</string>
+    <string name="chat_older_failed">无法加载更早的消息。点按即可重试</string>
     <string name="chat_output_tokens_estimated">· Token：≈%1$s</string>
     <string name="chat_output_tokens_live">· Token：%1$s</string>
     <string name="chat_pending_already_taken">已发送，无法撤销</string>
@@ -257,6 +258,13 @@
     <string name="chat_scroller_cd">对话位置</string>
     <string name="chat_scroller_move">移动到该位置</string>
     <string name="chat_scroller_state">第 %1$d 条，共 %2$d 条</string>
+    <string name="chat_search_count_more">%1$d/%2$d+</string>
+    <string name="chat_search_failed">无法搜索</string>
+    <string name="chat_search_hint">搜索此对话</string>
+    <string name="chat_search_newer_cd">下一个匹配项（较新）</string>
+    <string name="chat_search_none">未找到结果</string>
+    <string name="chat_search_older_cd">上一个匹配项（较早）</string>
+    <string name="chat_search_reveal_failed">无法显示此消息</string>
     <string name="chat_send_cd">发送</string>
     <string name="chat_send_failed">无法发送</string>
     <string name="chat_sent_unread">已发送·未读</string>
@@ -646,6 +654,7 @@
     <string name="panel_home">主页</string>
     <string name="panel_loading_agents">正在加载智能体</string>
     <string name="panel_new_session">新建会话</string>
+    <string name="panel_search_cd">搜索对话</string>
     <string name="panel_sessions">会话</string>
     <string name="preset_daily">每天</string>
     <string name="preset_hourly">每小时</string>
@@ -692,6 +701,16 @@
     <string name="schedule_other">由 %1$s 触发</string>
     <string name="schedule_weekdays">工作日 %1$s</string>
     <string name="schedule_weekly">每周%1$s %2$s</string>
+    <string name="search_clear_cd">清除输入</string>
+    <string name="search_hint">搜索对话内容</string>
+    <string name="search_indexing">正在建立索引，结果可能不完整</string>
+    <string name="search_prompt">按关键词跨会话搜索</string>
+    <string name="search_session_hits">%1$d 条</string>
+    <string name="search_speaker_agent">智能体</string>
+    <string name="search_speaker_you">你</string>
+    <string name="search_summary">%1$d 条结果（%2$d 个对话）</string>
+    <string name="search_summary_more">前 %1$d 条结果（%2$d 个对话）。添加关键词可缩小范围</string>
+    <string name="search_title">搜索对话</string>
     <string name="session_delete_body">将从 Gateway 删除“%1$s”及其对话记录。此操作无法撤销。</string>
     <string name="session_delete_title">删除此会话？</string>
     <string name="session_diff_binary">二进制</string>
@@ -711,6 +730,7 @@
     <string name="session_menu_open_label">打开会话菜单</string>
     <string name="session_menu_pin">置顶</string>
     <string name="session_menu_rename">重命名</string>
+    <string name="session_menu_search">搜索消息</string>
     <string name="session_menu_unarchive">取消归档</string>
     <string name="session_menu_unpin">取消置顶</string>
     <string name="session_menu_worktree">开始并行开发</string>

@@ -102,6 +102,9 @@ class AppContainer(app: Application) {
     val editorResults = jp.miyavi.android.sumahoclaw.feature.editor.EditorResults()
     val openEditors = jp.miyavi.android.sumahoclaw.feature.editor.OpenEditors()
 
+    /** 会話の検索の画面で押した結果を、会話の画面へ渡す。 */
+    val searchJumps = jp.miyavi.android.sumahoclaw.feature.search.SearchJumps()
+
     /** アプリ全体のダウンロード（ファイルビューアを閉じても、画面を消しても続く）。 */
     val downloads = jp.miyavi.android.sumahoclaw.core.data.DownloadCenter(
         context = app,

@@ -46,6 +46,25 @@ data class ChatState(
     val activeRunId: String? = null,
     val usageByRun: Map<String, RunOutputUsage> = emptyMap(),
     internal val completedRunIds: List<String> = emptyList(),
+    /** 今の一覧より古いメッセージが Gateway にまだあるか（上へスクロールで読み足す。日次リセットより前も残っている）。 */
+    val hasOlder: Boolean = false,
+    /** 古い分を読み足している最中か。 */
+    val loadingOlder: Boolean = false,
+    /** 古い分を読み足せなかった（自動では読み直さず、押して再試行）。 */
+    val olderFailed: Boolean = false,
+    /** 古い方へ続きを読む目印（`chat.history` の `olderCursor`）。 */
+    internal val olderCursor: String? = null,
+    /** 古い分を読み足したか（取り直しで末尾の窓が動いても、つながる所までは読み足した分を残す）。 */
+    internal val extended: Boolean = false,
+    /**
+     * 検索で遠いメッセージへ飛び、その前後だけの窓を見ている（最新の末尾とはつながっていない）。
+     * このあいだは取り直しで一覧を差し替えず、下へ読み進めて末尾に追いつくか「最新へ」でつなぎ直す。
+     */
+    val detached: Boolean = false,
+    /** 飛んだ先の窓より新しいメッセージがまだあるか。 */
+    val hasNewer: Boolean = false,
+    val loadingNewer: Boolean = false,
+    internal val newerCursor: String? = null,
 ) {
     val reportedOutputTokens: Long? get() = usageByRun[activeRunId ?: live?.runId]?.tokens
 
@@ -196,9 +215,9 @@ class ChatSession(
                 put("limit", HISTORY_LIMIT)
             }).asObject()
         }.onSuccess { root ->
-            val messages = root?.array("messages").orEmpty()
-                .mapIndexedNotNull { i, el -> Parse.message(el as? JsonObject ?: return@mapIndexedNotNull null, i) }
-                .filter { it.parts.isNotEmpty() || it.modelChange != null }
+            val messages = parseMessages(root, indexBase = 0)
+            val tailCursor = root?.string("olderCursor")
+            val tailHasOlder = tailCursor != null || root?.bool("hasMore") == true
             val reportedRun = root?.obj("inFlightRun")
             val reportedRunId = reportedRun?.string("runId")
             val replayUsage = reportedRun?.array("events").orEmpty().mapNotNull { it.asObject()?.let(::parseRunOutputUsage) }
@@ -253,9 +272,15 @@ class ChatSession(
                         listOfNotNull(runUser, current.runStartedAt).minOrNull() ?: System.currentTimeMillis()
                     }
                 }
+                // 古い分を読み足していれば、新しい末尾の窓の先頭とつながる所まで残す。つながらなければ（リセット・巻き戻しなど）末尾だけに戻す
+                // 検索で飛んだ先を見ているあいだは、一覧を差し替えない（実行の状態などだけ新しくする）
+                val merged = if (current.extended && !current.detached) mergeTail(current.messages, messages) else null
                 current.copy(
                     sessionId = root?.string("sessionId") ?: current.sessionId,
-                    messages = withoutTranscriptEchoes(withoutDuplicateResets(messages)),
+                    messages = if (current.detached) current.messages else withoutTranscriptEchoes(withoutDuplicateResets(merged ?: messages)),
+                    extended = current.detached || merged != null,
+                    olderCursor = if (current.detached || merged != null) current.olderCursor else tailCursor,
+                    hasOlder = if (current.detached || merged != null) current.hasOlder else tailHasOlder,
                     pending = localPending + queued.map { item ->
                         val mine = current.pending.firstOrNull { it.runId == item.runId }
                         item.copy(
@@ -276,6 +301,188 @@ class ChatSession(
             }
         }.onFailure { e -> _state.update { it.copy(loading = false, error = e.message) } }
     }
+
+    /**
+     * 上へスクロールしたときに、古いメッセージを 1 ページ読み足す（Control UI と同じく `olderCursor` で遡る）。
+     * 目印が使えないとき（新しいメッセージで窓が動いた・切れた）は、いちばん古いメッセージの前後を ID で読み、それより前だけ使う。
+     * 見えない行だけのページは、目印がある限り続けて読む（Gateway の決まり）。取り直しと重ならないよう同じ鍵で流す。
+     */
+    suspend fun loadOlder(retry: Boolean = false) {
+        val before = _state.value
+        if (!before.hasOlder || before.loadingOlder || (before.olderFailed && !retry)) return
+        _state.update { it.copy(loadingOlder = true, olderFailed = false) }
+        refreshLock.withLock {
+            withContext(Dispatchers.Default) {
+                val result = runCatching {
+                    var cursor = _state.value.olderCursor
+                    val older = mutableListOf<ChatMessage>()
+                    var page = 0
+                    while (true) {
+                        val read = olderPage(cursor, indexBase = -(++olderPages) * OLDER_INDEX_STRIDE)
+                        older.addAll(0, read.messages)
+                        cursor = read.cursor
+                        if (older.isNotEmpty() || cursor == null || ++page >= OLDER_EMPTY_PAGES) break
+                    }
+                    older to cursor
+                }
+                _state.update { current ->
+                    result.fold(
+                        onSuccess = { (older, cursor) ->
+                            val known = current.messages.mapTo(HashSet()) { it.id }
+                            current.copy(
+                                messages = withoutTranscriptEchoes(withoutDuplicateResets(older.filterNot { it.id in known } + current.messages)),
+                                olderCursor = cursor,
+                                hasOlder = cursor != null,
+                                extended = true,
+                                loadingOlder = false,
+                            )
+                        },
+                        onFailure = { current.copy(loadingOlder = false, olderFailed = true) },
+                    )
+                }
+            }
+        }
+    }
+
+    /**
+     * 検索で当たったメッセージを一覧に出す。もうあれば何もしない。近ければ古い方へ読み足し、
+     * それでも届かなければ（日次リセットより前など）その前後だけの窓に切り替える。出せたら true。
+     */
+    suspend fun reveal(messageId: String, sessionId: String?): Boolean {
+        fun present() = _state.value.messages.any { it.id == messageId }
+        if (present()) return true
+        for (page in 0 until JUMP_OLDER_PAGES) {
+            val now = _state.value
+            if (!now.hasOlder || now.detached) break
+            loadOlder(retry = true)
+            if (present()) return true
+            if (_state.value.olderFailed) break
+        }
+        return refreshLock.withLock {
+            withContext(Dispatchers.Default) {
+                val root = gateway.request("chat.history", buildJsonObject {
+                    put("sessionKey", sessionKey)
+                    put("agentId", agentId)
+                    put("messageId", messageId)
+                    sessionId?.let { put("sessionId", it) }
+                    put("limit", OLDER_PAGE_LIMIT)
+                }).asObject()
+                val parsed = parseMessages(root, indexBase = -(++olderPages) * OLDER_INDEX_STRIDE)
+                if (parsed.none { it.id == messageId }) return@withContext false
+                val older = root?.string("olderCursor")
+                val newer = root?.string("newerCursor")
+                _state.update {
+                    it.copy(
+                        messages = withoutTranscriptEchoes(withoutDuplicateResets(parsed)),
+                        extended = true,
+                        detached = true,
+                        olderCursor = older,
+                        hasOlder = older != null,
+                        olderFailed = false,
+                        newerCursor = newer,
+                        hasNewer = true,
+                    )
+                }
+                true
+            }
+        }
+    }
+
+    /**
+     * 飛んだ先の窓から、新しい方へ 1 ページ読み進める。末尾に追いついたら（目印が無くなったら）最新の末尾とつなぎ直す。
+     */
+    suspend fun loadNewer() {
+        val before = _state.value
+        if (!before.detached || before.loadingNewer) return
+        _state.update { it.copy(loadingNewer = true) }
+        refreshLock.withLock {
+            withContext(Dispatchers.Default) {
+                val cursor = _state.value.newerCursor
+                val root = cursor?.let {
+                    runCatching {
+                        gateway.request("chat.history", buildJsonObject {
+                            put("sessionKey", sessionKey)
+                            put("agentId", agentId)
+                            put("cursor", it)
+                            put("limit", OLDER_PAGE_LIMIT)
+                        }).asObject()
+                    }.getOrNull()
+                }
+                val next = root?.string("newerCursor")
+                if (root != null && root.bool("windowReset") != true && next != null) {
+                    val newer = parseMessages(root, indexBase = -(++olderPages) * OLDER_INDEX_STRIDE)
+                    _state.update { current ->
+                        val known = current.messages.mapTo(HashSet()) { it.id }
+                        current.copy(
+                            messages = withoutTranscriptEchoes(withoutDuplicateResets(current.messages + newer.filterNot { it.id in known })),
+                            newerCursor = next,
+                            loadingNewer = false,
+                        )
+                    }
+                } else {
+                    // 末尾に追いついた（または目印が切れた）: 最新の末尾を読み、つながる所まで今の一覧を残す
+                    if (root != null && root.bool("windowReset") != true) {
+                        val newer = parseMessages(root, indexBase = -(++olderPages) * OLDER_INDEX_STRIDE)
+                        _state.update { current ->
+                            val known = current.messages.mapTo(HashSet()) { it.id }
+                            current.copy(messages = current.messages + newer.filterNot { it.id in known })
+                        }
+                    }
+                    _state.update { it.copy(detached = false, newerCursor = null, hasNewer = false, loadingNewer = false) }
+                    fetchHistory()
+                }
+            }
+        }
+    }
+
+    /** 飛んだ先の窓を捨てて、最新の末尾に戻る（「最新へ」のボタン）。 */
+    suspend fun returnToLatest() {
+        if (!_state.value.detached) return
+        refreshLock.withLock {
+            _state.update {
+                it.copy(detached = false, extended = false, newerCursor = null, hasNewer = false, loadingNewer = false, olderFailed = false)
+            }
+            withContext(Dispatchers.Default) { fetchHistory() }
+        }
+    }
+
+    private class OlderPage(val messages: List<ChatMessage>, val cursor: String?)
+
+    private suspend fun olderPage(cursor: String?, indexBase: Int): OlderPage {
+        if (cursor != null) {
+            val root = runCatching {
+                gateway.request("chat.history", buildJsonObject {
+                    put("sessionKey", sessionKey)
+                    put("agentId", agentId)
+                    put("cursor", cursor)
+                    put("limit", OLDER_PAGE_LIMIT)
+                }).asObject()
+            }.getOrNull()
+            if (root != null && root.bool("windowReset") != true) return OlderPage(parseMessages(root, indexBase), root.string("olderCursor"))
+        }
+        // 目印が使えない: いちばん古いメッセージを指定して前後を読み、それより前だけ使う
+        val current = _state.value
+        val oldest = current.messages.firstOrNull { !it.id.startsWith(FALLBACK_ID_PREFIX) }
+            ?: error("no anchor for older history")
+        val root = gateway.request("chat.history", buildJsonObject {
+            put("sessionKey", sessionKey)
+            put("agentId", agentId)
+            put("messageId", oldest.id)
+            current.sessionId?.let { put("sessionId", it) }
+            put("limit", OLDER_PAGE_LIMIT)
+        }).asObject()
+        val parsed = parseMessages(root, indexBase)
+        val at = parsed.indexOfFirst { it.id == oldest.id }
+        return OlderPage(if (at >= 0) parsed.take(at) else emptyList(), root?.string("olderCursor"))
+    }
+
+    /** 古い方へ読んだページの数（目印の無い行の仮の ID が、ページどうしで重ならないように）。 */
+    private var olderPages = 0
+
+    private fun parseMessages(root: JsonObject?, indexBase: Int): List<ChatMessage> =
+        root?.array("messages").orEmpty()
+            .mapIndexedNotNull { i, el -> Parse.message(el as? JsonObject ?: return@mapIndexedNotNull null, indexBase + i) }
+            .filter { it.parts.isNotEmpty() || it.modelChange != null }
 
     /**
      * 生成中の文から、もう会話の記録に入った部分を除く。生成中の文は実行全体の文をつないだもの（途中の一言 + 続き）なので、
@@ -426,6 +633,8 @@ class ChatSession(
      * 止まっているときは利用者のメッセージをすぐ会話に加える（FR-021）。確定は履歴の取り直しで行う。
      */
     suspend fun send(text: String, images: List<OutgoingImage>, idempotencyKey: String) {
+        // 検索で飛んだ先を見ているときは、最新の末尾に戻ってから送る（送った文を古い窓に足さない）
+        returnToLatest()
         val queuedBehindRun = _state.value.running
         val optimistic = ChatMessage(
             id = "local-$idempotencyKey",
@@ -526,6 +735,16 @@ class ChatSession(
 
     private companion object {
         const val HISTORY_LIMIT = 200
+        /** 古い方へ 1 回に読む件数。 */
+        const val OLDER_PAGE_LIMIT = 100
+        /** 検索で飛ぶとき、窓に切り替える前に古い方へ読み足してみるページ数。 */
+        const val JUMP_OLDER_PAGES = 3
+        /** 見えない行だけのページを続けて読む上限（目印がある限り続ける決まりだが、際限なく回さない）。 */
+        const val OLDER_EMPTY_PAGES = 5
+        /** 目印の無い行の仮の ID の位置を、ページごとにずらす幅。 */
+        const val OLDER_INDEX_STRIDE = 100_000
+        /** 目印の無い行の仮の ID の頭（Parse.message）。 */
+        const val FALLBACK_ID_PREFIX = "i"
         const val REFRESH_DEBOUNCE_MS = 250L
         const val COMPLETED_RUN_LIMIT = 32
     }
@@ -551,3 +770,16 @@ class ChatRepository(private val gateway: GatewayClient, private val scope: Coro
 
 /** `/compact`（指示付きも）を送ったか。 */
 internal fun isCompactCommand(text: String): Boolean = text.trim().let { it == "/compact" || it.startsWith("/compact ") }
+
+
+/**
+ * 古い分を読み足した一覧に、取り直した末尾の窓をつなぐ。窓の先頭（目印のある最初の行）が今の一覧にあれば、
+ * その手前までの今の一覧 + 窓。無ければ null（つながらないので末尾だけに戻す）。
+ */
+internal fun mergeTail(current: List<ChatMessage>, tail: List<ChatMessage>): List<ChatMessage>? {
+    val first = tail.firstOrNull { !it.id.startsWith("i") } ?: return null
+    val at = current.indexOfFirst { it.id == first.id }
+    if (at < 0) return null
+    val tailIds = tail.mapTo(HashSet()) { it.id }
+    return current.subList(0, at).filterNot { it.id in tailIds } + tail
+}

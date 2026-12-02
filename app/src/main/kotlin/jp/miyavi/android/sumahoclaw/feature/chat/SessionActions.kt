@@ -77,6 +77,8 @@ internal fun SessionMoreMenu(
     onOpenHistory: (() -> Unit)? = null,
     /** 履歴を読めるか（ターミナルを開ける接続か）。メニューを開くたびに見る。 */
     historyAvailable: () -> Boolean = { false },
+    /** この会話のメッセージを検索（新しいチャットでは null）。 */
+    onOpenSearch: (() -> Unit)? = null,
     /** メニューを開く部品（既定は ⋮ のアイコン）。 */
     anchor: @Composable (onClick: () -> Unit) -> Unit = { onClick ->
         IconButton(onClick = onClick) { Icon(painterResource(R.drawable.ic_huge_more), stringResource(R.string.session_more_cd)) }
@@ -147,6 +149,11 @@ internal fun SessionMoreMenu(
                 if (onOpenHistory != null && remember(open) { historyAvailable() }) {
                     MenuRow(R.drawable.ic_huge_commit, R.string.session_menu_history) { open = false; onOpenHistory() }
                 }
+            }
+            // 履歴の下に区切って、この会話のメッセージの検索（Gateway の全文検索。読み込んでいない古い分も探す。マスター指定 2026-12-02）
+            onOpenSearch?.let { search ->
+                GlassMenuDivider()
+                MenuRow(R.drawable.ic_huge_search, R.string.session_menu_search) { open = false; search() }
             }
             debug()
         }

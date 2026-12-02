@@ -182,7 +182,28 @@ data class ChatScreenState(
 }
 
 /** 一度だけ伝える出来事。 */
+/** セッション内の検索（⋮ →「メッセージを検索」）。ViewModel が持つ値だけ。 */
+data class MessageSearchState(
+    val query: String = "",
+    /** 当たったメッセージ（古い順）。 */
+    val hits: List<jp.miyavi.android.sumahoclaw.core.data.SearchHit> = emptyList(),
+    /** いま見ている 1 件（[hits] の位置。無ければ -1）。 */
+    val current: Int = -1,
+    val searching: Boolean = false,
+    val failed: Boolean = false,
+    /** 25 件を超えて当たった（語を足して絞る）。 */
+    val truncated: Boolean = false,
+    /** 一覧に出せたメッセージ（そこへスクロールして一致に色を付ける）。 */
+    val target: String? = null,
+    /** 当たったメッセージを一覧に出すために、古い分を読んでいる。 */
+    val revealing: Boolean = false,
+    /** 出せたら増える（同じメッセージへもう一度送ったときもスクロールし直す）。 */
+    val revealTick: Int = 0,
+)
+
 sealed interface ChatEvent {
+    /** 当たったメッセージを一覧に出せなかった。 */
+    data object SearchRevealFailed : ChatEvent
     data object WorktreeCreating : ChatEvent
     data class Error(val message: String?) : ChatEvent
     /** セッションの設定を保存できなかった（元の値に戻した）。同じ値で再試行できる。 */
@@ -220,6 +241,8 @@ class ChatViewModel(
     private val foreground: jp.miyavi.android.sumahoclaw.core.notify.ForegroundState? = null,
     /** エディターで直した「コピーしたテキスト」（spec 008 US5。タイルの中身を差し替える）。 */
     editorResults: kotlinx.coroutines.flow.Flow<jp.miyavi.android.sumahoclaw.feature.editor.EditorResult>? = null,
+    /** 検索の画面で押した結果（会話の画面に戻って、そのメッセージへ送る）。 */
+    searchJumps: kotlinx.coroutines.flow.Flow<jp.miyavi.android.sumahoclaw.feature.search.SearchJump>? = null,
 ) : ViewModel() {
     /** 通知から会話を開いた（起動時の「前回の会話を戻す」で上書きしない）。 */
     @Volatile private var openedExplicitly = false
@@ -233,6 +256,10 @@ class ChatViewModel(
     private val selectedAgentId = MutableStateFlow<String?>(null)
     private val selectedSessionKey = MutableStateFlow<String?>(null)
     private val currentChat = MutableStateFlow<ChatSession?>(null)
+    // 検索の状態は init（起動時に会話を開き、検索を閉じる）より前に用意する
+    private val _messageSearch = MutableStateFlow<MessageSearchState?>(null)
+    val messageSearch: StateFlow<MessageSearchState?> = _messageSearch.asStateFlow()
+    private var searchJob: Job? = null
 
     private val _composer = MutableStateFlow(ComposerState())
     val composer: StateFlow<ComposerState> = _composer.asStateFlow()
@@ -295,6 +322,9 @@ class ChatViewModel(
                 sheetCache.anyProviderHidden = hidden.isNotEmpty()
                 sheetCache.providers = sheetCache.providers?.filterNot { it.usageProvider() in hidden }
             }
+        }
+        searchJumps?.let { flow ->
+            viewModelScope.launch { flow.collect { jump -> openSearchHit(jump.hit, jump.query, jump.session) } }
         }
         editorResults?.let { flow ->
             viewModelScope.launch {
@@ -711,6 +741,8 @@ class ChatViewModel(
         sessionGeneration++
         if (sessionKey == selectedSessionKey.value && currentChat.value?.agentId == agentId && sessionKey != null) return
         currentChat.value?.close()
+        // 検索はその会話の中だけのもの。別の会話に移ったら閉じる
+        closeMessageSearch()
         selectedSessionKey.value = sessionKey
         currentChat.value = sessionKey?.let { chats.session(it, agentId) }?.also { it.open() }
         loadDraft(newSessionCwd)
@@ -899,6 +931,115 @@ class ChatViewModel(
     }
     fun refreshSessions(agentId: String) = mutate { sessions.refresh(agentId) }
     fun retryHistory() = mutate { currentChat.value?.refreshHistory() }
+    /** 検索で飛んだ先の窓から、新しい方へ読み進める。 */
+    fun loadNewer() = mutate { currentChat.value?.loadNewer() }
+    /** 検索で飛んだ先の窓を捨てて、最新に戻る。 */
+    fun returnToLatest() = mutate { currentChat.value?.returnToLatest() }
+
+
+    fun openMessageSearch() {
+        if (currentChat.value == null) return
+        _messageSearch.value = _messageSearch.value ?: MessageSearchState()
+    }
+
+    fun closeMessageSearch() {
+        searchJob?.cancel()
+        _messageSearch.value = null
+    }
+
+    /** 打ち終えて少し待ってから探す（打つたびに Gateway に頼まない）。 */
+    fun setMessageSearchQuery(query: String) {
+        _messageSearch.update { it?.copy(query = query) }
+        searchJob?.cancel()
+        if (query.isBlank()) {
+            _messageSearch.update { it?.copy(hits = emptyList(), current = -1, target = null, searching = false, failed = false, truncated = false) }
+            return
+        }
+        searchJob = viewModelScope.launch {
+            delay(SEARCH_DEBOUNCE_MS)
+            runMessageSearch(query)
+        }
+    }
+
+    /** キーボードの検索のボタン。まだ探していなければすぐ探し、探し終えていれば次（古い方）へ送る。 */
+    fun submitMessageSearch() {
+        val search = _messageSearch.value ?: return
+        if (search.query.isBlank()) return
+        if (search.hits.isNotEmpty() && !search.searching && searchJob?.isActive != true) {
+            stepMessageSearch(older = true)
+            return
+        }
+        searchJob?.cancel()
+        searchJob = viewModelScope.launch { runMessageSearch(search.query) }
+    }
+
+    /** 前後の一致へ送る（[older] なら古い方）。端まで行ったら反対の端へ回る。 */
+    fun stepMessageSearch(older: Boolean) {
+        val search = _messageSearch.value ?: return
+        if (search.hits.isEmpty()) return
+        val next = (search.current + if (older) -1 else 1).mod(search.hits.size)
+        _messageSearch.update { it?.copy(current = next) }
+        searchJob?.cancel()
+        searchJob = viewModelScope.launch { revealHit(search.hits[next]) }
+    }
+
+
+    /**
+     * 検索の画面で結果を押した: その会話を開き、同じ語の会話の中の検索で当たったメッセージへ送る。
+     * [session] は検索の結果に付いてきた行（一覧にまだ無いエージェントの会話でも開ける）。
+     */
+    fun openSearchHit(hit: jp.miyavi.android.sumahoclaw.core.data.SearchHit, query: String, session: SessionSummary?) {
+        val target = session ?: sessions.find(hit.sessionKey) ?: return
+        selectSession(target)
+        if (currentChat.value?.sessionKey != hit.sessionKey) return
+        _messageSearch.value = MessageSearchState(query = query)
+        searchJob?.cancel()
+        searchJob = viewModelScope.launch { runMessageSearch(query, focus = hit) }
+    }
+
+    private suspend fun runMessageSearch(query: String, focus: jp.miyavi.android.sumahoclaw.core.data.SearchHit? = null) {
+        val chat = currentChat.value ?: return
+        _messageSearch.update { it?.copy(searching = true, failed = false) }
+        val result = try {
+            jp.miyavi.android.sumahoclaw.core.data.MessageSearch.inSession(gateway, chat.sessionKey, query.trim())
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            null
+        }
+        if (_messageSearch.value?.query != query || currentChat.value !== chat) return
+        if (result == null) {
+            _messageSearch.update { it?.copy(searching = false, failed = true) }
+            return
+        }
+        // 古い順に並べ、いちばん新しい一致から見せる（会話は下が最新なので、上へ送ると古い方へ戻る）
+        // サイドパネルの結果から来たときは、押したメッセージから見せる（会話の中の検索の 25 件に入らなくても加える）
+        val hits = (result.hits.filter { it.sessionKey == chat.sessionKey } + listOfNotNull(focus))
+            .distinctBy { it.messageId }.sortedBy { it.timestamp ?: 0L }
+        val start = focus?.let { f -> hits.indexOfFirst { it.messageId == f.messageId } }?.takeIf { it >= 0 } ?: hits.lastIndex
+        _messageSearch.update {
+            it?.copy(hits = hits, current = start, searching = false, truncated = result.truncated, target = null)
+        }
+        hits.getOrNull(start)?.let { revealHit(it) }
+    }
+
+    private suspend fun revealHit(hit: jp.miyavi.android.sumahoclaw.core.data.SearchHit) {
+        val chat = currentChat.value ?: return
+        _messageSearch.update { it?.copy(revealing = true) }
+        val shown = try {
+            chat.reveal(hit.messageId, hit.sessionId)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            false
+        }
+        _messageSearch.update {
+            it?.copy(revealing = false, target = if (shown) hit.messageId else it.target, revealTick = it.revealTick + if (shown) 1 else 0)
+        }
+        if (!shown) _events.tryEmit(ChatEvent.SearchRevealFailed)
+    }
+    /** 上へスクロールしたときに古いメッセージを読み足す（[retry] は読み足せなかったあとの押しての再試行）。 */
+    fun loadOlder(retry: Boolean = false) = mutate { currentChat.value?.loadOlder(retry) }
 
     private fun mutate(block: suspend () -> Unit) {
         viewModelScope.launch { runCatching { block() }.onFailure { _events.tryEmit(ChatEvent.Error(it.message)) } }
@@ -933,6 +1074,8 @@ class ChatViewModel(
 
     private companion object {
         const val DRAFT_SAVE_DEBOUNCE_MS = 400L
+        /** 検索の語を打ち終えてから探し始めるまで。 */
+        const val SEARCH_DEBOUNCE_MS = 500L
         /** Gateway の既定の画像の上限（hello-ok の policy.attachments.maxImageBytes）。 */
         const val MAX_IMAGE_BYTES = 6 * 1024 * 1024
         // shortcut: 既定の 1 フレーム 25 MiB に base64（4/3 倍）で収まる 15 MB に固定。hello-ok の policy を読むようにしたら置き換える

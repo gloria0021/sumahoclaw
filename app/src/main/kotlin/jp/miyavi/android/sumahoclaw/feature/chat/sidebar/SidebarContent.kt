@@ -184,6 +184,8 @@ fun SidePanel(
     liftRange: androidx.compose.ui.unit.Dp = Spacing.xl,
     /** パネルが少しでも見えているか。バーチャルオフィス（spec 009）は、見えていないあいだ描かない。 */
     panelVisible: Boolean = true,
+    /** 会話の検索の画面を開く。null なら検索のボタンを出さない。 */
+    onOpenSearch: (() -> Unit)? = null,
 ) {
     val hazeState = rememberHazeState()
     val agentsById = remember(agents) { agents.associateBy(Agent::id) }
@@ -347,9 +349,12 @@ fun SidePanel(
                         }
                         // 見出しのすぐ下に「+ 新規セッション」の行（アイコンのボタンではなく行で。マスター指定 2026-11-24）。
                         // 一覧の外に置き、空・読み込み中でも出す
+                        // 同じ行の右端に会話の検索（専用の画面を開く。マスター指定 2026-12-02）
+                        val connected = connection is ConnectionState.Connected
                         NewSessionItem(
-                            enabled = connection is ConnectionState.Connected && currentAgent != null,
+                            enabled = connected && currentAgent != null,
                             onClick = { commitAgent(); onNewSession() },
+                            onSearch = onOpenSearch?.takeIf { connected }?.let { open -> { commitAgent(); open() } },
                         )
                         if (currentAgent != null) {
                             Box(Modifier.weight(1f).fillMaxWidth().hazeSource(hazeState)) {
@@ -531,12 +536,16 @@ private fun PinnedAction(session: SessionSummary, selected: Boolean, onClick: ()
     }
 }
 
-/** 「+ 新規セッション」の行。セッションの行（CompactSessionRow）と同じ高さ・余白・文字（マスター指定 2026-11-24）。 */
+/**
+ * 「+ 新規セッション」の行。セッションの行（CompactSessionRow）と同じ高さ・余白・文字（マスター指定 2026-11-24）。
+ * 右端に会話の検索のボタン（[onSearch] が null なら出さない。マスター指定 2026-12-02）。
+ */
 @Composable
-private fun NewSessionItem(enabled: Boolean, onClick: () -> Unit) {
+private fun NewSessionItem(enabled: Boolean, onClick: () -> Unit, onSearch: (() -> Unit)? = null) {
     val highlight = selectionHighlight(false)
+    Row(Modifier.padding(start = PanelItemInset, end = Spacing.s), verticalAlignment = Alignment.CenterVertically) {
     // 押せないあいだは淡くして、押しても何も起きない（つながっていない・エージェントが無い）
-    Box(Modifier.padding(horizontal = PanelItemInset).graphicsLayer { alpha = if (enabled) 1f else DisabledAlpha }) {
+    Box(Modifier.weight(1f).graphicsLayer { alpha = if (enabled) 1f else DisabledAlpha }) {
         SelectionPill(highlight)
         Row(
             Modifier
@@ -556,6 +565,12 @@ private fun NewSessionItem(enabled: Boolean, onClick: () -> Unit) {
                 overflow = TextOverflow.Ellipsis,
             )
         }
+    }
+    onSearch?.let { search ->
+        IconButton(onClick = search) {
+            Icon(painterResource(R.drawable.ic_huge_search), contentDescription = stringResource(R.string.panel_search_cd))
+        }
+    }
     }
 }
 

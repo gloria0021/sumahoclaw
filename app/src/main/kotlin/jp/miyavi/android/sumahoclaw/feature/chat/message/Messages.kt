@@ -39,6 +39,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.ImageBitmap
@@ -109,7 +110,13 @@ fun UserMessage(
                     // Markdown の部品は横幅いっぱいに広がるので、利用者の文は素の文字で描く
                     SelectionContainer {
                         // リンクはファビコン＋ページのタイトル＋下の点線で出す（マスター指定 2026-11-26）
-                        LinkText(text, style = bodyTextStyle(), modifier = Modifier.padding(horizontal = Spacing.m, vertical = Spacing.s))
+                        val decorate = rememberSearchDecorator(LocalSearchHighlight.current)
+                        if (decorate != null) {
+                            // 検索で当たった行は、一致に色を付けた素の文字で（リンクの飾りより一致を見せる）
+                            Text(decorate(AnnotatedString(text)), style = bodyTextStyle(), modifier = Modifier.padding(horizontal = Spacing.m, vertical = Spacing.s))
+                        } else {
+                            LinkText(text, style = bodyTextStyle(), modifier = Modifier.padding(horizontal = Spacing.m, vertical = Spacing.s))
+                        }
                     }
                 }
             }
@@ -467,7 +474,8 @@ fun ToolDetails(parts: List<MessagePart.ToolCall>, expanded: Boolean, modifier: 
 private fun MarkdownText(markdown: String, parsed: com.mikepenz.markdown.model.State?) {
     SelectionContainer {
         // 段落のリンクは長押しでメニュー（コピー・ダウンロード・ブラウザで開く）
-        val components = remember { linkAwareComponents() }
+        // 検索で当たった行だけ、一致に色を付ける
+        val components = rememberHighlightComponents(LocalSearchHighlight.current)
         if (parsed != null) {
             // 解析済み（ViewModel で作った）。組み立てるだけ
             Markdown(state = parsed, colors = markdownColor(), typography = appMarkdownTypography(), padding = appMarkdownPadding(), components = components)

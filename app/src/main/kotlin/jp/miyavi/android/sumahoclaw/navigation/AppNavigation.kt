@@ -102,6 +102,8 @@ import kotlinx.serialization.Serializable
 @Serializable data class GitHistoryRoute(val sessionKey: String, val agentId: String?, val cwd: String) : NavKey
 @Serializable data object UsageRoute : NavKey
 @Serializable data class AgentSettingsRoute(val agentId: String) : NavKey
+/** 会話の検索（サイドパネルの検索のボタンから。すべてのエージェントの会話を探す）。 */
+@Serializable data object MessageSearchRoute : NavKey
 @Serializable data class AgentFileRoute(val agentId: String, val name: String) : NavKey
 /** エージェントの設定から開くワークスペース（会話に紐付かない。spec 004 FR-012）。 */
 @Serializable data class WorkspaceFilesRoute(val agentId: String) : NavKey
@@ -237,6 +239,7 @@ private fun MainNavigation(container: AppContainer) {
                                 },
                                 foreground = container.foreground,
                                 editorResults = container.editorResults.results,
+                                searchJumps = container.searchJumps.jumps,
                             )
                         }
                     },
@@ -255,7 +258,35 @@ private fun MainNavigation(container: AppContainer) {
                         historyAvailable = container.gitHistory::available,
                         restartGateway = { confirmRestart = true },
                         openAgentSettings = { agentId -> gate.run { backStack.push(AgentSettingsRoute(agentId)) } },
+                        openSearch = { gate.run { backStack.push(MessageSearchRoute) } },
                     ),
+                )
+            }
+            entry<MessageSearchRoute> {
+                val gate = rememberNavGate(onBack = { backStack.pop() })
+                val vm: jp.miyavi.android.sumahoclaw.feature.search.MessageSearchViewModel = viewModel(
+                    factory = viewModelFactory {
+                        initializer {
+                            jp.miyavi.android.sumahoclaw.feature.search.MessageSearchViewModel(
+                                gateway = container.gateway,
+                                sessions = container.sessions,
+                                settings = container.settings,
+                                handle = createSavedStateHandle(),
+                            )
+                        }
+                    },
+                )
+                jp.miyavi.android.sumahoclaw.feature.search.MessageSearchScreen(
+                    viewModel = vm,
+                    timeLabel = timeLabel,
+                    onBack = { gate.run { backStack.pop() } },
+                    // 押した結果は会話の画面へ渡し、検索の画面を閉じる（会話の画面がその会話を開いてメッセージへ送る）
+                    onOpen = { hit, query, session ->
+                        gate.run {
+                            container.searchJumps.emit(jp.miyavi.android.sumahoclaw.feature.search.SearchJump(hit, query, session))
+                            backStack.pop()
+                        }
+                    },
                 )
             }
             entry<SettingsRoute> {

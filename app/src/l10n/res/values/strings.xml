@@ -233,6 +233,7 @@
     <string name="chat_notice_reset_soft">Session reset, history kept</string>
     <string name="chat_notice_show">Show contents</string>
     <string name="chat_notice_task">Background task update</string>
+    <string name="chat_older_failed">Couldn\'t load older messages. Tap to retry</string>
     <string name="chat_output_tokens_estimated">· Tokens: ≈%1$s</string>
     <string name="chat_output_tokens_live">· Tokens: %1$s</string>
     <string name="chat_pending_already_taken">Already sent, so it can\'t be canceled</string>
@@ -257,6 +258,13 @@
     <string name="chat_scroller_cd">Position in conversation</string>
     <string name="chat_scroller_move">Move to position</string>
     <string name="chat_scroller_state">%1$d of %2$d</string>
+    <string name="chat_search_count_more">%1$d/%2$d+</string>
+    <string name="chat_search_failed">Couldn\'t search</string>
+    <string name="chat_search_hint">Search this chat</string>
+    <string name="chat_search_newer_cd">Next match (newer)</string>
+    <string name="chat_search_none">No results</string>
+    <string name="chat_search_older_cd">Previous match (older)</string>
+    <string name="chat_search_reveal_failed">Couldn\'t show this message</string>
     <string name="chat_send_cd">Send</string>
     <string name="chat_send_failed">Couldn\'t send</string>
     <string name="chat_sent_unread">Sent, unread</string>
@@ -649,6 +657,7 @@
     <string name="panel_home">Home</string>
     <string name="panel_loading_agents">Loading agents</string>
     <string name="panel_new_session">New session</string>
+    <string name="panel_search_cd">Search conversations</string>
     <string name="panel_sessions">Sessions</string>
     <string name="preset_daily">Daily</string>
     <string name="preset_hourly">Hourly</string>
@@ -695,6 +704,16 @@
     <string name="schedule_other">Triggered by %1$s</string>
     <string name="schedule_weekdays">Weekdays at %1$s</string>
     <string name="schedule_weekly">Every %1$s at %2$s</string>
+    <string name="search_clear_cd">Clear input</string>
+    <string name="search_hint">Search conversations</string>
+    <string name="search_indexing">Still building the index, so some results may be missing</string>
+    <string name="search_prompt">Search all sessions by keyword</string>
+    <string name="search_session_hits">%1$d results</string>
+    <string name="search_speaker_agent">Agent</string>
+    <string name="search_speaker_you">You</string>
+    <string name="search_summary">%1$d results (%2$d conversations)</string>
+    <string name="search_summary_more">Top %1$d results (%2$d conversations). Add a word to narrow down</string>
+    <string name="search_title">Search conversations</string>
     <string name="session_delete_body">“%1$s” and its transcript will be deleted from the Gateway. This can\'t be undone.</string>
     <string name="session_delete_title">Delete this session?</string>
     <string name="session_diff_binary">Binary</string>
@@ -714,6 +733,7 @@
     <string name="session_menu_open_label">Open session menu</string>
     <string name="session_menu_pin">Pin</string>
     <string name="session_menu_rename">Rename</string>
+    <string name="session_menu_search">Search messages</string>
     <string name="session_menu_unarchive">Unarchive</string>
     <string name="session_menu_unpin">Unpin</string>
     <string name="session_menu_worktree">Start parallel work</string>

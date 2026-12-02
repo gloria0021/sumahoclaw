@@ -233,6 +233,7 @@
     <string name="chat_notice_reset_soft">Sitzung zurückgesetzt, Verlauf behalten</string>
     <string name="chat_notice_show">Inhalt anzeigen</string>
     <string name="chat_notice_task">Meldung zu einer Hintergrundaufgabe</string>
+    <string name="chat_older_failed">Ältere Nachrichten konnten nicht geladen werden. Tippen, um es erneut zu versuchen</string>
     <string name="chat_output_tokens_estimated">· Tokens: ≈%1$s</string>
     <string name="chat_output_tokens_live">· Tokens: %1$s</string>
     <string name="chat_pending_already_taken">Bereits gesendet, kann nicht abgebrochen werden</string>
@@ -257,6 +258,13 @@
     <string name="chat_scroller_cd">Position in der Unterhaltung</string>
     <string name="chat_scroller_move">Zu dieser Position springen</string>
     <string name="chat_scroller_state">%1$d von %2$d</string>
+    <string name="chat_search_count_more">%1$d/%2$d+</string>
+    <string name="chat_search_failed">Suche fehlgeschlagen</string>
+    <string name="chat_search_hint">In diesem Chat suchen</string>
+    <string name="chat_search_newer_cd">Nächster Treffer (neuer)</string>
+    <string name="chat_search_none">Keine Ergebnisse</string>
+    <string name="chat_search_older_cd">Vorheriger Treffer (älter)</string>
+    <string name="chat_search_reveal_failed">Diese Nachricht konnte nicht angezeigt werden</string>
     <string name="chat_send_cd">Senden</string>
     <string name="chat_send_failed">Senden fehlgeschlagen</string>
     <string name="chat_sent_unread">Gesendet, ungelesen</string>
@@ -649,6 +657,7 @@
     <string name="panel_home">Start</string>
     <string name="panel_loading_agents">Agents werden geladen</string>
     <string name="panel_new_session">Neue Sitzung</string>
+    <string name="panel_search_cd">Unterhaltungen durchsuchen</string>
     <string name="panel_sessions">Sitzungen</string>
     <string name="preset_daily">Täglich</string>
     <string name="preset_hourly">Stündlich</string>
@@ -695,6 +704,16 @@
     <string name="schedule_other">Ausgelöst durch %1$s</string>
     <string name="schedule_weekdays">Werktags um %1$s</string>
     <string name="schedule_weekly">Jeden %1$s um %2$s</string>
+    <string name="search_clear_cd">Eingabe löschen</string>
+    <string name="search_hint">Unterhaltungen durchsuchen</string>
+    <string name="search_indexing">Der Index wird noch erstellt, daher fehlen möglicherweise Ergebnisse</string>
+    <string name="search_prompt">Sitzungsübergreifend nach Stichwort suchen</string>
+    <string name="search_session_hits">%1$d Treffer</string>
+    <string name="search_speaker_agent">Agent</string>
+    <string name="search_speaker_you">Du</string>
+    <string name="search_summary">%1$d Treffer (%2$d Unterhaltungen)</string>
+    <string name="search_summary_more">Top %1$d Treffer (%2$d Unterhaltungen). Mit weiteren Wörtern lässt sich die Suche eingrenzen</string>
+    <string name="search_title">Unterhaltungen durchsuchen</string>
     <string name="session_delete_body">„%1$s“ und das zugehörige Gesprächsprotokoll werden vom Gateway gelöscht. Das lässt sich nicht rückgängig machen.</string>
     <string name="session_delete_title">Sitzung löschen?</string>
     <string name="session_diff_binary">Binär</string>
@@ -714,6 +733,7 @@
     <string name="session_menu_open_label">Sitzungsmenü öffnen</string>
     <string name="session_menu_pin">Anheften</string>
     <string name="session_menu_rename">Umbenennen</string>
+    <string name="session_menu_search">Nachrichten durchsuchen</string>
     <string name="session_menu_unarchive">Archivierung aufheben</string>
     <string name="session_menu_unpin">Loslösen</string>
     <string name="session_menu_worktree">Parallelentwicklung starten</string>

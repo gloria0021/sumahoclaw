@@ -233,6 +233,7 @@
     <string name="chat_notice_reset_soft">Sessão redefinida, histórico mantido</string>
     <string name="chat_notice_show">Mostrar conteúdo</string>
     <string name="chat_notice_task">Atualização de tarefa em segundo plano</string>
+    <string name="chat_older_failed">Não foi possível carregar as mensagens mais antigas. Toque para tentar novamente</string>
     <string name="chat_output_tokens_estimated">· Tokens: ≈%1$s</string>
     <string name="chat_output_tokens_live">· Tokens: %1$s</string>
     <string name="chat_pending_already_taken">Já enviada, não é possível cancelar</string>
@@ -257,6 +258,13 @@
     <string name="chat_scroller_cd">Posição na conversa</string>
     <string name="chat_scroller_move">Ir para a posição</string>
     <string name="chat_scroller_state">%1$d de %2$d</string>
+    <string name="chat_search_count_more">%1$d/%2$d+</string>
+    <string name="chat_search_failed">Não foi possível pesquisar</string>
+    <string name="chat_search_hint">Pesquisar nesta conversa</string>
+    <string name="chat_search_newer_cd">Próxima correspondência (mais recente)</string>
+    <string name="chat_search_none">Nenhum resultado</string>
+    <string name="chat_search_older_cd">Correspondência anterior (mais antiga)</string>
+    <string name="chat_search_reveal_failed">Não foi possível mostrar esta mensagem</string>
     <string name="chat_send_cd">Enviar</string>
     <string name="chat_send_failed">Não foi possível enviar</string>
     <string name="chat_sent_unread">Enviada, não lida</string>
@@ -652,6 +660,7 @@
     <string name="panel_home">Início</string>
     <string name="panel_loading_agents">Carregando agentes</string>
     <string name="panel_new_session">Nova sessão</string>
+    <string name="panel_search_cd">Pesquisar conversas</string>
     <string name="panel_sessions">Sessões</string>
     <string name="preset_daily">Diariamente</string>
     <string name="preset_hourly">A cada hora</string>
@@ -698,6 +707,16 @@
     <string name="schedule_other">Acionado por %1$s</string>
     <string name="schedule_weekdays">Dias úteis às %1$s</string>
     <string name="schedule_weekly">Toda %1$s às %2$s</string>
+    <string name="search_clear_cd">Limpar texto</string>
+    <string name="search_hint">Pesquisar nas conversas</string>
+    <string name="search_indexing">O índice ainda está sendo criado, então podem faltar alguns resultados</string>
+    <string name="search_prompt">Pesquise em todas as sessões por palavra-chave</string>
+    <string name="search_session_hits">%1$d resultados</string>
+    <string name="search_speaker_agent">Agente</string>
+    <string name="search_speaker_you">Você</string>
+    <string name="search_summary">%1$d resultados (%2$d conversas)</string>
+    <string name="search_summary_more">Primeiros %1$d resultados (%2$d conversas). Adicione uma palavra para refinar</string>
+    <string name="search_title">Pesquisar conversas</string>
     <string name="session_delete_body">\"%1$s\" e a transcrição da conversa serão excluídos do Gateway. Não é possível desfazer.</string>
     <string name="session_delete_title">Excluir a sessão?</string>
     <string name="session_diff_binary">Binário</string>
@@ -717,6 +736,7 @@
     <string name="session_menu_open_label">Abrir menu da sessão</string>
     <string name="session_menu_pin">Fixar</string>
     <string name="session_menu_rename">Renomear</string>
+    <string name="session_menu_search">Pesquisar mensagens</string>
     <string name="session_menu_unarchive">Desarquivar</string>
     <string name="session_menu_unpin">Desafixar</string>
     <string name="session_menu_worktree">Iniciar desenvolvimento paralelo</string>

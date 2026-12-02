@@ -104,6 +104,7 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.dp
 import jp.miyavi.android.sumahoclaw.core.designsystem.UsageWatermarkFamily
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -762,10 +763,15 @@ private const val LIQUID_SHIFT = 0.5f
 /** 液面の 2 つの波の重みと流れる速さ（ラジアン/秒）。シェーダーに埋め込む。 */
 private const val LIQUID_WAVE_1 = 0.7f
 private const val LIQUID_WAVE_2 = 0.3f
+/** 5時間の上の液面の深さと揺れ（振れ幅に対する割合。ふだんは振れ幅 2dp なので 1.2dp ±0.6dp）。 */
+private const val LIQUID_LID_DEPTH = 0.6f
+private const val LIQUID_LID_WAVE = 0.3f
+/** 5時間の上の液面より上の層を、白へ寄せる割合。 */
+private const val LIQUID_CAP_LIGHT = 0.3f
 private const val LIQUID_SPEED_1 = 2.4f
 private const val LIQUID_SPEED_2 = 1.7f
-/** 週間の液を背景へ寄せる割合（同じテーマ色で、5時間と明るさを変える）。 */
-private const val LIQUID_WEEK_DEPTH = 0.4f
+/** 5時間の液を背景へ寄せる割合（同じテーマ色で、週間と明るさを変える）。 */
+private const val LIQUID_FIVE_HOURS_DEPTH = 0.4f
 /** これより明るい液の上の文字は暗い字にする。 */
 private const val LIQUID_TEXT_LUMINANCE = 0.4f
 /** 液の色を error へ寄せ始める割合と、100% のときの寄せる割合。 */
@@ -782,6 +788,8 @@ private val LIQUID_SLOSH_SPRING = androidx.compose.animation.core.spring<Float>(
 private const val LIQUID_KICK = 14f
 private const val LIQUID_KICK_SECOND = -0.7f
 private const val WATERMARK_WARN_ALPHA = 0.28f
+/** 液面の帯の右端の「5時間 / あと…」の濃さ（割合の文字色に対して）。 */
+private const val METER_META_ALPHA = 0.6f
 
 /** 分かる枠の種類。 */
 private enum class WindowKind { FIVE_HOURS, WEEK, DAY }
@@ -885,9 +893,9 @@ private fun DualUsageMeter(top: MeterHalf, bottom: MeterHalf, group: String?, mo
             }
         }
     }
-    val topColor = colors.primary
-    // 週間は同じテーマ色の明るさ違い（背景へ寄せた深い色。マスター指定 2026-12-02）
-    val bottomColor = lerp(colors.primary, colors.surface, LIQUID_WEEK_DEPTH)
+    // 5時間は同じテーマ色を背景へ寄せた淡い色、週間は primary（同じテーマ色の明るさ違い。マスター指定 2026-12-02）
+    val topColor = lerp(colors.primary, colors.surface, LIQUID_FIVE_HOURS_DEPTH)
+    val bottomColor = colors.primary
     val topBack = lerp(topColor, colors.surface, METER_FILL_MIX)
     val bottomBack = lerp(bottomColor, colors.surface, METER_FILL_MIX)
     val error = colors.error
@@ -932,6 +940,8 @@ private fun DualUsageMeter(top: MeterHalf, bottom: MeterHalf, group: String?, mo
                     shader.setFloatUniform("bottomR", front.radius(bottomFront, half))
                     // 液面の上下の波は、揺れたときに大きくなる
                     shader.setFloatUniform("surfAmp", wave + slosh * kotlin.math.abs(bottomLiquid.slosh.value))
+                    // 5時間の液の上の液面（帯の上の縁の少し下）も、5時間の液の揺れで大きくなる
+                    shader.setFloatUniform("topAmp", wave + slosh * kotlin.math.abs(topLiquid.slosh.value))
                     shader.setFloatUniform("blend", blend)
                     shader.setFloatUniform("rim", rim)
                     shader.setFloatUniform("halfH", half)
@@ -1041,7 +1051,7 @@ private fun heat(fraction: Float): Float =
 private fun DualMeterHalf(half: MeterHalf, group: String?, front: LiquidFront, index: Int, inverse: Color) {
     val path = remember { Path() }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
-        DualMeterRow(half, group, inverse = null)
+        DualMeterRow(half, group, index, inverse = null)
         Box(
             Modifier.matchParentSize().drawWithContent {
                 front.fill(path, index, size.width, size.height)
@@ -1049,7 +1059,7 @@ private fun DualMeterHalf(half: MeterHalf, group: String?, front: LiquidFront, i
             },
             contentAlignment = Alignment.CenterStart,
         ) {
-            DualMeterRow(half, group, inverse = inverse)
+            DualMeterRow(half, group, index, inverse = inverse)
         }
     }
 }
@@ -1067,6 +1077,7 @@ uniform float bottomFill;
 uniform float topR;
 uniform float bottomR;
 uniform float surfAmp;
+uniform float topAmp;
 uniform float blend;
 uniform float rim;
 layout(color) uniform half4 topColor;
@@ -1100,6 +1111,11 @@ half4 main(float2 p) {
     float wave = surfAmp * ($LIQUID_WAVE_1 * sin(p.x * k / 3.0 + time * $LIQUID_SPEED_1) + $LIQUID_WAVE_2 * sin(p.x * k / 1.7 - time * $LIQUID_SPEED_2));
     float calm = 1.0 - smoothstep(bottomFill - bottomR * 2.0 - 1.0, bottomFill, p.x);
     float surf = halfH + wave * calm;
+    // 5時間の液にも上の液面がある（帯の上の縁のすぐ下）。週間とは逆向きに流れる別の波で揺らす。
+    // 液面より上も隙間にせず、明るい液で埋める（波は明るさの境目で見せる。マスター指定 2026-12-02）
+    float topWave = topAmp * ($LIQUID_WAVE_1 * sin(p.x * k / 2.3 - time * $LIQUID_SPEED_2 + 1.3) + $LIQUID_WAVE_2 * sin(p.x * k / 1.3 + time * $LIQUID_SPEED_1));
+    // 天井近く（ふだん 1.2dp）を小さく（±0.6dp）揺れる
+    float lid = topAmp * $LIQUID_LID_DEPTH + topWave * $LIQUID_LID_WAVE;
     // 先端は縦にまっすぐ、上の角だけ丸い（下ほど前に出る）
     float fTop = topFill - corner(p.y, topR);
     float fBottom = bottomFill - corner(p.y - surf, bottomR);
@@ -1118,23 +1134,36 @@ half4 main(float2 p) {
     // 液の中を流れる光
     float shimmer = fbm(float2(q.x * 0.9 - time * 0.4, q.y * 1.6 + time * 0.15));
     liquid.rgb *= half(0.9 + 0.2 * shimmer);
+    // 5時間の上の液面より上は、同じ液を明るくした層
+    float cap = clamp(lid - p.y + 0.5, 0.0, 1.0) * inTop;
+    liquid.rgb = mix(liquid.rgb, half3(1.0), half(cap * $LIQUID_CAP_LIGHT));
     // 先端と、むき出しの液面の手前の薄いハイライト
     float rTop = (1.0 - smoothstep(0.0, rim, fTop - p.x)) * inTop;
     float rBottom = (1.0 - smoothstep(0.0, rim, fBottom - p.x)) * inBottom;
     float rSurf = (1.0 - smoothstep(0.0, rim * 0.6, p.y - surf)) * inBottom * (1.0 - over);
-    float r = max(max(rTop, rBottom), rSurf);
+    float rLid = (1.0 - smoothstep(0.0, rim * 0.6, p.y - lid)) * inTop * (1.0 - cap);
+    float r = max(max(max(rTop, rBottom), rSurf), rLid);
     liquid.rgb = mix(liquid.rgb, half3(1.0), half(r * 0.22));
     float mb = smoothstep(halfH - blend, halfH + blend, p.y);
     half4 back = mix(topBack, bottomBack, half(mb));
     return mix(back, liquid, half(inside));
 }
 """
-/** 2 段の帯の半分の行（左に割合、右端に「枠の名前 / リセットまでの残り」）。[inverse] があれば文字はすべてその色。上下の余白は 2dp（マスター指定 2026-12-02）。 */
+/**
+ * 2 段の帯の半分の行（左に割合、右端に「枠の名前 / リセットまでの残り」）。[inverse] があれば文字はすべてその色。
+ * 余白は帯の外側（上の段は上、下の段は下）だけ 2dp で、5時間と週間のあいだには付けない（マスター指定 2026-12-02）。
+ */
 @Composable
-private fun DualMeterRow(half: MeterHalf, group: String?, inverse: Color?, modifier: Modifier = Modifier) {
+private fun DualMeterRow(half: MeterHalf, group: String?, index: Int, inverse: Color?, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
+    val edge = Spacing.xs / 2
     Row(
-        modifier.fillMaxWidth().padding(horizontal = Spacing.m, vertical = Spacing.xs / 2),
+        modifier.fillMaxWidth().padding(
+            start = Spacing.m,
+            end = Spacing.m,
+            top = if (index == 0) edge else 0.dp,
+            bottom = if (index == 0) 0.dp else edge,
+        ),
         horizontalArrangement = Arrangement.spacedBy(Spacing.s),
     ) {
         Text(half.percent, style = MaterialTheme.typography.labelLarge, color = inverse ?: if (half.warn) colors.error else colors.onSurface, modifier = Modifier.alignByBaseline())
@@ -1146,7 +1175,8 @@ private fun DualMeterRow(half: MeterHalf, group: String?, inverse: Color?, modif
         Text(
             half.remaining?.let { stringResource(R.string.usage_window_reset, half.name, it) } ?: half.name,
             style = MaterialTheme.typography.labelMedium,
-            color = inverse ?: colors.onSurface,
+            // 割合と同じ文字色を 60% の濃さに（液の外も上も同じ割合。マスター指定 2026-12-02）
+            color = (inverse ?: colors.onSurface).copy(alpha = METER_META_ALPHA),
             textAlign = TextAlign.End,
             modifier = Modifier.alignByBaseline(),
         )

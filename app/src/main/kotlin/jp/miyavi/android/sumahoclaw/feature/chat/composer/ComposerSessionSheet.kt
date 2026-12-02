@@ -79,7 +79,27 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -95,6 +115,7 @@ import jp.miyavi.android.sumahoclaw.R
 import jp.miyavi.android.sumahoclaw.core.data.Agent
 import jp.miyavi.android.sumahoclaw.core.data.ModelCatalog
 import jp.miyavi.android.sumahoclaw.core.data.ProviderUsage
+import jp.miyavi.android.sumahoclaw.core.data.UsageWindow
 import jp.miyavi.android.sumahoclaw.core.data.SessionSetting
 import jp.miyavi.android.sumahoclaw.core.data.SessionSummary
 import jp.miyavi.android.sumahoclaw.core.designsystem.AppBottomSheet
@@ -103,6 +124,9 @@ import jp.miyavi.android.sumahoclaw.core.designsystem.Spacing
 import jp.miyavi.android.sumahoclaw.core.designsystem.expandEnter
 import jp.miyavi.android.sumahoclaw.core.designsystem.sheetFieldColor
 import jp.miyavi.android.sumahoclaw.core.designsystem.shrinkExit
+
+/** モデルのボタン（1）に対する、同じ行のエフォートのスライダーの幅の割合。 */
+private const val EFFORT_ROW_WEIGHT = 1.25f
 
 /** セッションのシートで、各設定を変えられるか。 */
 data class SettingAvailability(val model: Boolean, val effort: Boolean, val permissions: Boolean)
@@ -181,10 +205,14 @@ fun ComposerSessionSheet(
             }
         }
     }
-    // モデルの一覧は、モデルかエフォートのメニューを初めて開いたときに一度だけ取る
-    var wantCatalog by remember { mutableStateOf(false) }
-    val catalog by produceState<ModelCatalog?>(null, wantCatalog, agent?.id, session?.key) {
-        if (wantCatalog && agent != null) value = loadModels(agent.id, session?.key) ?: ModelCatalog(canReset = false)
+    // モデルの一覧（エフォートの段階もここから）。エフォートのスライダーをシートに直接置くので、開いたらすぐ裏で取る。
+    // 1 フレーム目は前回の一覧で組み、届いた一覧はシートが開き切ってから入れる
+    val catalog by produceState(cache.catalog(agent?.id, session?.key), agent?.id, session?.key) {
+        if (agent == null) return@produceState
+        val loaded = loadModels(agent.id, session?.key)
+        awaitOpened()
+        if (loaded != null) cache.putCatalog(agent.id, session?.key, loaded)
+        value = loaded ?: value ?: ModelCatalog(canReset = false)
     }
     var openSetting by remember { mutableStateOf<SessionSetting?>(null) }
 
@@ -202,8 +230,28 @@ fun ComposerSessionSheet(
                 // 「モデル」の節: このセッションのモデル・エフォート。アイコンを横 1 行に並べ、押すとそのボタンを中心に選択肢が出る。
                 // コンテキストウィンドウもモデルで上限が決まるので、この節に入れる（マスター指定 2026-11-26）
                 SectionTitle(R.string.chat_setting_model)
+                // エフォートはモデルのボタンの右に、同じ行でスライダーを直接置く。止めて 1 秒たってから送る（マスター指定 2026-12-02）。
+                // 段階の無いモデルでは出さない（推測の選択肢を出さない）。一覧が届いてから出す
+                val effortChoices = agent?.let { effortChoices(it, session, draftOptions, catalog) }?.takeIf { it.levels.isNotEmpty() }
                 SettingIconRow(
                     showPermissions = false,
+                    showEffort = false,
+                    trailing = effortChoices?.let { choices ->
+                        {
+                            // モデルを変えて段階の組が変わったら、スライダーを作り直す（手元の値を持ち越さない）
+                            androidx.compose.runtime.key(choices.levels) {
+                                EffortSlider(
+                                    choices = choices,
+                                    // 保存中も動かせる（最後の値は保存が終わってから送る）。モデルの保存中だけは段階が変わるので止める
+                                    enabled = availability.effort || saving == SessionSetting.EFFORT,
+                                    saving = saving == SessionSetting.EFFORT,
+                                    savedTick = savedTick(SessionSetting.EFFORT),
+                                    onCommit = { value -> onSelect(SessionSetting.EFFORT, value) },
+                                    modifier = Modifier.weight(EFFORT_ROW_WEIGHT),
+                                )
+                            }
+                        }
+                    },
                     saving = saving,
                     savedTick = savedTick,
                     agent = agent,
@@ -212,10 +260,7 @@ fun ComposerSessionSheet(
                     effort = effort,
                     permission = permission,
                     availability = availability,
-                    onOpen = { setting ->
-                        if (setting != SessionSetting.PERMISSIONS) wantCatalog = true
-                        openSetting = if (openSetting == setting) null else setting
-                    },
+                    onOpen = { setting -> openSetting = if (openSetting == setting) null else setting },
                     popup = { setting ->
                         SettingPopup(expanded = openSetting == setting, hazeState = hazeState, onDismiss = { openSetting = null }) {
                             if (agent != null) {
@@ -361,15 +406,8 @@ private fun Usage(session: SessionSummary?, breakdown: ContextBreakdown?, provid
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
                 // 届いた後と同じ位置・高さ（アイコンの幅をあけ、2 段の帯）
                 Spacer(Modifier.width(Spacing.l + Spacing.xs + Spacing.m - Spacing.s))
-                repeat(METERS_PER_ROW) {
-                    UsageMeter(
-                        fraction = 0f,
-                        percent = stringResource(R.string.host_value_pending),
-                        remaining = stringResource(R.string.host_value_pending),
-                        warn = false,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
+                val pending = MeterHalf(0f, stringResource(R.string.host_value_pending), stringResource(R.string.host_value_pending), "")
+                DualUsageMeter(top = pending, bottom = pending, group = null, modifier = Modifier.weight(1f))
             }
         }
         if (providers != null && providers.isEmpty() && !collapseEmptyProviders) MutedText(stringResource(R.string.chat_usage_unavailable))
@@ -384,10 +422,19 @@ private fun Usage(session: SessionSummary?, breakdown: ContextBreakdown?, provid
             }
             // 見出しの行は置かず、プロバイダのアイコンを帯の左に置く（高さを抑える。マスター指定 2026-12-01）。
             // 名前（とプラン）は読み上げで伝える。アイコンの無いプロバイダだけ、名前の行を帯の上に残す
+            // 5時間と週間の組は 1 本の帯にまとめ、上半分を 5時間・下半分を週間で塗る（試作。マスター指定 2026-12-02）
+            val (pairs, singles) = remember(provider.windows) { pairWindows(provider.windows) }
             val meters: @Composable (Modifier) -> Unit = { modifier ->
-                // 枠（5時間・週間など）は 2 つずつ横に並べる（横幅を活かす。マスター指定 2026-11-24）
                 Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
-                    provider.windows.chunked(METERS_PER_ROW).forEach { row ->
+                    pairs.forEach { (short, long) ->
+                        DualUsageMeter(
+                            top = meterHalf(short, percent, now),
+                            bottom = meterHalf(long, percent, now),
+                            group = short.group,
+                        )
+                    }
+                    // 組にならない枠（1日など）は、これまでどおり 2 つずつ横に並べる（マスター指定 2026-11-24）
+                    singles.chunked(METERS_PER_ROW).forEach { row ->
                         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
                             row.forEach { window ->
                                 // 枠の名前は透かし（5H・7D）。透かしの無い枠だけ、名前を割合の横に文字で出す
@@ -707,24 +754,403 @@ private const val WATERMARK_BAND_RATIO = 20f / 46f
 private const val WATERMARK_GAP_EM = 0.095f
 private const val WATERMARK_GAP_SCALE = 0.5f
 private const val WATERMARK_ALPHA = 0.14f
+/** 文字を切り抜く形の刻み。 */
+private const val LIQUID_STEPS = 24
+/** 先端の上の角の丸みの、半分の高さに対する上限。揺れたときに先端全体が前後する量（揺れの振れ幅に対する割合）。 */
+private const val LIQUID_JOIN_MAX = 0.8f
+private const val LIQUID_SHIFT = 0.5f
+/** 液面の 2 つの波の重みと流れる速さ（ラジアン/秒）。シェーダーに埋め込む。 */
+private const val LIQUID_WAVE_1 = 0.7f
+private const val LIQUID_WAVE_2 = 0.3f
+private const val LIQUID_SPEED_1 = 2.4f
+private const val LIQUID_SPEED_2 = 1.7f
+/** 週間の液を背景へ寄せる割合（同じテーマ色で、5時間と明るさを変える）。 */
+private const val LIQUID_WEEK_DEPTH = 0.4f
+/** これより明るい液の上の文字は暗い字にする。 */
+private const val LIQUID_TEXT_LUMINANCE = 0.4f
+/** 液の色を error へ寄せ始める割合と、100% のときの寄せる割合。 */
+private const val LIQUID_HEAT_START = 0.6f
+private const val LIQUID_HEAT_MAX = 0.85f
+/**
+ * 先端の大きな揺れのばね（よく弾んで 1 秒ほどで止まる）と、揺らすときの速さ（下の液は少しずらす）。
+ * 揺れは液の飾りなので、motionScheme より弱い減衰にする（この帯だけの例外。docs/design/screens.md）。
+ */
+private val LIQUID_SLOSH_SPRING = androidx.compose.animation.core.spring<Float>(
+    dampingRatio = 0.2f,
+    stiffness = androidx.compose.animation.core.Spring.StiffnessLow,
+)
+private const val LIQUID_KICK = 14f
+private const val LIQUID_KICK_SECOND = -0.7f
 private const val WATERMARK_WARN_ALPHA = 0.28f
+
+/** 分かる枠の種類。 */
+private enum class WindowKind { FIVE_HOURS, WEEK, DAY }
+
+private fun windowKind(label: String): WindowKind? = when (label.trim().lowercase()) {
+    "5h", "5 hours", "5-hour" -> WindowKind.FIVE_HOURS
+    "week", "weekly", "7d" -> WindowKind.WEEK
+    "day", "daily", "24h" -> WindowKind.DAY
+    else -> null
+}
 
 /** Gateway の窓の名前（5h・Week など）を、分かるものだけ訳す。 */
 @Composable
-private fun windowLabel(label: String): String = when (label.trim().lowercase()) {
-    "5h", "5 hours", "5-hour" -> stringResource(R.string.usage_window_5h)
-    "week", "weekly", "7d" -> stringResource(R.string.usage_window_week)
-    "day", "daily", "24h" -> stringResource(R.string.usage_window_day)
-    else -> label
+private fun windowLabel(label: String): String = when (windowKind(label)) {
+    WindowKind.FIVE_HOURS -> stringResource(R.string.usage_window_5h)
+    WindowKind.WEEK -> stringResource(R.string.usage_window_week)
+    WindowKind.DAY -> stringResource(R.string.usage_window_day)
+    null -> label
 }
 
 /** 透かしの枠の名前（5H・7D・1D）。知らない枠は null（名前を文字で出す）。 */
 @Composable
-private fun windowWatermark(label: String): String? = when (label.trim().lowercase()) {
-    "5h", "5 hours", "5-hour" -> stringResource(R.string.usage_watermark_5h)
-    "week", "weekly", "7d" -> stringResource(R.string.usage_watermark_week)
-    "day", "daily", "24h" -> stringResource(R.string.usage_watermark_day)
-    else -> null
+private fun windowWatermark(label: String): String? = when (windowKind(label)) {
+    WindowKind.FIVE_HOURS -> stringResource(R.string.usage_watermark_5h)
+    WindowKind.WEEK -> stringResource(R.string.usage_watermark_week)
+    WindowKind.DAY -> stringResource(R.string.usage_watermark_day)
+    null -> null
+}
+
+/**
+ * 組（[UsageWindow.group]）ごとに、5時間と週間が 1 つずつそろっていれば 1 本の帯の組にする。
+ * 残りの枠（1日・知らない枠・片方しか無い組）は 1 つずつの帯にする。並びは元の順。
+ */
+internal fun pairWindows(windows: List<UsageWindow>): Pair<List<Pair<UsageWindow, UsageWindow>>, List<UsageWindow>> {
+    val pairs = mutableListOf<Pair<UsageWindow, UsageWindow>>()
+    val paired = mutableSetOf<UsageWindow>()
+    windows.groupBy { it.group }.values.forEach { inGroup ->
+        val short = inGroup.singleOrNull { windowKind(it.label) == WindowKind.FIVE_HOURS }
+        val long = inGroup.singleOrNull { windowKind(it.label) == WindowKind.WEEK }
+        if (short != null && long != null) {
+            pairs += short to long
+            paired += short
+            paired += long
+        }
+    }
+    return pairs to windows.filterNot { it in paired }
+}
+
+/** 2 段の帯の半分ぶんの中身。 */
+private data class MeterHalf(
+    val fraction: Float,
+    val percent: String,
+    val remaining: String?,
+    /** 読み上げで伝える枠の名前。 */
+    val name: String,
+) {
+    val warn: Boolean get() = contextLevel(fraction) == ContextLevel.HIGH
+}
+
+@Composable
+private fun meterHalf(window: UsageWindow, percent: NumberFormat, now: Long) = MeterHalf(
+    fraction = window.usedFraction,
+    percent = percent.format(window.usedFraction),
+    remaining = window.resetAt?.let { remainingText(it - now) }
+        ?: stringResource(R.string.usage_unused).takeIf { window.usedFraction == 0f },
+    name = windowLabel(window.label),
+)
+
+/**
+ * 5時間と週間を 1 本にまとめた「液面」の帯（マスター指定 2026-12-02）。上半分が 5時間、下半分が週間の液体。
+ * AGSL のシェーダー（[LIQUID_SHADER]）で描く。
+ * - 5時間は primary、週間は primary を背景へ寄せた深い色（同じ色相の明るさ違い）
+ * - 上下の境目は流れるノイズでうねり、2 色がグラデーションで混ざり合う（この帯だけのグラデーションの例外）
+ * - 先端の波と、液の中を流れる光は、見えているあいだずっと動く（この帯だけのループの例外。アメーバと同じく
+ *   端末の「アニメーションを削除」で止め、画面が裏に回ったら止める）
+ * - 値が変わって注ぎ終わったときと、帯を押したときは、先端がばねで大きく揺れる
+ * - 使った量が [LIQUID_HEAT_START] を超えると、その液の色を error へ少しずつ寄せる
+ * - 塗った所に掛かる文字は、先端の波と同じ形で切り抜き、液の上で読める色で重ねる
+ */
+@Composable
+private fun DualUsageMeter(top: MeterHalf, bottom: MeterHalf, group: String?, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val context = LocalContext.current
+    val still = remember(context) {
+        android.provider.Settings.Global.getFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+    }
+    val scope = rememberCoroutineScope()
+    val topLiquid = rememberLiquid(top.fraction, still)
+    val bottomLiquid = rememberLiquid(bottom.fraction, still)
+    // 時間は描くときだけ読む（再構成しない）。画面が前にあるあいだだけ進める
+    val time = remember { mutableFloatStateOf(0f) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    if (!still) {
+        LaunchedEffect(lifecycle) {
+            lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                var last = withFrameNanos { it }
+                while (true) withFrameNanos { now ->
+                    time.floatValue += (now - last) / 1_000_000_000f
+                    last = now
+                }
+            }
+        }
+    }
+    val topColor = colors.primary
+    // 週間は同じテーマ色の明るさ違い（背景へ寄せた深い色。マスター指定 2026-12-02）
+    val bottomColor = lerp(colors.primary, colors.surface, LIQUID_WEEK_DEPTH)
+    val topBack = lerp(topColor, colors.surface, METER_FILL_MIX)
+    val bottomBack = lerp(bottomColor, colors.surface, METER_FILL_MIX)
+    val error = colors.error
+    // 液の上の文字は、液の明るさで暗い字・明るい字を選ぶ（テーマの surface と onSurface のどちらか）
+    val darkText = if (colors.onSurface.luminance() < colors.surface.luminance()) colors.onSurface else colors.surface
+    val lightText = if (darkText == colors.onSurface) colors.surface else colors.onSurface
+    fun textOn(liquid: Color) = if (liquid.luminance() > LIQUID_TEXT_LUMINANCE) darkText else lightText
+    val density = LocalDensity.current
+    val wave = with(density) { Dimens.usageLiquidWave.toPx() }
+    val slosh = with(density) { Dimens.usageLiquidSlosh.toPx() }
+    val blend = with(density) { Dimens.usageLiquidBlend.toPx() }
+    val rim = with(density) { Dimens.usageLiquidRim.toPx() }
+    val shader = remember { android.graphics.RuntimeShader(LIQUID_SHADER) }
+    val join = with(density) { Dimens.usageLiquidJoin.toPx() }
+    val front = LiquidFront(topLiquid, bottomLiquid, slosh, join)
+    Layout(
+        content = {
+            DualMeterHalf(top, group, front, 0, textOn(lerp(topColor, error, heat(top.fraction))))
+            DualMeterHalf(bottom, null, front, 1, textOn(lerp(bottomColor, error, heat(bottom.fraction))))
+        },
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = Dimens.compactTouchTarget + Spacing.s)
+            .clip(MaterialTheme.shapes.medium)
+            // 押すと液が揺れる（飾り。読み上げ・触覚は無し）
+            .pointerInput(still) {
+                if (!still) detectTapGestures { scope.launch { topLiquid.kick() }; scope.launch { bottomLiquid.kick(LIQUID_KICK_SECOND) } }
+            }
+            .drawWithCache {
+                val brush = ShaderBrush(shader)
+                onDrawBehind {
+                    val half = size.height / 2
+                    val topFill = topLiquid.progress.value
+                    val bottomFill = bottomLiquid.progress.value
+                    shader.setFloatUniform("size", size.width, size.height)
+                    shader.setFloatUniform("time", time.floatValue)
+                    val topFront = front.frontOf(topLiquid, size.width)
+                    val bottomFront = front.frontOf(bottomLiquid, size.width)
+                    shader.setFloatUniform("topFill", topFront)
+                    shader.setFloatUniform("bottomFill", bottomFront)
+                    shader.setFloatUniform("topR", front.radius(topFront, half))
+                    shader.setFloatUniform("bottomR", front.radius(bottomFront, half))
+                    // 液面の上下の波は、揺れたときに大きくなる
+                    shader.setFloatUniform("surfAmp", wave + slosh * kotlin.math.abs(bottomLiquid.slosh.value))
+                    shader.setFloatUniform("blend", blend)
+                    shader.setFloatUniform("rim", rim)
+                    shader.setFloatUniform("halfH", half)
+                    // 熱は描くときに読む（注いでいる途中から色が変わっていく）
+                    shader.setColorUniform("topColor", lerp(topColor, error, heat(topFill)).toArgb())
+                    shader.setColorUniform("bottomColor", lerp(bottomColor, error, heat(bottomFill)).toArgb())
+                    shader.setColorUniform("topBack", topBack.toArgb())
+                    shader.setColorUniform("bottomBack", bottomBack.toArgb())
+                    drawRect(brush)
+                }
+            }
+            // 読み上げは「Gemini、5時間、21%、あと50分、1週間、40%、あと2日3時間」
+            .clearAndSetSemantics {
+                contentDescription = listOfNotNull(group, top.name, top.percent, top.remaining, bottom.name, bottom.percent, bottom.remaining)
+                    .filter { it.isNotEmpty() }.joinToString("、")
+            },
+    ) { measurables, constraints ->
+        // 上下の半分は必ず同じ高さ（境目が帯のちょうど真ん中）。文字が大きく折り返したら、高いほうに合わせる
+        val rowHeight = maxOf(measurables.maxOf { it.minIntrinsicHeight(constraints.maxWidth) }, (constraints.minHeight + 1) / 2)
+        val placeables = measurables.map { it.measure(Constraints.fixed(constraints.maxWidth, rowHeight)) }
+        layout(constraints.maxWidth, rowHeight * 2) {
+            placeables.forEachIndexed { i, p -> p.place(0, i * rowHeight) }
+        }
+    }
+}
+
+/** 液の 1 本ぶんの動き（塗りの割合と、先端の大きな揺れ）。 */
+private class Liquid(initial: Float, private val still: Boolean) {
+    val progress = Animatable(initial)
+    /** 先端の大きな揺れ。0 を中心にばねで振れて止まる（-1〜1 くらい）。 */
+    val slosh = Animatable(0f)
+
+    suspend fun kick(strength: Float = 1f) {
+        if (still) return
+        slosh.animateTo(0f, LIQUID_SLOSH_SPRING, initialVelocity = slosh.velocity + LIQUID_KICK * strength)
+    }
+}
+
+@Composable
+private fun rememberLiquid(fraction: Float, still: Boolean): Liquid {
+    val motion = MaterialTheme.motionScheme
+    val liquid = remember { Liquid(fraction.coerceIn(0f, 1f), still) }
+    LaunchedEffect(fraction) {
+        val target = fraction.coerceIn(0f, 1f)
+        if (liquid.progress.value == target) return@LaunchedEffect
+        // 前の値から注ぎ、止まった瞬間に先端が大きく揺れる（最初の表示では注がない）
+        liquid.progress.animateTo(target, motion.defaultSpatialSpec())
+        liquid.kick()
+    }
+    return liquid
+}
+
+/**
+ * 液の先端の形（重力のある液。マスター指定 2026-12-02）。先端は縦にまっすぐで、上の角だけを [join] の半径で丸める
+ * （水たまりの縁のように、下ほど前に出る。上が下より前に出ることはない）。波は先端を横に揺らさず、
+ * 液面（5時間と週間のあいだ）を上下に揺らす（シェーダーの surf）。揺れたときは先端全体が前後に動く。
+ * シェーダーの front() と同じ式（文字の切り抜きに使う。液面の波は切り抜きには入れない）。値は描くときに読む。
+ */
+private class LiquidFront(
+    private val top: Liquid,
+    private val bottom: Liquid,
+    private val slosh: Float,
+    private val join: Float,
+) {
+    /** 先端の x（揺れの分だけ前後する。左の端は越えない）。 */
+    fun frontOf(liquid: Liquid, width: Float): Float {
+        val fill = width * liquid.progress.value
+        if (fill <= 0f) return 0f
+        return (fill + slosh * LIQUID_SHIFT * liquid.slosh.value).coerceIn(0f, width)
+    }
+
+    /** 上の角の丸みの半径（液の長さと、半分の高さを越えない）。 */
+    fun radius(front: Float, half: Float): Float = minOf(join, front, half * LIQUID_JOIN_MAX)
+
+    /** 半分（[index] 0 が上・1 が下）の中の液の形を [path] に作る。[width]・[halfHeight] はその半分の大きさ。 */
+    fun fill(path: Path, index: Int, width: Float, halfHeight: Float) {
+        path.reset()
+        val front = frontOf(if (index == 0) top else bottom, width)
+        if (front <= 0f) return
+        val r = radius(front, halfHeight)
+        path.moveTo(0f, 0f)
+        for (i in 0..LIQUID_STEPS) {
+            val y = halfHeight * i / LIQUID_STEPS
+            path.lineTo((front - liquidCorner(y, r)).coerceAtLeast(0f), y)
+        }
+        path.lineTo(0f, halfHeight)
+        path.close()
+    }
+}
+
+/** 上の角の丸み: 上の縁から [depth] の所で、先端を後ろへ下げる量（半径 [r] の円）。シェーダーの corner() と同じ。 */
+private fun liquidCorner(depth: Float, r: Float): Float {
+    if (r <= 0f) return 0f
+    val c = (r - depth).coerceIn(0f, r)
+    return r - kotlin.math.sqrt((r * r - c * c).coerceAtLeast(0f))
+}
+
+/** 使った量に応じて error へ寄せる割合（[LIQUID_HEAT_START] から 100% までで 0→[LIQUID_HEAT_MAX]）。 */
+private fun heat(fraction: Float): Float =
+    ((fraction - LIQUID_HEAT_START) / (1f - LIQUID_HEAT_START)).coerceIn(0f, 1f) * LIQUID_HEAT_MAX
+
+/**
+ * 半分の行を 2 枚重ねる。下は下地の上の色、上は液の上で読める色で、液の形に切り抜く。
+ * 境目に掛かった字は途中で色が変わる（マスター指定 2026-12-02）。液の形は描くときに読む（再構成しない）。
+ */
+@Composable
+private fun DualMeterHalf(half: MeterHalf, group: String?, front: LiquidFront, index: Int, inverse: Color) {
+    val path = remember { Path() }
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
+        DualMeterRow(half, group, inverse = null)
+        Box(
+            Modifier.matchParentSize().drawWithContent {
+                front.fill(path, index, size.width, size.height)
+                clipPath(path) { this@drawWithContent.drawContent() }
+            },
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            DualMeterRow(half, group, inverse = inverse)
+        }
+    }
+}
+
+/**
+ * 液面の帯のシェーダー（AGSL）。境目は fbm のノイズでうねらせて 2 色を混ぜ、液の中には流れる光、先端の手前に薄いハイライト。
+ * 先端の式は [liquidEdge] と同じ。
+ */
+private val LIQUID_SHADER = """
+uniform float2 size;
+uniform float time;
+uniform float halfH;
+uniform float topFill;
+uniform float bottomFill;
+uniform float topR;
+uniform float bottomR;
+uniform float surfAmp;
+uniform float blend;
+uniform float rim;
+layout(color) uniform half4 topColor;
+layout(color) uniform half4 bottomColor;
+layout(color) uniform half4 topBack;
+layout(color) uniform half4 bottomBack;
+
+float hash(float2 p) { return fract(sin(dot(p, float2(127.1, 311.7))) * 43758.5453); }
+float noise(float2 p) {
+    float2 i = floor(p);
+    float2 f = fract(p);
+    float2 u = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash(i), hash(i + float2(1.0, 0.0)), u.x), mix(hash(i + float2(0.0, 1.0)), hash(i + float2(1.0, 1.0)), u.x), u.y);
+}
+float fbm(float2 p) {
+    float v = 0.0;
+    float a = 0.5;
+    for (int i = 0; i < 4; i++) { v += a * noise(p); p *= 2.0; a *= 0.5; }
+    return v;
+}
+// 上の角の丸み（liquidCorner と同じ）
+float corner(float d, float r) {
+    if (r <= 0.0) return 0.0;
+    float c = clamp(r - d, 0.0, r);
+    return r - sqrt(max(r * r - c * c, 0.0));
+}
+half4 main(float2 p) {
+    float2 q = p / halfH;
+    // 液面（5時間と週間のあいだ）は横に流れる波で上下に揺れる。週間の液の先端に近づくと静かになる
+    float k = 6.2831853 / halfH;
+    float wave = surfAmp * ($LIQUID_WAVE_1 * sin(p.x * k / 3.0 + time * $LIQUID_SPEED_1) + $LIQUID_WAVE_2 * sin(p.x * k / 1.7 - time * $LIQUID_SPEED_2));
+    float calm = 1.0 - smoothstep(bottomFill - bottomR * 2.0 - 1.0, bottomFill, p.x);
+    float surf = halfH + wave * calm;
+    // 先端は縦にまっすぐ、上の角だけ丸い（下ほど前に出る）
+    float fTop = topFill - corner(p.y, topR);
+    float fBottom = bottomFill - corner(p.y - surf, bottomR);
+    float inTop = clamp(fTop - p.x + 0.5, 0.0, 1.0) * clamp(surf - p.y + 0.5, 0.0, 1.0);
+    float inBottom = clamp(fBottom - p.x + 0.5, 0.0, 1.0) * clamp(p.y - surf + 0.5, 0.0, 1.0);
+    float inside = clamp(inTop + inBottom, 0.0, 1.0);
+    // 2 つの液が接する所だけ、流れるノイズでうねらせて色を溶け合わせる
+    float warp = fbm(q * 1.3 + float2(time * 0.35, -time * 0.2));
+    float mid = surf + (warp - 0.5) * blend * 2.0;
+    float m = smoothstep(mid - blend, mid + blend, p.y);
+    float under = clamp(bottomFill - p.x + 0.5, 0.0, 1.0);
+    float over = clamp(topFill - p.x + 0.5, 0.0, 1.0);
+    half4 cTop = mix(topColor, bottomColor, half(m * under));
+    half4 cBottom = mix(topColor, bottomColor, half(mix(1.0, m, over)));
+    half4 liquid = (cTop * half(inTop) + cBottom * half(inBottom)) / half(max(inside, 0.0001));
+    // 液の中を流れる光
+    float shimmer = fbm(float2(q.x * 0.9 - time * 0.4, q.y * 1.6 + time * 0.15));
+    liquid.rgb *= half(0.9 + 0.2 * shimmer);
+    // 先端と、むき出しの液面の手前の薄いハイライト
+    float rTop = (1.0 - smoothstep(0.0, rim, fTop - p.x)) * inTop;
+    float rBottom = (1.0 - smoothstep(0.0, rim, fBottom - p.x)) * inBottom;
+    float rSurf = (1.0 - smoothstep(0.0, rim * 0.6, p.y - surf)) * inBottom * (1.0 - over);
+    float r = max(max(rTop, rBottom), rSurf);
+    liquid.rgb = mix(liquid.rgb, half3(1.0), half(r * 0.22));
+    float mb = smoothstep(halfH - blend, halfH + blend, p.y);
+    half4 back = mix(topBack, bottomBack, half(mb));
+    return mix(back, liquid, half(inside));
+}
+"""
+/** 2 段の帯の半分の行（左に割合、右端に「枠の名前 / リセットまでの残り」）。[inverse] があれば文字はすべてその色。上下の余白は 2dp（マスター指定 2026-12-02）。 */
+@Composable
+private fun DualMeterRow(half: MeterHalf, group: String?, inverse: Color?, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        modifier.fillMaxWidth().padding(horizontal = Spacing.m, vertical = Spacing.xs / 2),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+    ) {
+        Text(half.percent, style = MaterialTheme.typography.labelLarge, color = inverse ?: if (half.warn) colors.error else colors.onSurface, modifier = Modifier.alignByBaseline())
+        group?.let {
+            Text(it, style = MaterialTheme.typography.labelMedium, color = inverse ?: colors.onSurfaceVariant, modifier = Modifier.alignByBaseline())
+        }
+        // 右端に枠の名前とリセットまでの残りをまとめて「1週間 / あと2日3時間」（透かしの代わり。マスター指定 2026-12-02）
+        Spacer(Modifier.weight(1f))
+        Text(
+            half.remaining?.let { stringResource(R.string.usage_window_reset, half.name, it) } ?: half.name,
+            style = MaterialTheme.typography.labelMedium,
+            color = inverse ?: colors.onSurface,
+            textAlign = TextAlign.End,
+            modifier = Modifier.alignByBaseline(),
+        )
+    }
 }
 
 

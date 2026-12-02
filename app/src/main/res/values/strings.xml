@@ -586,6 +586,7 @@
     <string name="chat_permission_full_description">通常の承認を省略します。ホストとツールのポリシーは適用されます。</string>
     <string name="chat_permission_button">実行権限（%1$s）</string>
     <string name="chat_model_pill_cd">%1$s、コンテキスト %2$s 使用。押すと設定と使用量を開きます</string>
+    <string name="chat_model_pill_effort_cd">%1$s、エフォート %2$s、コンテキスト %3$s 使用。押すと設定と使用量を開きます</string>
     <string name="chat_pending_label">送信待ち</string>
     <string name="chat_sent_unread">送信済み・未読</string>
     <string name="chat_pending_cancel_cd">この送信を取り消す</string>
@@ -594,12 +595,13 @@
     <string name="usage_remaining_minutes">あと%1$d分</string>
     <string name="usage_reset_soon">まもなくリセット</string>
     <string name="usage_window_5h">5時間</string>
-    <string name="usage_window_week">週間</string>
+    <string name="usage_window_week">1週間</string>
     <string name="usage_window_day">1日</string>
     <string name="usage_watermark_5h" translatable="false">5H</string>
     <string name="usage_watermark_week" translatable="false">7D</string>
     <string name="usage_watermark_day" translatable="false">1D</string>
     <string name="usage_unused">未使用</string>
+    <string name="usage_window_reset" translatable="false">%1$s / %2$s</string>
     <string-array name="chat_thinking_phrases">
         <!-- 開発者あるある -->
         <item>スタックトレースを遡上中…</item>

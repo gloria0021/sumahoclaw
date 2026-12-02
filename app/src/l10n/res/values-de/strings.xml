@@ -221,6 +221,7 @@
     <string name="chat_model_changed">%1$s → %2$s</string>
     <string name="chat_model_changed_cd">Modell ab hier von %1$s auf %2$s gewechselt</string>
     <string name="chat_model_pill_cd">%1$s, %2$s des Kontexts verwendet. Öffnet Einstellungen und Nutzung</string>
+    <string name="chat_model_pill_effort_cd">%1$s, Effort %2$s, %3$s des Kontexts verwendet. Tippen, um Einstellungen und Nutzung zu öffnen</string>
     <string name="chat_more_cd">Weitere Aktionen</string>
     <string name="chat_new_cd">Neuer Chat</string>
     <string name="chat_notice_compaction">Kontext komprimiert</string>
@@ -986,7 +987,7 @@
     <string name="usage_unused">Ungenutzt</string>
     <string name="usage_window_5h">5 Stunden</string>
     <string name="usage_window_day">Tag</string>
-    <string name="usage_window_week">Woche</string>
+    <string name="usage_window_week">1 Woche</string>
     <string name="voice_error">Sprache konnte nicht erkannt werden</string>
     <string name="voice_permission_denied">Für die Spracheingabe wird die Mikrofonberechtigung benötigt</string>
     <string name="worktree_archived_owner">Wird von der archivierten Sitzung „%1$s“ verwendet</string>

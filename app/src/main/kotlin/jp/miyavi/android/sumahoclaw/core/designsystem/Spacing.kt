@@ -53,6 +53,11 @@ object Dimens {
     val settingMenuMaxWidth = 320.dp
     /** 設定のメニューの最大の高さ（超えるとメニューの中でスクロール）。 */
     val settingMenuMaxHeight = 320.dp
+    /** 入力欄のモデルのピルの右端のエフォートのゲージの幅（下が平らな半円。高さは半径＋線の太さ。線は Hugeicons より太い 2.5dp。マスター指定 2026-12-02）。 */
+    val effortGauge = 20.dp
+    /** 入力欄のモデルのピルの見た目の高さ（ゲージ 20dp の上下に 6dp。押せる範囲は Surface が 48dp に広げる）。 */
+    val modelPillHeight = 32.dp
+    val effortGaugeStroke = 2.5.dp
     val usageBarHeight = 8.dp
     /** 添付画像を読み込むあいだの面の大きさ。 */
     val imagePlaceholder = 160.dp
@@ -91,6 +96,13 @@ object Dimens {
     val folderBrowserMaxHeight = 420.dp
     /** 使用量の帯の、使った所の下の縁の線の太さ。 */
     val usageMeterEdge = 4.dp
+    /** 5時間・週間の液面の帯の、先端の波の振れ幅（いつも）と、揺れたときに足す振れ幅。境目の色が混ざる幅（片側）。先端の手前のハイライトの幅。 */
+    val usageLiquidWave = 2.dp
+    val usageLiquidSlosh = 4.dp
+    val usageLiquidBlend = 6.dp
+    val usageLiquidRim = 6.dp
+    /** 5時間と週間の液の先端を丸くつなぐ高さ（片側）。 */
+    val usageLiquidJoin = 10.dp
     /** 絵で選ぶ切り替えのボタンの高さ（バーチャルオフィスのキャラクター。spec 009）。 */
     val imageChoiceHeight = 72.dp
     /** サイドパネルの頭の看板の高さ（ステータスバーの下から）。 */

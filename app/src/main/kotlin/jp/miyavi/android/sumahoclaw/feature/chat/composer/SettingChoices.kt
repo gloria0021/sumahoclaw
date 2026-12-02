@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -66,18 +67,22 @@ internal fun SettingIconRow(
     popup: @Composable (SessionSetting) -> Unit = {},
     /** 実行権限も並べるか（セッションのシートでは入力欄に移したので出さない。マスター指定 2026-11-26）。 */
     showPermissions: Boolean = true,
+    /** エフォートも並べるか（セッションのシートではスライダーを直接置くので出さない。マスター指定 2026-12-02）。 */
+    showEffort: Boolean = true,
     /** 保存中の設定（アイコンの場所で読み込み表示。マスター指定 2026-11-26）。 */
     saving: SessionSetting? = null,
     /** 設定ごとの保存できた回数（増えたらアイコンの場所で一瞬チェック）。 */
     savedTick: (SessionSetting) -> Int = { 0 },
+    /** ボタンの右に同じ行で並べるもの（セッションのシートのエフォートのスライダー）。 */
+    trailing: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val defaultLabel = stringResource(R.string.chat_setting_default)
     val permissionChoice = PermissionChoice.entries.firstOrNull { it.value == permission } ?: PermissionChoice.Default
     val permissionLabel = stringResource(permissionChoice.label)
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.s), verticalAlignment = Alignment.CenterVertically) {
         listOf(
             Triple(SessionSetting.MODEL, R.drawable.ic_huge_model, model?.let(::shortModelName) ?: defaultLabel),
-            Triple(SessionSetting.EFFORT, R.drawable.ic_huge_effort, effort ?: defaultLabel),
+            Triple(SessionSetting.EFFORT, R.drawable.ic_huge_effort, effort ?: defaultLabel).takeIf { showEffort },
             Triple(SessionSetting.PERMISSIONS, permissionChoice.icon, permissionLabel).takeIf { showPermissions },
         ).filterNotNull().forEach { (setting, icon, value) ->
             val enabled = when (setting) {
@@ -101,6 +106,7 @@ internal fun SettingIconRow(
                 popup(setting)
             }
         }
+        trailing?.invoke(this)
     }
 }
 
@@ -236,6 +242,24 @@ internal fun settingOptions(
             }
         }
     }
+}
+
+/** エフォートのスライダーの選択肢。モデルの一覧がまだなら null（読み込み中）。 */
+internal fun effortChoices(
+    agent: Agent,
+    session: SessionSummary?,
+    draftOptions: Map<SessionSetting, String>,
+    catalog: ModelCatalog?,
+): EffortChoices? {
+    if (catalog == null) return null
+    val model = draftOptions[SessionSetting.MODEL] ?: session?.modelReference ?: agent.defaultModel
+    val selectedModel = catalog.find(model)
+    val levels = selectedModel?.thinkingLevels ?: agent.thinkingLevels.takeIf { model == agent.defaultModel }.orEmpty()
+    return EffortChoices(
+        levels = levels,
+        selected = draftOptions[SessionSetting.EFFORT] ?: session?.thinkingLevel,
+        defaultLevel = selectedModel?.thinkingDefault ?: agent.thinkingDefault,
+    )
 }
 
 private fun SessionSetting.title(): Int = when (this) {

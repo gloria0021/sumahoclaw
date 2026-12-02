@@ -23,6 +23,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.core.graphics.ColorUtils
 import com.materialkolor.PaletteStyle
+import com.materialkolor.blend.Blend
+import com.materialkolor.hct.Hct
 import com.materialkolor.material3.rememberDynamicColorScheme
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontWeight
@@ -473,3 +475,43 @@ private const val CODE_LIGHTNESS_DARK = 0.70f
 private const val CODE_LIGHTNESS_LIGHT = 0.38f
 private const val CODE_LIGHTNESS_STEP = 0.03f
 private const val CODE_MIN_CONTRAST = 4.5
+
+
+/** エフォートの重さ（入力欄のゲージの色。マスター指定 2026-12-02）。 */
+enum class EffortHeat { NORMAL, WARM, HOT }
+
+/**
+ * エフォートのゲージの色。ふだんは primary。high は橙を、xhigh 以上は赤を primary に混ぜる。
+ * ニュアンスカラーにするため、混ぜる色は彩度を抑え、明るさは primary にそろえる（背景に対する読みやすさを変えない）。
+ */
+@Composable
+fun effortHeatColor(heat: EffortHeat): Color {
+    val primary = MaterialTheme.colorScheme.primary
+    return remember(primary, heat) { effortHeatColor(primary, heat) }
+}
+
+internal fun effortHeatColor(primary: Color, heat: EffortHeat): Color {
+    if (heat == EffortHeat.NORMAL) return primary
+    val base = Hct.fromInt(primary.toArgb())
+    val (hue, mix) = when (heat) {
+        EffortHeat.WARM -> EFFORT_WARM_HUE to EFFORT_WARM_MIX
+        else -> EFFORT_HOT_HUE to EFFORT_HOT_MIX
+    }
+    // ライトでは primary より明るくして見分けやすく（細い線でも背景に対して 3:1 を割らない明るさまで）。ダークは primary の明るさのまま
+    val tone = if (base.tone < 50.0) (base.tone + EFFORT_HEAT_TONE_LIFT).coerceAtMost(EFFORT_HEAT_MAX_TONE) else base.tone
+    val target = Hct.from(hue, EFFORT_HEAT_CHROMA, tone)
+    val blended = Hct.fromInt(Blend.cam16Ucs(primary.toArgb(), target.toInt(), mix))
+    return Color(blended.withTone(tone).toInt())
+}
+
+/** 混ぜる色の色相（HCT）。橙と赤。 */
+private const val EFFORT_WARM_HUE = 55.0
+private const val EFFORT_HOT_HUE = 25.0
+/** 混ぜる色の彩度（HCT）。パキッとさせない控えめな値。 */
+private const val EFFORT_HEAT_CHROMA = 48.0
+/** ライトで primary より上げる明るさ（HCT の tone）と、その上限。 */
+private const val EFFORT_HEAT_TONE_LIFT = 16.0
+private const val EFFORT_HEAT_MAX_TONE = 58.0
+/** primary に混ぜる割合。 */
+private const val EFFORT_WARM_MIX = 0.75
+private const val EFFORT_HOT_MIX = 0.85

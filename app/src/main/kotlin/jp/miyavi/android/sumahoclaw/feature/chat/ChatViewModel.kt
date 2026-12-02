@@ -105,6 +105,12 @@ class SheetUsageCache {
     @Volatile private var breakdown: Pair<String, ContextBreakdown>? = null
 
     fun breakdown(sessionKey: String?): ContextBreakdown? = breakdown?.takeIf { it.first == sessionKey }?.second
+    /** 前回のモデルの一覧（エフォートのスライダーを 1 フレーム目から出す）。エージェントとセッションが同じときだけ使う。 */
+    @Volatile private var catalog: Pair<Pair<String, String?>, ModelCatalog>? = null
+
+    fun catalog(agentId: String?, sessionKey: String?): ModelCatalog? =
+        catalog?.takeIf { agentId != null && it.first == (agentId to sessionKey) }?.second
+    fun putCatalog(agentId: String, sessionKey: String?, value: ModelCatalog) { catalog = (agentId to sessionKey) to value }
     fun putBreakdown(sessionKey: String, value: ContextBreakdown) { breakdown = sessionKey to value }
 }
 
@@ -278,6 +284,8 @@ class ChatViewModel(
     /** セッションを開くたびに増える。後から届いた古い切り替えで上書きしないため。 */
     private var sessionGeneration = 0
     private var settingsJob: Job? = null
+    /** 保存中に頼まれた設定（最後の 1 つだけ）。今の保存が終わったら、同じ会話のままなら続けて送る。 */
+    private var queuedSetting: Triple<ChatSession, SessionSetting, String?>? = null
     val sheetCache = SheetUsageCache()
 
     init {
@@ -434,7 +442,11 @@ class ChatViewModel(
             }
             return
         }
-        if (settingsJob?.isActive == true) return
+        // 保存中に頼まれた値は捨てず、最後の 1 つを今の保存のあとに送る（エフォートのスライダーを閉じた直後など）
+        if (settingsJob?.isActive == true) {
+            queuedSetting = Triple(chat, setting, value)
+            return
+        }
         _composer.update { it.copy(updatingSettings = true, pendingSetting = setting to value) }
         settingsJob = viewModelScope.launch {
             // setOption は保存のあと一覧を読み直してから戻るので、外した時点で本物の値がそろっている
@@ -458,6 +470,12 @@ class ChatViewModel(
                         )
                     }
                 }
+            }
+            val next = queuedSetting
+            queuedSetting = null
+            if (next != null && next.first === chat && currentChat.value === chat) {
+                settingsJob = null
+                updateSessionSetting(next.second, next.third)
             }
         }
     }

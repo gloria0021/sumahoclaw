@@ -221,6 +221,7 @@
     <string name="chat_model_changed">%1$s → %2$s</string>
     <string name="chat_model_changed_cd">从这里起，模型由%1$s切换为%2$s</string>
     <string name="chat_model_pill_cd">%1$s，已使用上下文 %2$s。点按打开设置和用量</string>
+    <string name="chat_model_pill_effort_cd">%1$s，强度 %2$s，已使用 %3$s 上下文。点按可打开设置和用量</string>
     <string name="chat_more_cd">更多操作</string>
     <string name="chat_new_cd">新建聊天</string>
     <string name="chat_notice_compaction">上下文已压缩</string>
@@ -975,15 +976,15 @@
     <string name="tool_profile_full">全部</string>
     <string name="tool_profile_messaging">消息</string>
     <string name="tool_profile_minimal">最小</string>
-    <string name="usage_remaining_days">还剩 %1$d 天 %2$d 小时</string>
-    <string name="usage_remaining_hours">还剩 %1$d 小时 %2$d 分钟</string>
-    <string name="usage_remaining_minutes">还剩 %1$d 分钟</string>
+    <string name="usage_remaining_days">还剩%1$d天%2$d小时</string>
+    <string name="usage_remaining_hours">还剩%1$d小时%2$d分钟</string>
+    <string name="usage_remaining_minutes">还剩%1$d分钟</string>
     <string name="usage_reset_soon">即将重置</string>
     <string name="usage_title">用量</string>
     <string name="usage_unused">未使用</string>
     <string name="usage_window_5h">5 小时</string>
     <string name="usage_window_day">每日</string>
-    <string name="usage_window_week">每周</string>
+    <string name="usage_window_week">1周</string>
     <string name="voice_error">无法识别语音</string>
     <string name="voice_permission_denied">没有麦克风权限，无法使用语音输入</string>
     <string name="worktree_archived_owner">“%1$s”正被已归档的会话占用</string>

@@ -221,6 +221,7 @@
     <string name="chat_model_changed">%1$s → %2$s</string>
     <string name="chat_model_changed_cd">Modelo alterado de %1$s para %2$s a partir daqui</string>
     <string name="chat_model_pill_cd">%1$s, %2$s de contexto usado. Abre configurações e uso</string>
+    <string name="chat_model_pill_effort_cd">%1$s, esforço %2$s, %3$s do contexto usado. Toque para abrir as configurações e o uso</string>
     <string name="chat_more_cd">Mais ações</string>
     <string name="chat_new_cd">Novo chat</string>
     <string name="chat_notice_compaction">Contexto compactado</string>
@@ -981,15 +982,15 @@
     <string name="tool_profile_full">Todas</string>
     <string name="tool_profile_messaging">Mensagens</string>
     <string name="tool_profile_minimal">Mínimo</string>
-    <string name="usage_remaining_days">Faltam %1$d d %2$d h</string>
-    <string name="usage_remaining_hours">Faltam %1$d h %2$d min</string>
-    <string name="usage_remaining_minutes">Faltam %1$d min</string>
+    <string name="usage_remaining_days">Faltam %1$dd %2$dh</string>
+    <string name="usage_remaining_hours">Faltam %1$dh %2$dmin</string>
+    <string name="usage_remaining_minutes">Faltam %1$dmin</string>
     <string name="usage_reset_soon">Redefine em breve</string>
     <string name="usage_title">Uso</string>
     <string name="usage_unused">Não utilizado</string>
     <string name="usage_window_5h">5 horas</string>
     <string name="usage_window_day">Dia</string>
-    <string name="usage_window_week">Semana</string>
+    <string name="usage_window_week">1 semana</string>
     <string name="voice_error">Não foi possível reconhecer a fala</string>
     <string name="voice_permission_denied">A entrada de voz precisa da permissão do microfone</string>
     <string name="worktree_archived_owner">Usado pela sessão arquivada \"%1$s\"</string>

@@ -130,6 +130,8 @@ internal fun ComposerPill(
     model: String?,
     contextFraction: Float?,
     onOpenSession: () -> Unit,
+    /** 今のエフォート（ピルの右端のゲージ）。段階の無いモデル・まだ分からないときは null で出さない。 */
+    effort: EffortLevel? = null,
     /** 実行権限のボタン。null なら出さない（エージェントを読めていない）。 */
     permission: PermissionControl? = null,
     pending: List<PendingInput>,
@@ -347,7 +349,7 @@ internal fun ComposerPill(
                             contentAlignment = Alignment.CenterStart,
                         ) {
                             ModelPill(
-                                model = model, contextFraction = contextFraction,
+                                model = model, contextFraction = contextFraction, effort = effort,
                                 onClick = { leaveInput(); onOpenSession() },
                             )
                         }
@@ -682,26 +684,29 @@ internal fun contextLevel(fraction: Float?): ContextLevel = when {
  * 色の切り替えは弾ませない（effects のトークン）。
  */
 @Composable
-private fun ModelPill(model: String?, contextFraction: Float?, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun ModelPill(model: String?, contextFraction: Float?, onClick: () -> Unit, modifier: Modifier = Modifier, effort: EffortLevel? = null) {
     val colors = MaterialTheme.colorScheme
     val motion = MaterialTheme.motionScheme
-    // 使用量の帯と同じ表し方（マスター指定 2026-11-23）: 使ったコンテキストの分だけ淡いテーマの色で塗り、下の縁にテーマの色の線。
+    // 使ったコンテキストの分だけ淡いテーマの色で塗る（マスター指定 2026-11-23。下の縁の線はやめ、ピルを低くした。マスター指定 2026-12-02）。
     // 残りが少なくても赤にしない（帯の長さで消費率が分かるため。マスター指定 2026-11-23）。伸びはばね
     val strong = colors.primary
     val progress = remember { Animatable(0f) }
     LaunchedEffect(contextFraction) { progress.animateTo((contextFraction ?: 0f).coerceIn(0f, 1f), motion.defaultSpatialSpec()) }
-    val density = LocalDensity.current
-    val edge = with(density) { Dimens.usageMeterEdge.toPx() }
     val name = model?.let(::shortModelName) ?: stringResource(R.string.chat_setting_default)
     val percent = contextFraction?.let { NumberFormat.getPercentInstance().format(it) }
-    val cd = if (percent != null) stringResource(R.string.chat_model_pill_cd, name, percent) else name
+    val cd = when {
+        effort != null && percent != null -> stringResource(R.string.chat_model_pill_effort_cd, name, effort.label, percent)
+        percent != null -> stringResource(R.string.chat_model_pill_cd, name, percent)
+        effort != null -> "$name, ${effort.label}"
+        else -> name
+    }
     Surface(
         onClick = onClick,
         shape = CircleShape,
         // 下地は入力欄の面に文字色を少し重ねた色（ダークでは surfaceContainerHigh が入力欄と見分けられず、ピルが途切れて見えたため）
         color = lerp(sheetFieldColor(), colors.onSurface, if (colors.surface.luminance() < 0.5f) PILL_TRACK_DARK else PILL_TRACK_LIGHT),
         contentColor = colors.onSurface,
-        modifier = modifier.heightIn(min = Dimens.compactTouchTarget).widthIn(max = Dimens.modelPillMaxWidth).semantics { contentDescription = cd },
+        modifier = modifier.heightIn(min = Dimens.modelPillHeight).widthIn(max = Dimens.modelPillMaxWidth).semantics { contentDescription = cd },
     ) {
         Row(
             Modifier
@@ -709,15 +714,18 @@ private fun ModelPill(model: String?, contextFraction: Float?, onClick: () -> Un
                     val width = size.width * progress.value
                     if (width > 0f) {
                         drawRect(lerp(strong, colors.surface, PILL_FILL_MIX), size = size.copy(width = width))
-                        drawRect(strong, topLeft = Offset(0f, size.height - edge), size = Size(width, edge))
                     }
                 }
-                .padding(horizontal = Spacing.m),
+                .padding(horizontal = Spacing.s),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            // 見た目の高さは 32dp（Dimens.modelPillHeight）、左右の余白は 8dp（マスター指定 2026-12-02）。押せる範囲は Surface が 48dp に広げる
             // 文字はアプリの文字サイズに引っ張られない（大きくすると下の行が並べきれない。マスター指定 2026-11-26）
+            // 名前が長いときは名前の方を省略し、ゲージは必ず残す
             Text(name, style = jp.miyavi.android.sumahoclaw.core.designsystem.LocalFixedTypography.current.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(vertical = Spacing.s))
+                modifier = Modifier.weight(1f, fill = false))
+            // エフォートは右端のゲージ（入力欄の高さを変えずに見せる。マスター指定 2026-12-02）
+            if (effort != null) EffortGauge(effort, Modifier.padding(start = Spacing.s))
         }
     }
 }

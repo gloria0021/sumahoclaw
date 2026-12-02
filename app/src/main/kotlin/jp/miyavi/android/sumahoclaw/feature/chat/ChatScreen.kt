@@ -75,6 +75,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -438,6 +439,21 @@ fun ChatContent(
     val canEdit = canReply && writeScope && agent != null && !composer.sending && !composer.updatingSettings &&
         connected?.methods?.contains(writeMethod) == true
     val canLoadModels = connected?.methods?.contains("models.list") == true
+    // ピルのエフォートのゲージ。段階はモデルの一覧から（シートと同じ控え。無ければ会話を開いたときに一度だけ取る）
+    val sessionKeyForCatalog = state.currentSessionKey
+    val catalog by produceState(actions.sheetCache.catalog(agent?.id, sessionKeyForCatalog), agent?.id, sessionKeyForCatalog, canLoadModels) {
+        val agentId = agent?.id ?: return@produceState
+        if (value != null || !canLoadModels) return@produceState
+        actions.loadModels(agentId, sessionKeyForCatalog)?.let { loaded ->
+            actions.sheetCache.putCatalog(agentId, sessionKeyForCatalog, loaded)
+            value = loaded
+        }
+    }
+    val effortLevel = remember(agent, model, effort, catalog) {
+        val levels = catalog?.find(model)?.thinkingLevels
+            ?: agent?.thinkingLevels?.takeIf { model == agent.defaultModel }.orEmpty()
+        jp.miyavi.android.sumahoclaw.feature.chat.composer.EffortLevel.of(levels, effort)
+    }
     val linkFailed = stringResource(R.string.chat_link_failed)
     val onLinkError: () -> Unit = { scope.launch { snackbar.showSnackbar(linkFailed) } }
     val openLink by rememberUpdatedState(rememberChatLinkOpener(onLinkError))
@@ -702,6 +718,7 @@ fun ChatContent(
                                 model = model,
                                 contextFraction = state.currentSession?.contextFraction,
                                 onOpenSession = { showSessionSheet = true },
+                                effort = effortLevel,
                                 permission = agent?.let { a ->
                                     jp.miyavi.android.sumahoclaw.feature.chat.composer.PermissionControl(
                                         value = permission,

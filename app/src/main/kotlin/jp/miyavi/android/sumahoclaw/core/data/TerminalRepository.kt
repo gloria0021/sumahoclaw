@@ -46,13 +46,46 @@ class TerminalDeniedException(val reason: TerminalDenial) : Exception(reason.nam
 /** 会話ごとのターミナルの sessionId を覚えておく所（アプリを離れて戻ったときにつなぎ直す）。 */
 interface TerminalIdStore {
     fun get(conversationKey: String): String?
+    /** null で忘れる（合言葉と閉じた帯の鍵も一緒に消す）。 */
     fun put(conversationKey: String, sessionId: String?)
+
+    /** 準備のコマンドを送った PTY の合言葉（spec 010 research R9）。 */
+    fun browserNonce(conversationKey: String): String? = null
+    fun putBrowserNonce(conversationKey: String, nonce: String?) = Unit
+
+    /** 自分で閉じた帯の鍵（新しいものが後ろ）。 */
+    fun dismissedBrowserKeys(conversationKey: String): List<String> = emptyList()
+    fun putDismissedBrowserKeys(conversationKey: String, keys: List<String>) = Unit
 }
 
 class SharedPreferencesTerminalIdStore(private val prefs: SharedPreferences) : TerminalIdStore {
     override fun get(conversationKey: String): String? = prefs.getString(conversationKey, null)
     override fun put(conversationKey: String, sessionId: String?) {
-        prefs.edit().apply { if (sessionId == null) remove(conversationKey) else putString(conversationKey, sessionId) }.apply()
+        prefs.edit().apply {
+            if (sessionId == null) {
+                remove(conversationKey)
+                remove(conversationKey + NONCE_SUFFIX)
+                remove(conversationKey + DISMISSED_SUFFIX)
+            } else {
+                putString(conversationKey, sessionId)
+            }
+        }.apply()
+    }
+
+    override fun browserNonce(conversationKey: String): String? = prefs.getString(conversationKey + NONCE_SUFFIX, null)
+    override fun putBrowserNonce(conversationKey: String, nonce: String?) {
+        prefs.edit().apply { if (nonce == null) remove(conversationKey + NONCE_SUFFIX) else putString(conversationKey + NONCE_SUFFIX, nonce) }.apply()
+    }
+
+    override fun dismissedBrowserKeys(conversationKey: String): List<String> =
+        prefs.getString(conversationKey + DISMISSED_SUFFIX, null)?.split(',')?.filter(String::isNotBlank).orEmpty()
+    override fun putDismissedBrowserKeys(conversationKey: String, keys: List<String>) {
+        prefs.edit().putString(conversationKey + DISMISSED_SUFFIX, keys.joinToString(",")).apply()
+    }
+
+    private companion object {
+        const val NONCE_SUFFIX = "#browser"
+        const val DISMISSED_SUFFIX = "#dismissed"
     }
 }
 
@@ -137,6 +170,12 @@ class TerminalRepository(private val gateway: GatewayClient, private val ids: Te
     }
 
     fun forget(conversationKey: String) = ids.put(conversationKey, null)
+
+    /** 準備のコマンドを送った PTY の合言葉（spec 010）。 */
+    fun browserNonce(conversationKey: String): String? = ids.browserNonce(conversationKey)
+    fun saveBrowserNonce(conversationKey: String, nonce: String) = ids.putBrowserNonce(conversationKey, nonce)
+    fun dismissedBrowserKeys(conversationKey: String): List<String> = ids.dismissedBrowserKeys(conversationKey)
+    fun saveDismissedBrowserKeys(conversationKey: String, keys: List<String>) = ids.putDismissedBrowserKeys(conversationKey, keys)
 
     /**
      * 使い捨てのシェルを開いて [input] を送り、[done] が結果を返すまで出力を集める。閉じるのは必ず（spec 005 R7）。

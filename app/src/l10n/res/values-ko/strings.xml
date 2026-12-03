@@ -951,6 +951,14 @@
     <string name="slash_cmd_verbose">상세 표시를 전환합니다</string>
     <string name="slash_cmd_voice">Talk 음성을 나열하고 설정합니다(iOS Talk 재생에 적용)</string>
     <string name="slash_cmd_whoami">내 발신자 ID를 표시합니다</string>
+    <string name="terminal_browser_close_cd">배너 닫기</string>
+    <string name="terminal_browser_code_title">로그인 코드</string>
+    <string name="terminal_browser_copied">복사했습니다</string>
+    <string name="terminal_browser_copy_code">코드 복사</string>
+    <string name="terminal_browser_copy_url">URL 복사</string>
+    <string name="terminal_browser_open">브라우저에서 열기</string>
+    <string name="terminal_browser_open_failed">브라우저에서 열 수 없습니다. URL을 복사해 브라우저에 붙여넣으세요</string>
+    <string name="terminal_browser_open_title">브라우저에서 열 URL이 있습니다</string>
     <string name="terminal_denied_disabled">Gateway에서 터미널이 비활성화되어 있습니다(gateway.terminal.enabled)</string>
     <string name="terminal_denied_failed">터미널을 열 수 없습니다</string>
     <string name="terminal_denied_offline">Gateway에 연결되어 있지 않습니다</string>

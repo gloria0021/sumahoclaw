@@ -12,7 +12,7 @@
 
 ```sh
 ./gradlew testDebugUnitTest --tests '*TerminalBrowserHookTest' --tests '*TerminalOutputScannerTest' \
-  --tests '*TerminalUrlFinderTest' --tests '*LoginCodeFinderTest' --tests '*TerminalViewModelBrowserTest'
+  --tests '*TerminalUrlFinderTest' --tests '*LoginCodeFinderTest' --tests '*TerminalBrowserStateTest'
 ```
 
 通ること:

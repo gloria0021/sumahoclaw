@@ -954,6 +954,14 @@
     <string name="slash_cmd_verbose">Ausführliche Anzeige umschalten</string>
     <string name="slash_cmd_voice">Talk-Stimmen auflisten und festlegen (wirkt auf die Talk-Wiedergabe unter iOS)</string>
     <string name="slash_cmd_whoami">Eigene Absender-ID anzeigen</string>
+    <string name="terminal_browser_close_cd">Banner schließen</string>
+    <string name="terminal_browser_code_title">Login-Code</string>
+    <string name="terminal_browser_copied">Kopiert</string>
+    <string name="terminal_browser_copy_code">Code kopieren</string>
+    <string name="terminal_browser_copy_url">URL kopieren</string>
+    <string name="terminal_browser_open">Im Browser öffnen</string>
+    <string name="terminal_browser_open_failed">Der Browser konnte nicht geöffnet werden. Kopiere die URL und füge sie in deinen Browser ein.</string>
+    <string name="terminal_browser_open_title">Eine URL kann im Browser geöffnet werden</string>
     <string name="terminal_denied_disabled">Das Terminal ist auf dem Gateway deaktiviert (gateway.terminal.enabled)</string>
     <string name="terminal_denied_failed">Terminal konnte nicht geöffnet werden</string>
     <string name="terminal_denied_offline">Nicht mit dem Gateway verbunden</string>

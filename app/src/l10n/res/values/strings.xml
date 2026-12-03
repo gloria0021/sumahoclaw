@@ -954,6 +954,14 @@
     <string name="slash_cmd_verbose"></string>
     <string name="slash_cmd_voice"></string>
     <string name="slash_cmd_whoami"></string>
+    <string name="terminal_browser_close_cd">Dismiss banner</string>
+    <string name="terminal_browser_code_title">Login code</string>
+    <string name="terminal_browser_copied">Copied</string>
+    <string name="terminal_browser_copy_code">Copy code</string>
+    <string name="terminal_browser_copy_url">Copy URL</string>
+    <string name="terminal_browser_open">Open in browser</string>
+    <string name="terminal_browser_open_failed">Couldn\'t open the browser. Copy the URL and paste it into your browser.</string>
+    <string name="terminal_browser_open_title">A URL is ready to open in your browser</string>
     <string name="terminal_denied_disabled">The terminal is disabled on the Gateway (gateway.terminal.enabled)</string>
     <string name="terminal_denied_failed">Couldn\'t open the terminal</string>
     <string name="terminal_denied_offline">Not connected to the Gateway</string>

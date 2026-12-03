@@ -951,6 +951,14 @@
     <string name="slash_cmd_verbose">切换详细显示</string>
     <string name="slash_cmd_voice">列出或设置 Talk 的声音(影响 iOS 上 Talk 的播放)</string>
     <string name="slash_cmd_whoami">显示自己的发送者 ID</string>
+    <string name="terminal_browser_close_cd">关闭横幅</string>
+    <string name="terminal_browser_code_title">登录验证码</string>
+    <string name="terminal_browser_copied">已复制</string>
+    <string name="terminal_browser_copy_code">复制验证码</string>
+    <string name="terminal_browser_copy_url">复制 URL</string>
+    <string name="terminal_browser_open">在浏览器中打开</string>
+    <string name="terminal_browser_open_failed">无法在浏览器中打开。请复制 URL 并粘贴到浏览器中</string>
+    <string name="terminal_browser_open_title">有可在浏览器中打开的 URL</string>
     <string name="terminal_denied_disabled">Gateway 已停用终端(gateway.terminal.enabled)</string>
     <string name="terminal_denied_failed">无法打开终端</string>
     <string name="terminal_denied_offline">未连接到 Gateway</string>

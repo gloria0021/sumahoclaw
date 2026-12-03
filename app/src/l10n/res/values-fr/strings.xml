@@ -957,6 +957,14 @@
     <string name="slash_cmd_verbose">Basculer l\'affichage détaillé</string>
     <string name="slash_cmd_voice">Lister et définir les voix de Talk (agit sur la lecture de Talk sur iOS)</string>
     <string name="slash_cmd_whoami">Afficher votre ID d\'expéditeur</string>
+    <string name="terminal_browser_close_cd">Fermer la bannière</string>
+    <string name="terminal_browser_code_title">Code de connexion</string>
+    <string name="terminal_browser_copied">Copié</string>
+    <string name="terminal_browser_copy_code">Copier le code</string>
+    <string name="terminal_browser_copy_url">Copier l\'URL</string>
+    <string name="terminal_browser_open">Ouvrir dans le navigateur</string>
+    <string name="terminal_browser_open_failed">Impossible d\'ouvrir le navigateur. Copiez l\'URL et collez-la dans votre navigateur.</string>
+    <string name="terminal_browser_open_title">Une URL est prête à être ouverte dans le navigateur</string>
     <string name="terminal_denied_disabled">Le terminal est désactivé sur le Gateway (gateway.terminal.enabled)</string>
     <string name="terminal_denied_failed">Impossible d\'ouvrir le terminal</string>
     <string name="terminal_denied_offline">Non connecté au Gateway</string>

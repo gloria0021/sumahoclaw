@@ -951,6 +951,14 @@
     <string name="slash_cmd_verbose">詳細表示を切り替える</string>
     <string name="slash_cmd_voice">Talk の声を一覧・設定する（iOS の Talk の再生に効く）</string>
     <string name="slash_cmd_whoami">自分の送信者 ID を表示する</string>
+    <string name="terminal_browser_close_cd">帯を閉じる</string>
+    <string name="terminal_browser_code_title">ログインのコード</string>
+    <string name="terminal_browser_copied">コピーしました</string>
+    <string name="terminal_browser_copy_code">コードをコピー</string>
+    <string name="terminal_browser_copy_url">URL をコピー</string>
+    <string name="terminal_browser_open">ブラウザで開く</string>
+    <string name="terminal_browser_open_failed">ブラウザで開けませんでした。URL をコピーしてブラウザに貼ってください</string>
+    <string name="terminal_browser_open_title">ブラウザで開く URL があります</string>
     <string name="terminal_denied_disabled">Gateway でターミナルが無効になっています（gateway.terminal.enabled）</string>
     <string name="terminal_denied_failed">ターミナルを開けませんでした</string>
     <string name="terminal_denied_offline">Gateway につながっていません</string>

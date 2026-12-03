@@ -808,6 +808,14 @@
     <string name="terminal_key_paste_cd">貼り付け</string>
     <string name="terminal_key_copy_cd">選んだ文字をコピー</string>
     <string name="terminal_key_enter_cd">Enter キー</string>
+    <string name="terminal_browser_open_title">ブラウザで開く URL があります</string>
+    <string name="terminal_browser_code_title">ログインのコード</string>
+    <string name="terminal_browser_open">ブラウザで開く</string>
+    <string name="terminal_browser_copy_code">コードをコピー</string>
+    <string name="terminal_browser_copy_url">URL をコピー</string>
+    <string name="terminal_browser_copied">コピーしました</string>
+    <string name="terminal_browser_open_failed">ブラウザで開けませんでした。URL をコピーしてブラウザに貼ってください</string>
+    <string name="terminal_browser_close_cd">帯を閉じる</string>
     <string name="question_sheet_title">質問</string>
     <string name="question_step">%1$d / %2$d</string>
     <string name="question_back">戻る</string>

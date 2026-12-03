@@ -10,6 +10,7 @@ import com.termux.terminal.TerminalEmulator
 import com.termux.terminal.TerminalSession
 import com.termux.terminal.TerminalSessionClient
 import jp.miyavi.android.sumahoclaw.core.data.ExitReason
+import jp.miyavi.android.sumahoclaw.core.data.TerminalBrowserHook
 import jp.miyavi.android.sumahoclaw.core.data.TerminalDenial
 import jp.miyavi.android.sumahoclaw.core.data.TerminalDeniedException
 import jp.miyavi.android.sumahoclaw.core.data.TerminalEvent
@@ -27,6 +28,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.concurrent.thread
 
 /** ターミナルの状態（data-model の TerminalState）。 */
@@ -104,6 +106,19 @@ class TerminalViewModel(
     private var resizeJob: Job? = null
     private val inputs = Channel<String>(Channel.UNLIMITED)
 
+    /** 出力の読み取りの段（spec 010 research R5）。合言葉はこの PTY に準備のコマンドを送ったときのもの。 */
+    private val scanner = TerminalOutputScanner()
+
+    /** ブラウザの帯と、OSC 8 の文字（spec 010）。 */
+    private val browser = TerminalBrowserState(
+        loadDismissed = { repository.dismissedBrowserKeys(conversationKey) },
+        saveDismissed = { repository.saveDismissedBrowserKeys(conversationKey, it) },
+    )
+    val browserRequest: StateFlow<BrowserRequest?> = browser.request
+
+    /** OSC 8 の文字（押した位置の URL を探すとき。メインスレッドで読む）。 */
+    val terminalLinks: List<TerminalLink> get() = browser.links
+
     init {
         // 入力のキューを別のスレッドで待ち、順番どおりに Gateway へ送る
         thread(name = "terminal-input", isDaemon = true) {
@@ -157,9 +172,15 @@ class TerminalViewModel(
                     // 手元に出ている分は描き直さず、離れていたあいだの分だけを足す
                     if (lastSeq < 0 || replay.seq == null || replay.seq > lastSeq) {
                         if (lastSeq >= 0) bridge.emulator.reset()
+                        // 帯と OSC 8 の文字は、残っている出力を読み直して作り直す（spec 010 research R9）
+                        synchronized(scanner) { scanner.reset(); scanner.nonce = repository.browserNonce(conversationKey) }
+                        browser.clear()
+                        val text = scan(replay.buffer)
                         // 画面が空のところへつなぎ直す（アプリを開き直した・別の会話から戻った）ときも看板を出す。
                         // 続きの出力に画面を消す並びがあれば、その後ろに入れる（消されないように）
-                        appendOnMain(if (lastSeq < 0) withBanner(replay.buffer) else replay.buffer)
+                        appendOnMain(if (lastSeq < 0) withBanner(text) else text)
+                    } else {
+                        synchronized(scanner) { scanner.nonce = repository.browserNonce(conversationKey) }
                     }
                     lastSeq = replay.seq ?: lastSeq
                     listen(replay.info.sessionId)
@@ -176,18 +197,22 @@ class TerminalViewModel(
                     sessionId = info.sessionId
                     lastSeq = -1
                     val moveTo = cwd?.takeIf { it.isNotBlank() && it != info.cwd }
-                    // 看板は手元で描く（spec 005 FR-020）。作業フォルダへ移るときはシェルが画面を消すので、消したあとに描く
-                    if (moveTo != null) {
-                        bannerPending = true
-                        viewModelScope.launch {
-                            delay(BANNER_FALLBACK_MS)
-                            if (bannerPending) { bannerPending = false; appendOnMain(bannerAnsi(size.first, bannerArgb)) }
-                        }
-                    } else {
-                        appendOnMain(bannerAnsi(size.first, bannerArgb))
+                    // CLI がブラウザを開こうとしたことを知る準備（spec 010 US2）。合言葉はこの PTY のもの
+                    val nonce = TerminalBrowserHook.newNonce()
+                    repository.saveBrowserNonce(conversationKey, nonce)
+                    synchronized(scanner) { scanner.reset(); scanner.nonce = nonce }
+                    browser.clear()
+                    // 看板は手元で描く（spec 005 FR-020）。準備のコマンドのあとにシェルが画面を消すので、消したあとに描く
+                    bannerPending = true
+                    viewModelScope.launch {
+                        delay(BANNER_FALLBACK_MS)
+                        if (bannerPending) { bannerPending = false; appendOnMain(bannerAnsi(size.first, bannerArgb)) }
                     }
                     listen(info.sessionId)
-                    if (moveTo != null) runCatching { repository.input(info.sessionId, TerminalRepository.changeDirectoryCommand(moveTo)) }
+                    runCatching {
+                        repository.input(info.sessionId, TerminalBrowserHook.hookCommand(nonce))
+                        repository.input(info.sessionId, moveTo?.let(TerminalRepository::changeDirectoryCommand) ?: CLEAR_COMMAND)
+                    }
                 }
                 _status.value = TerminalStatus.Connected
             } catch (e: TerminalDeniedException) {
@@ -205,6 +230,7 @@ class TerminalViewModel(
         sessionId?.let { repository.forget(conversationKey) }
         sessionId = null
         lastSeq = -1
+        browser.clear()
         bridge.emulator.reset()
         onScreenChanged?.invoke()
         start()
@@ -232,12 +258,13 @@ class TerminalViewModel(
                         // attach の buffer と重なった分は捨てる
                         if (event.seq <= lastSeq) return@collect
                         lastSeq = event.seq
-                        val clearEnd = if (bannerPending) clearScreenEnd(event.data) else -1
+                        val data = scan(event.data)
+                        val clearEnd = if (bannerPending) clearScreenEnd(data) else -1
                         if (clearEnd >= 0) {
                             bannerPending = false
-                            appendOnMain(event.data.substring(0, clearEnd) + bannerAnsi(size.first, bannerArgb) + event.data.substring(clearEnd))
+                            appendOnMain(data.substring(0, clearEnd) + bannerAnsi(size.first, bannerArgb) + data.substring(clearEnd))
                         } else {
-                            appendOnMain(event.data)
+                            appendOnMain(data)
                         }
                     }
                     is TerminalEvent.Exit -> _status.value = when (event.reason) {
@@ -253,6 +280,22 @@ class TerminalViewModel(
             }
         }
     }
+
+    /**
+     * 出力を読み取りの段に通し、帯の出来事を当てて、エミュレータへ渡す出力を返す（spec 010 research R5）。
+     * 読むのは画面のスレッドの外で、帯は画面のスレッドで当てる。
+     */
+    private suspend fun scan(data: String): String {
+        val result = withContext(Dispatchers.Default) { synchronized(scanner) { scanner.scan(data) } }
+        if (result.events.isNotEmpty()) browser.onEvents(result.events)
+        return result.text
+    }
+
+    /** 帯を自分で閉じる。 */
+    fun dismissBrowserRequest() = browser.dismiss()
+
+    /** 押した URL をブラウザで開けなかった。 */
+    fun browserOpenFailed(url: String) = browser.openFailed(url)
 
     private var shownBefore = false
 
@@ -327,6 +370,8 @@ class TerminalViewModel(
         const val RESIZE_DEBOUNCE_MS = 150L
         /** 画面を消す出力が来なくても、この時間が過ぎたら看板を描く。 */
         const val BANNER_FALLBACK_MS = 3_000L
+        /** 作業フォルダへ移らないときに、準備のコマンドを画面から消す。 */
+        const val CLEAR_COMMAND = "clear\r"
         /** Ctrl+L（多くのシェルで画面を消して描き直す）。 */
         const val CLEAR_SCREEN = "\u000c"
         const val REDRAW_WAIT_MS = 1_500L

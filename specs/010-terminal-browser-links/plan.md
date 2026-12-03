@@ -23,7 +23,7 @@
 
 **Storage**: 既存の `SharedPreferences`（`terminal_ids`）に、会話ごとの合言葉と閉じた帯の鍵を足す。Room は使わない
 
-**Testing**: JUnit 4。印・スキャナ・URL・コードの見つけ方は純粋な関数で、ViewModel の帯の流れは偽の `TerminalRepository`（既存の `TerminalRepositoryTest` と同じ偽の Gateway）で。準備のコマンドは `/bin/sh`・`bash` があるときだけ本物のシェルで流す。実機は quickstart の Q1〜Q10
+**Testing**: JUnit 4。印・スキャナ・URL・コードの見つけ方は純粋な関数で、ViewModel の帯の出し入れは Android に頼らない `TerminalBrowserState` に分けて確かめる。準備のコマンドは `/bin/sh`・`bash` があるときだけ本物のシェルで流す。実機は quickstart の Q1〜Q10
 
 **Target Platform**: Android 13（API 33）以上。ホストは Linux（POSIX のシェル）
 
@@ -76,10 +76,11 @@ app/src/main/kotlin/jp/miyavi/android/sumahoclaw/
 └── feature/terminal/
     ├── TerminalOutputScanner.kt     # 新規: 出力の読み取りの段（印・OSC 8・色を除いた行）
     ├── LoginCodeFinder.kt           # 新規: ログインのコード（R6）
-    ├── TerminalUrlFinder.kt         # 新規: 押した位置の URL（折り返しをつなぐ）とリンクの範囲
-    ├── TerminalBrowserBar.kt        # 新規: 帯（ガラス）
+    ├── TerminalUrlFinder.kt         # 新規: 押した位置の URL と OSC 8 の文字
+    ├── TerminalBrowserState.kt      # 新規: 帯の出し入れ・OSC 8 の文字・閉じた鍵（Android に頼らない）
+    ├── TerminalBrowserBar.kt        # 新規: 帯（ガラス）と、押した行を折り返しとつなぐ処理
     ├── BrowserLauncher.kt           # 新規: ACTION_VIEW で開く・コピー
-    ├── TerminalViewModel.kt         # 読み取りの段をつなぐ、帯の状態、リンクの範囲、閉じた鍵
+    ├── TerminalViewModel.kt         # 読み取りの段と帯の状態をつなぐ、準備のコマンドを送る
     └── TerminalScreen.kt            # 押した位置の URL、帯の配置
 
 app/src/test/kotlin/jp/miyavi/android/sumahoclaw/
@@ -88,7 +89,7 @@ app/src/test/kotlin/jp/miyavi/android/sumahoclaw/
     ├── TerminalOutputScannerTest.kt
     ├── LoginCodeFinderTest.kt
     ├── TerminalUrlFinderTest.kt
-    └── TerminalViewModelBrowserTest.kt
+    └── TerminalBrowserStateTest.kt
 ```
 
 **Structure Decision**: 既存のターミナルの縦の切り口（`TerminalScreen` → `TerminalViewModel` → `TerminalRepository`）の中に足す。読み取り・見つけ方は Android に頼らない純粋な Kotlin にして単体テストで確かめる（原則 VI・憲章の単体テスト）。

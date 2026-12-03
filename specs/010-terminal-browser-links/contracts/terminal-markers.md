@@ -23,16 +23,16 @@ ESC ] 7770 ; sumahoclaw ; <N> ; prompt BEL
 POSIX の `sh`・`bash`・`zsh` で動く形にする。2 行に分けて送る。1 行目が準備、2 行目が作業フォルダへの移動と画面の消去。
 `fish` などでは 1 行目が文法の誤りで失敗するが、2 行目は動き、`clear` で誤りの表示も消える（作業フォルダへの移動を失わない）。
 
-1 行目（読みやすく折ったもの。実際は改行の無い 1 行 ＋ `\r`）:
+1 行目（読みやすく折ったもの。実際は改行の無い 1 行 ＋ `\r`。先頭に空白を 1 つ置き、`HISTCONTROL=ignorespace` の bash では履歴に残さない）:
 
 ```sh
 f="${TMPDIR:-/tmp}/sumahoclaw-open-<N の先頭 8 文字>"; \
 printf '%s\n' '#!/bin/sh' \
   'u=$(printf %s "$1" | base64 | tr -d "\n")' \
-  'printf "\033]7770;sumahoclaw;<N>;open;%s\007" "$u" >/dev/tty 2>/dev/null || printf "\033]7770;sumahoclaw;<N>;open;%s\007" "$u" >&2' \
+  'printf "\033]7770;sumahoclaw;<N>;open;%s\007" "$u" 2>/dev/null >/dev/tty || printf "\033]7770;sumahoclaw;<N>;open;%s\007" "$u" >&2' \
   > "$f" && chmod 700 "$f" && export BROWSER="$f"; \
 if [ -n "$ZSH_VERSION" ]; then \
-  _sumahoclaw_prompt() { printf '\033]7770;sumahoclaw;<N>;prompt\007'; }; precmd_functions+=(_sumahoclaw_prompt); \
+  _sumahoclaw_prompt() { printf '\033]7770;sumahoclaw;<N>;prompt\007'; }; eval 'precmd_functions+=(_sumahoclaw_prompt)'; \
 elif [ -n "$BASH_VERSION" ]; then \
   PROMPT_COMMAND="printf '\033]7770;sumahoclaw;<N>;prompt\007'${PROMPT_COMMAND:+;$PROMPT_COMMAND}"; \
 fi
@@ -43,11 +43,13 @@ fi
 - 引用は `changeDirectoryCommand` と同じ（シングルクォートの中の `'` は `'\''`）
 - `export BROWSER` と `PROMPT_COMMAND` はそのシェルの中だけ。設定ファイル・Gateway の設定・ほかの PTY には触れない（FR-006）
 - スクリプトは `${TMPDIR:-/tmp}` に残る（中身は合言葉と印だけで秘密を含まない）。消すのは OS の一時置き場の片付けに任せる
-- 利用者のシェルの履歴に残ることがある（`HISTCONTROL=ignorespace` などに頼らない）。履歴に残っても、合言葉で受け付けるのはこの PTY のアプリだけ
+- `zsh` の配列への追加は `eval` に包む（`sh` が 1 行を読むときに文法の誤りにしないため）
+- `/dev/tty` を開けないとき（端末の無い所から呼ばれた）は、標準エラーに書く
+- `HISTCONTROL` に空白の無視が無いシェルでは、履歴に残る。履歴に残っても、合言葉で受け付けるのはこの PTY のアプリだけ
 - 2 行目の `clear` で、看板（spec 005）は今の仕組み（`bannerPending`）で消したあとに描かれる。作業フォルダへ移らないときも `clear` を送るので、看板は常に `bannerPending` で描く
 
 ## 確かめ
 
 - `TerminalBrowserHookTest`: 印の読み取り（合言葉の一致・不一致、`BEL` / `ESC \`、base64 の誤り、長すぎ、`http` 以外）、準備のコマンドの引用
 - `TerminalOutputScannerTest`: 塊の境目で切れた印、8 KiB を超えた並び、アプリの印以外は 1 バイトも変えずに通すこと
-- `script_hookInRealShell`（`/bin/sh`・`bash` があるときだけ）: 準備のコマンドを流し、`python3 -m webbrowser`（あれば）と `"$BROWSER" https://example.com` が `open` の印を、次のプロンプトが `prompt` の印を出すこと
+- `TerminalBrowserHookTest` の `realShell_*`（`/bin/sh`・`bash`・`python3` があるときだけ）: 準備のコマンドを流し、`"$BROWSER" <URL>`（`&` と `'` を含む URL）と `python3 -m webbrowser` が `open` の印を、bash の次のプロンプトが `prompt` の印を出すこと。前からある `PROMPT_COMMAND` も動き続けること

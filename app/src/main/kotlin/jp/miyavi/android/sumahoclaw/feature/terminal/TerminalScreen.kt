@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -26,6 +27,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.background
@@ -53,6 +57,7 @@ import jp.miyavi.android.sumahoclaw.core.data.TerminalDenial
 import jp.miyavi.android.sumahoclaw.core.designsystem.AppTitleBar
 import jp.miyavi.android.sumahoclaw.core.designsystem.FloatingIconButton
 import jp.miyavi.android.sumahoclaw.core.designsystem.GlassPanel
+import jp.miyavi.android.sumahoclaw.core.designsystem.Dimens
 import jp.miyavi.android.sumahoclaw.core.designsystem.Spacing
 import jp.miyavi.android.sumahoclaw.core.designsystem.codeTextStyle
 import jp.miyavi.android.sumahoclaw.core.designsystem.expandEnter
@@ -73,6 +78,8 @@ fun TerminalScreen(
     onSwitchToFiles: (() -> Unit)? = null,
 ) {
     val status by viewModel.status.collectAsStateWithLifecycle()
+    val browserRequest by viewModel.browserRequest.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     val hazeState = rememberHazeState()
     val colors = MaterialTheme.colorScheme
     val textSizePx = with(LocalDensity.current) { codeTextStyle().fontSize.toPx() }.toInt()
@@ -80,6 +87,8 @@ fun TerminalScreen(
     val palette = remember(colors.primary) { terminalPalette(colors.primary) }
     // 看板のマスコットは、暗い背景で見えるテーマカラー（カーソルと同じ色）
     SideEffect { viewModel.bannerArgb = palette.cursor }
+    // 特殊キーと帯は暗いターミナルの上に浮くので、ターミナルの配色で描く（ライトテーマでも読めるように）
+    val chrome = remember(colors, palette) { terminalChromeScheme(colors, palette) }
 
     Scaffold(
         containerColor = colors.surface,
@@ -122,17 +131,41 @@ fun TerminalScreen(
                     },
                     modifier = Modifier.fillMaxSize().padding(horizontal = Spacing.s),
                 )
-                androidx.compose.animation.AnimatedVisibility(
-                    visible = status != TerminalStatus.Connected,
-                    enter = expandEnter(),
-                    exit = shrinkExit(),
-                    modifier = Modifier.align(Alignment.TopCenter).padding(Spacing.l),
+                Column(
+                    Modifier.align(Alignment.TopCenter).padding(Spacing.l).widthIn(max = Dimens.maxReadingWidth),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.s),
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    StatusPanel(hazeState, status, onReopen = viewModel::reopen, onTakeBack = viewModel::takeBack)
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = status != TerminalStatus.Connected,
+                        enter = expandEnter(),
+                        exit = shrinkExit(),
+                    ) {
+                        StatusPanel(hazeState, status, onReopen = viewModel::reopen, onTakeBack = viewModel::takeBack)
+                    }
+                    // ブラウザの帯（spec 010）。消えていく間も最後の中身を描く
+                    var shownRequest by remember { mutableStateOf(browserRequest) }
+                    browserRequest?.let { shownRequest = it }
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = browserRequest != null,
+                        enter = expandEnter(),
+                        exit = shrinkExit(),
+                    ) {
+                        shownRequest?.let { request ->
+                            MaterialTheme(colorScheme = chrome) {
+                                TerminalBrowserBar(
+                                    hazeState = hazeState,
+                                    request = request,
+                                    onOpen = { url -> if (!openInBrowser(context, url)) viewModel.browserOpenFailed(url) },
+                                    onCopyCode = { copySensitive(context, "code", it) },
+                                    onCopyUrl = { copySensitive(context, "url", it) },
+                                    onDismiss = viewModel::dismissBrowserRequest,
+                                )
+                            }
+                        }
+                    }
                 }
             }
-            // 特殊キーは暗いターミナルの上に浮くので、ターミナルの配色で描く（ライトテーマでも読めるように）
-            val chrome = remember(colors, palette) { terminalChromeScheme(colors, palette) }
             MaterialTheme(colorScheme = chrome) {
                 SpecialKeysRow(
                     hazeState = hazeState,
@@ -216,6 +249,12 @@ private fun createTerminalView(context: Context, viewModel: TerminalViewModel, t
             return 1f
         }
         override fun onSingleTapUp(e: MotionEvent?) {
+            // URL を押したら端末のブラウザで開き、キーボードは出さない（spec 010 FR-001〜003）
+            val url = e?.let { terminalUrlAtTap(view, it, viewModel.terminalLinks) }
+            if (url != null) {
+                if (!openInBrowser(context, url)) viewModel.browserOpenFailed(url)
+                return
+            }
             view.requestFocus()
             (context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(view, 0)
         }

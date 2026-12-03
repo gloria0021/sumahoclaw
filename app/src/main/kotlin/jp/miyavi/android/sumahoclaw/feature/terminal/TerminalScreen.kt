@@ -117,64 +117,66 @@ fun TerminalScreen(
             )
         },
     ) { padding ->
-        Column(
-            Modifier.fillMaxSize().padding(top = padding.calculateTopPadding()).imePadding()
-                .background(Color(palette.background)).hazeSource(hazeState),
-        ) {
-            Box(Modifier.weight(1f).fillMaxWidth()) {
-                AndroidView(
-                    factory = { context -> createTerminalView(context, viewModel, textSizePx) },
-                    update = { view ->
-                        applyTerminalPalette(viewModel.bridge.emulator.mColors, palette)
-                        view.setBackgroundColor(palette.background)
-                        view.onScreenUpdated()
-                    },
-                    modifier = Modifier.fillMaxSize().padding(horizontal = Spacing.s),
-                )
-                Column(
-                    Modifier.align(Alignment.TopCenter).padding(Spacing.l).widthIn(max = Dimens.maxReadingWidth),
-                    verticalArrangement = Arrangement.spacedBy(Spacing.s),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    androidx.compose.animation.AnimatedVisibility(
-                        visible = status != TerminalStatus.Connected,
-                        enter = expandEnter(),
-                        exit = shrinkExit(),
+        // 透かす元は背景だけにする。ガラスの面（帯・状態の表示・特殊キー）を透かす元の中に置くと、Haze が面を描かない
+        // （2026-12-03、帯が透明になった）。TerminalView は View で描くので、どのみち Haze には写らない
+        Box(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding())) {
+            Box(Modifier.matchParentSize().background(Color(palette.background)).hazeSource(hazeState))
+            Column(Modifier.fillMaxSize().imePadding()) {
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    AndroidView(
+                        factory = { context -> createTerminalView(context, viewModel, textSizePx) },
+                        update = { view ->
+                            applyTerminalPalette(viewModel.bridge.emulator.mColors, palette)
+                            view.setBackgroundColor(palette.background)
+                            view.onScreenUpdated()
+                        },
+                        modifier = Modifier.fillMaxSize().padding(horizontal = Spacing.s),
+                    )
+                    Column(
+                        Modifier.align(Alignment.TopCenter).padding(Spacing.l).widthIn(max = Dimens.maxReadingWidth),
+                        verticalArrangement = Arrangement.spacedBy(Spacing.s),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        StatusPanel(hazeState, status, onReopen = viewModel::reopen, onTakeBack = viewModel::takeBack)
-                    }
-                    // ブラウザの帯（spec 010）。消えていく間も最後の中身を描く
-                    var shownRequest by remember { mutableStateOf(browserRequest) }
-                    browserRequest?.let { shownRequest = it }
-                    androidx.compose.animation.AnimatedVisibility(
-                        visible = browserRequest != null,
-                        enter = expandEnter(),
-                        exit = shrinkExit(),
-                    ) {
-                        shownRequest?.let { request ->
-                            MaterialTheme(colorScheme = chrome) {
-                                TerminalBrowserBar(
-                                    hazeState = hazeState,
-                                    request = request,
-                                    onOpen = { url -> if (!openInBrowser(context, url)) viewModel.browserOpenFailed(url) },
-                                    onCopyCode = { copySensitive(context, "code", it) },
-                                    onCopyUrl = { copySensitive(context, "url", it) },
-                                    onDismiss = viewModel::dismissBrowserRequest,
-                                )
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = status != TerminalStatus.Connected,
+                            enter = expandEnter(),
+                            exit = shrinkExit(),
+                        ) {
+                            StatusPanel(hazeState, status, onReopen = viewModel::reopen, onTakeBack = viewModel::takeBack)
+                        }
+                        // ブラウザの帯（spec 010）。消えていく間も最後の中身を描く
+                        var shownRequest by remember { mutableStateOf(browserRequest) }
+                        browserRequest?.let { shownRequest = it }
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = browserRequest != null,
+                            enter = expandEnter(),
+                            exit = shrinkExit(),
+                        ) {
+                            shownRequest?.let { request ->
+                                MaterialTheme(colorScheme = chrome) {
+                                    TerminalBrowserBar(
+                                        hazeState = hazeState,
+                                        request = request,
+                                        onOpen = { url -> if (!openInBrowser(context, url)) viewModel.browserOpenFailed(url) },
+                                        onCopyCode = { copySensitive(context, "code", it) },
+                                        onCopyUrl = { copySensitive(context, "url", it) },
+                                        onDismiss = viewModel::dismissBrowserRequest,
+                                    )
+                                }
                             }
                         }
                     }
                 }
-            }
-            MaterialTheme(colorScheme = chrome) {
-                SpecialKeysRow(
-                    hazeState = hazeState,
-                    onKey = viewModel::sendKey,
-                    onCopy = { viewModel.copySelection?.invoke() },
-                    onPaste = viewModel::paste,
-                    connected = status == TerminalStatus.Connected,
-                    modifier = Modifier.align(Alignment.Start).navigationBarsPadding().padding(Spacing.s),
-                )
+                MaterialTheme(colorScheme = chrome) {
+                    SpecialKeysRow(
+                        hazeState = hazeState,
+                        onKey = viewModel::sendKey,
+                        onCopy = { viewModel.copySelection?.invoke() },
+                        onPaste = viewModel::paste,
+                        connected = status == TerminalStatus.Connected,
+                        modifier = Modifier.align(Alignment.Start).navigationBarsPadding().padding(Spacing.s),
+                    )
+                }
             }
         }
     }

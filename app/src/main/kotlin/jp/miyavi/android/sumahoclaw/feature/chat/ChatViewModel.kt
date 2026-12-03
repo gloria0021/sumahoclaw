@@ -219,6 +219,8 @@ sealed interface ChatEvent {
     data object WorktreeMerged : ChatEvent
     /** マージの依頼が済まなかった（並行開発はそのまま）。 */
     data object WorktreeMergeUnfinished : ChatEvent
+    /** マージされたか確かめられなかったので、並行開発を続けている。 */
+    data object WorktreeMergeUnverified : ChatEvent
 }
 
 /**
@@ -350,6 +352,7 @@ class ChatViewModel(
                         _events.tryEmit(ChatEvent.WorktreeMerged)
                     }
                     is jp.miyavi.android.sumahoclaw.core.data.WorktreeFinish.Unmerged -> _events.tryEmit(ChatEvent.WorktreeMergeUnfinished)
+                    is jp.miyavi.android.sumahoclaw.core.data.WorktreeFinish.Unverified -> _events.tryEmit(ChatEvent.WorktreeMergeUnverified)
                 }
             }
         }

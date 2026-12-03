@@ -1046,6 +1046,7 @@
     <string name="worktree_fork_desc">Le contenu de cette conversation est repris dans la nouvelle session</string>
     <string name="worktree_merge_request">Fusionne la branche %1$s de ce worktree dans %3$s depuis le dossier principal %2$s, puis fais un push. %3$s est utilisée par le dossier principal : ne bascule pas sur %3$s dans le worktree. En cas de conflit ou si les tests échouent, ne fusionne pas et ne fais pas de push. Arrête-toi et signale la raison.</string>
     <string name="worktree_merge_unfinished">La fusion n\'est pas terminée, le travail en parallèle continue</string>
+    <string name="worktree_merge_unverified">Impossible de confirmer que la fusion a eu lieu, le développement parallèle continue</string>
     <string name="worktree_merged">La fusion est terminée, le travail en parallèle est fini</string>
     <string name="worktree_name">Nom de la branche</string>
     <string name="worktree_name_auto">Si vide, utilise le titre</string>

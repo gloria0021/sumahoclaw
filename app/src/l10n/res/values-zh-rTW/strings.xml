@@ -1040,6 +1040,7 @@
     <string name="worktree_fork_desc">將這段對話的內容也帶入新的工作階段</string>
     <string name="worktree_merge_request">請在主資料夾 %2$s 中，將此 worktree 的分支 %1$s 合併至 %3$s 並 push。%3$s 正被主資料夾使用，請勿在 worktree 內切換到 %3$s。若發生衝突或測試未通過，請不要合併也不要 push，直接停止並回報原因。</string>
     <string name="worktree_merge_unfinished">合併尚未完成，並行開發會繼續進行</string>
+    <string name="worktree_merge_unverified">無法確認是否已合併，因此會繼續進行平行開發</string>
     <string name="worktree_merged">合併已完成，並行開發已結束</string>
     <string name="worktree_name">分支名稱</string>
     <string name="worktree_name_auto">留空則使用標題</string>

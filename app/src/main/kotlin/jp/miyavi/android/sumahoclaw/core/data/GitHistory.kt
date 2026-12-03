@@ -61,9 +61,19 @@ sealed interface GitResult<out T> {
 /** 1 ページ分のコミット。[hasMore] なら続きがある。 */
 data class GitLogPage(val commits: List<GitCommit>, val hasMore: Boolean)
 
-/** シェルへ送る入力（最後の改行込み）。[root] の作業フォルダで [skip] 件目から [count] 件を読む。 */
+/**
+ * シェルへ送る入力（最後の改行込み）。[root] の作業フォルダで [skip] 件目から [count] 件を読む。
+ * HEAD に加えて、並行開発のブランチ（手元とリモートの、名前が `openclaw/` で始まるもの）もたどる（まだ入っていない枝を見せる）。
+ */
 fun gitLogCommand(root: String, skip: Int, count: Int, nonce: String): String =
     gitCommand(nonce, listOf("log", root, skip.toString(), (count + 1).toString()))
+
+/**
+ * [branch] が既定のブランチに入っているかを確かめる入力（並行開発を終えてよいかの判断）。[root] は元のリポジトリか
+ * ワークツリーのフォルダ（ブランチは共通）。既定のブランチは `origin/HEAD`、無ければ origin/main・origin/master・main・master の順。
+ */
+fun gitMergedCommand(root: String, branch: String, nonce: String): String =
+    gitCommand(nonce, listOf("merged", root, branch))
 
 /** 1 つのコミットの中身を読む入力。差分は [maxPatchBytes] で切る。 */
 fun gitShowCommand(root: String, hash: String, nonce: String, maxPatchBytes: Int = MAX_PATCH_BYTES): String =
@@ -83,6 +93,21 @@ fun parseGitLogOutput(output: String, nonce: String, count: Int): GitResult<GitL
     parseShellBlobs(output, nonce)?.map { blobs ->
         val all = parseCommitRecords(blobs.firstOrNull() ?: ByteArray(0))
         GitLogPage(all.take(count), all.size > count)
+    }
+
+/** ブランチが既定のブランチに入っているか。 */
+data class GitMerged(val merged: Boolean, val base: String)
+
+/** 出力から [gitMergedCommand] の結果を読む。印がまだ無ければ null。ブランチが無ければ [GitResult.Empty]。 */
+fun parseGitMergedOutput(output: String, nonce: String): GitResult<GitMerged>? =
+    parseShellBlobs(output, nonce)?.map { blobs ->
+        val text = String(blobs.firstOrNull() ?: return@map null, Charsets.UTF_8).trim()
+        val (answer, base) = text.split(' ', limit = 2).takeIf { it.size == 2 } ?: return@map null
+        when (answer) {
+            "yes" -> GitMerged(true, base)
+            "no" -> GitMerged(false, base)
+            else -> null
+        }
     }
 
 /** 出力から 1 つのコミットの中身を読む。印がまだ無ければ null。 */
@@ -254,19 +279,24 @@ data class GraphRow(
 
 /**
  * コミットの並び（`--topo-order`、新しい順）に列を割り当てる。列は待っている親のハッシュを持ち、空いた列は再び使う。
- * HEAD の一番目の親をたどる列 0 が本流になる。
+ * HEAD の一番目の親をたどる列 0 が本流になる。HEAD より新しい枝（並行開発のブランチ）が先に来ても、列 0 は HEAD のために空けておく。
  */
 fun layoutGraph(commits: List<GitCommit>): List<GraphRow> {
+    val head = commits.firstOrNull { c -> c.refs.any { it.kind == GitRefKind.CURRENT || it.kind == GitRefKind.DETACHED_HEAD } }
+    // 列 0 の予約（HEAD が来るまで線を引かず、ほかの枝にも使わせない）
     val lanes = mutableListOf<String?>()
+    if (head != null && head !== commits.first()) lanes += HEAD_LANE
     return commits.map { commit ->
-        var column = lanes.indexOf(commit.hash)
+        // HEAD は、ほかの枝から待たれていても列 0 に置く（待っていた列は点へ寄せる）
+        var column = if (commit === head && lanes.firstOrNull() == HEAD_LANE) 0 else lanes.indexOf(commit.hash)
         if (column < 0) {
             column = lanes.indexOf(null).takeIf { it >= 0 } ?: lanes.size.also { lanes += null }
         }
+        if (lanes[column] == HEAD_LANE) lanes[column] = null
         // 上半分: 待っていた列のうち、このコミットを待つものは点へ寄せ、ほかはまっすぐ通す
         val top = lanes.mapIndexedNotNull { index, hash ->
             when (hash) {
-                null -> null
+                null, HEAD_LANE -> null
                 commit.hash -> GraphEdge(index, column, main = index == 0 && column == 0)
                 else -> GraphEdge(index, index, main = index == 0)
             }
@@ -284,7 +314,7 @@ fun layoutGraph(commits: List<GitCommit>): List<GraphRow> {
             fromNode += GraphEdge(column, target, main = column == 0 && target == 0)
         }
         val passing = lanes.mapIndexedNotNull { index, hash ->
-            if (hash == null || fromNode.any { it.to == index }) null else GraphEdge(index, index, main = index == 0)
+            if (hash == null || hash == HEAD_LANE || fromNode.any { it.to == index }) null else GraphEdge(index, index, main = index == 0)
         }
         while (lanes.isNotEmpty() && lanes.last() == null) lanes.removeAt(lanes.lastIndex)
         val width = maxOf(column + 1, top.maxOfOrNull { maxOf(it.from, it.to) + 1 } ?: 0, (fromNode + passing).maxOfOrNull { maxOf(it.from, it.to) + 1 } ?: 0)
@@ -296,13 +326,15 @@ fun layoutGraph(commits: List<GitCommit>): List<GraphRow> {
 const val GIT_LOG_PAGE_SIZE = 200
 const val MAX_PATCH_BYTES = 512 * 1024
 private const val SHORT_HASH_LENGTH = 7
+/** [layoutGraph] で、HEAD が来るまで列 0 を空けておく印（ハッシュには現れない文字列）。 */
+private const val HEAD_LANE = "\u0000head"
 private const val FIELD_SEPARATOR = "\u001f"
 private const val RECORD_END = "\u001e"
 private val BASE64_CHARS = (('A'..'Z') + ('a'..'z') + ('0'..'9') + listOf('+', '/', '=', '.')).toSet()
 
 /**
- * 履歴を読むスクリプト（sh -c の引数。`$1` が log / show、`$2` が作業フォルダ）。
- * 終わり方: 0 = 読めた、3 = Git でない、4 = フォルダが無い、5 = コミットが無い・見つからない、1 = そのほか。
+ * 履歴を読むスクリプト（sh -c の引数。`$1` が log / show / merged、`$2` が作業フォルダ）。
+ * 終わり方: 0 = 読めた、3 = Git でない、4 = フォルダが無い、5 = コミット・ブランチが無い・見つからない、1 = そのほか。
  */
 internal val GIT_SCRIPT = """
 mode=${"$"}1 root=${"$"}2
@@ -312,7 +344,7 @@ g() { git --no-pager -c core.quotepath=off -c log.showSignature=false -c color.u
 case "${"$"}mode" in
   log)
     g rev-parse -q --verify HEAD >/dev/null 2>&1 || exit 5
-    out=${"$"}(g log --topo-order --decorate=full --skip="${"$"}3" --max-count="${"$"}4" --format='%H%x1f%P%x1f%D%x1f%an%x1f%at%x1f%s%x1e' HEAD -- 2>/dev/null) || exit 1
+    out=${"$"}(g log --topo-order --decorate=full --skip="${"$"}3" --max-count="${"$"}4" --format='%H%x1f%P%x1f%D%x1f%an%x1f%at%x1f%s%x1e' HEAD --branches='openclaw/*' --remotes='*/openclaw/*' -- 2>/dev/null) || exit 1
     printf '%s' "${"$"}out" | base64 ;;
   show)
     g rev-parse -q --verify "${"$"}3^{commit}" >/dev/null 2>&1 || exit 5
@@ -322,6 +354,18 @@ case "${"$"}mode" in
     g show --format= --numstat -z -M --diff-merges=first-parent "${"$"}3" -- 2>/dev/null | base64
     printf '.'
     g show --format= --patch -M --no-ext-diff --no-textconv --diff-merges=first-parent "${"$"}3" -- 2>/dev/null | head -c "${"$"}4" | base64 ;;
+  merged)
+    g rev-parse -q --verify "refs/heads/${"$"}3^{commit}" >/dev/null 2>&1 || exit 5
+    base=${"$"}(g symbolic-ref -q refs/remotes/origin/HEAD 2>/dev/null)
+    if [ -z "${"$"}base" ]; then
+      for c in refs/remotes/origin/main refs/remotes/origin/master refs/heads/main refs/heads/master; do
+        if g rev-parse -q --verify "${"$"}c" >/dev/null 2>&1; then base=${"$"}c; break; fi
+      done
+    fi
+    [ -n "${"$"}base" ] || exit 1
+    g merge-base --is-ancestor "refs/heads/${"$"}3" "${"$"}base" 2>/dev/null
+    case ${"$"}? in 0) r=yes ;; 1) r=no ;; *) exit 1 ;; esac
+    printf '%s %s' "${"$"}r" "${"$"}{base#refs/}" | base64 ;;
   *) exit 64 ;;
 esac
 exit 0

@@ -1040,6 +1040,7 @@
     <string name="worktree_fork_desc">この会話の内容を、新しいセッションにも持っていきます</string>
     <string name="worktree_merge_request">このワークツリーのブランチ %1$s を、本体のフォルダ %2$s で %3$s にマージして push してください。%3$s は本体のフォルダが使っているので、ワークツリーの中で %3$s に切り替えないでください。衝突したときやテストが通らないときは、マージも push もせずに止めて、理由を報告してください。</string>
     <string name="worktree_merge_unfinished">マージが済んでいないので、並行開発を続けています</string>
+    <string name="worktree_merge_unverified">マージされたか確かめられないので、並行開発を続けています</string>
     <string name="worktree_merged">マージが済んだので、並行開発を終えました</string>
     <string name="worktree_name">ブランチ名</string>
     <string name="worktree_name_auto">空ならタイトルから</string>

@@ -45,10 +45,25 @@ class AppContainer(app: Application) {
     )
 
     val database = SumahoClawDatabase.create(app)
+    /** Git の履歴（使い捨てのシェルで読む。会話のターミナルの記録には触れない）。 */
+    val gitHistory = jp.miyavi.android.sumahoclaw.core.data.GitHistoryRepository(
+        jp.miyavi.android.sumahoclaw.core.data.TerminalRepository(
+            gateway,
+            jp.miyavi.android.sumahoclaw.core.data.SharedPreferencesTerminalIdStore(
+                app.getSharedPreferences("terminal_ids", Application.MODE_PRIVATE),
+            ),
+        ),
+    )
     val sessions = SessionsRepository(
         gateway,
         appScope,
         jp.miyavi.android.sumahoclaw.core.data.AgentRosterCache(java.io.File(app.filesDir, "agent-roster")),
+        branchMerged = { session ->
+            val branch = session.worktreeBranch
+            val root = session.worktreeRoot ?: session.cwd
+            if (branch == null || root == null) null
+            else (gitHistory.merged(session.agentId, root, branch) as? jp.miyavi.android.sumahoclaw.core.data.GitResult.Ok)?.value?.merged
+        },
     )
     val chats = ChatRepository(gateway, appScope)
     val claudeUsage = jp.miyavi.android.sumahoclaw.core.data.ClaudeCliUsageRepository(
@@ -69,15 +84,6 @@ class AppContainer(app: Application) {
             ),
         ),
         secrets,
-    )
-    /** Git の履歴（使い捨てのシェルで読む。会話のターミナルの記録には触れない）。 */
-    val gitHistory = jp.miyavi.android.sumahoclaw.core.data.GitHistoryRepository(
-        jp.miyavi.android.sumahoclaw.core.data.TerminalRepository(
-            gateway,
-            jp.miyavi.android.sumahoclaw.core.data.SharedPreferencesTerminalIdStore(
-                app.getSharedPreferences("terminal_ids", Application.MODE_PRIVATE),
-            ),
-        ),
     )
     val inboundImages = jp.miyavi.android.sumahoclaw.core.data.InboundImageLoader(gateway)
     /** 会話のリンクのタイトルとファビコン（端末から読む）。 */

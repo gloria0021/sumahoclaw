@@ -19,6 +19,14 @@ class GitHistoryRepository(private val terminal: TerminalRepository) {
         } ?: GitResult.Failed
     }
 
+    /** [branch] が既定のブランチに入っているか（[root] は元のリポジトリかワークツリーのフォルダ）。 */
+    suspend fun merged(agentId: String?, root: String, branch: String): GitResult<GitMerged> {
+        val nonce = UUID.randomUUID().toString()
+        return terminal.runOnce(agentId, gitMergedCommand(root, branch, nonce), TIMEOUT_MS) {
+            parseGitMergedOutput(it, nonce)
+        } ?: GitResult.Failed
+    }
+
     /** 1 つのコミットの中身。 */
     suspend fun show(agentId: String?, root: String, hash: String): GitResult<GitCommitDetail> {
         val nonce = UUID.randomUUID().toString()

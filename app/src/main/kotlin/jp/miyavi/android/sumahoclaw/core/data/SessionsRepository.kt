@@ -62,6 +62,13 @@ class SessionsRepository(
     /** エージェントの一覧の手元の控え（null なら残さない。単体テスト）。 */
     private val rosterCache: AgentRosterCache? = null,
     private val now: () -> Long = System::currentTimeMillis,
+    /**
+     * ワークツリーのブランチが既定のブランチに入っているか（true / false、確かめられなければ null）。
+     * 「マージを依頼して終える」で、差分の数だけでなくマージされたことを確かめる（Gateway に RPC が無いのでシェルで見る）。
+     */
+    private val branchMerged: suspend (SessionSummary) -> Boolean? = { null },
+    /** 差分の集計中に取り直すまでの間（単体テストで縮める）。 */
+    private val diffPollMs: Long = DIFF_POLL_MS,
 ) {
     private val _agents = MutableStateFlow(AgentsState())
     val agents: StateFlow<AgentsState> = _agents.asStateFlow()
@@ -291,8 +298,10 @@ class SessionsRepository(
 
     /**
      * マージの依頼を送ったワークツリーのセッションを、依頼の実行が終わってから片付ける（マスター指定 2026-11-27）。
-     * 終わった時点で既定のブランチに入っていない変更が無ければアーカイブする（ワークツリーは Gateway が片付ける）。
-     * 残っていれば（衝突・失敗・確かめられない）、何もせずに知らせる。待つのはアプリが動いているあいだだけ。
+     * 終わった時点で、既定のブランチとの差分が無く、ブランチが既定のブランチに入っていればアーカイブする
+     * （ワークツリーは Gateway が片付ける）。差分が残る・入っていなければ [WorktreeFinish.Unmerged]、確かめられなければ
+     * [WorktreeFinish.Unverified] を知らせ、何もしない。待つのはアプリが動いているあいだだけ。
+     * 差分が 0 なだけでは終えない（計算中・取れなかった差分を 0 と取り違え、マージされていないのに片付けたことがある。2026-12-03）。
      */
     fun finishAfterMerge(session: SessionSummary) {
         scope.launch {
@@ -302,10 +311,15 @@ class SessionsRepository(
             val finished = withTimeoutOrNull(MERGE_RUN_WAIT_MS) { _sessions.first { !running() } } != null
             val current = find(session.key) ?: session
             val diff = if (finished) runCatching { diff(current, summaryOnly = true) }.getOrNull() else null
-            // ワークツリーが無い（差分を取れない）のは、Gateway が実行の終わりに失うもの無しとして片付けたとき
-            val merged = diff != null && (diff.unavailable != null || (diff.additions == 0 && diff.deletions == 0))
-            if (merged && !current.archived) runCatching { setArchived(current, true) }
-            _worktreeFinishes.emit(if (merged) WorktreeFinish.Merged(current) else WorktreeFinish.Unmerged(current))
+            val merged = worktreeMerged(diff) { runCatching { branchMerged(current) }.getOrNull() }
+            if (merged == true && !current.archived) runCatching { setArchived(current, true) }
+            _worktreeFinishes.emit(
+                when (merged) {
+                    true -> WorktreeFinish.Merged(current)
+                    false -> WorktreeFinish.Unmerged(current)
+                    null -> WorktreeFinish.Unverified(current)
+                },
+            )
         }
     }
 
@@ -418,8 +432,10 @@ class SessionsRepository(
                 // メニューに合計だけ出すときは、差分の中身を取らない（軽くする）
                 if (summaryOnly) put("summaryOnly", true)
             }, timeoutMs = WORKTREE_TIMEOUT_MS).asObject() ?: return null
-            if (result.bool("computing") == true && attempt < DIFF_POLLS - 1) {
-                kotlinx.coroutines.delay(DIFF_POLL_MS)
+            if (result.bool("computing") == true) {
+                // 集計が終わらないまま取り直しが尽きたら、確かめられない（0 件の差分として返さない）
+                if (attempt == DIFF_POLLS - 1) return null
+                kotlinx.coroutines.delay(diffPollMs)
                 return@repeat
             }
             return SessionDiff(
@@ -678,6 +694,27 @@ sealed interface WorktreeFinish {
     val session: SessionSummary
     data class Merged(override val session: SessionSummary) : WorktreeFinish
     data class Unmerged(override val session: SessionSummary) : WorktreeFinish
+    /** 差分かマージを確かめられなかった（集計が終わらない・シェルを開けないなど）。終えない。 */
+    data class Unverified(override val session: SessionSummary) : WorktreeFinish
+}
+
+/** `sessions.diff` の、作業フォルダが Git でない（ワークツリーがもう無い）ときの理由。 */
+internal const val NOT_GIT = "not_git"
+
+/**
+ * マージの依頼のあと、並行開発を終えてよいか。true = 終える、false = マージされていない、null = 確かめられない。
+ * [diff] は既定のブランチとの差分（null = 取れない・集計が終わらない）、[branchMerged] はブランチが既定のブランチに
+ * 入っているか（null = 確かめられない）。
+ */
+internal suspend fun worktreeMerged(diff: SessionDiff?, branchMerged: suspend () -> Boolean?): Boolean? = when {
+    diff == null -> null
+    // ワークツリーが無いのは、Gateway が実行の終わりに失うもの無しとして片付けたとき。ブランチが残っていて
+    // 入っていないと分かるときだけ止める
+    diff.unavailable == NOT_GIT -> branchMerged() != false
+    diff.unavailable != null -> null
+    diff.additions > 0 || diff.deletions > 0 -> false
+    // 差分が 0 でも、ブランチが入っていると確かめられたときだけ終える
+    else -> branchMerged()
 }
 
 /** マージの依頼が走り出すまで待つ間と、終わるまで待つ間。 */

@@ -1040,6 +1040,7 @@
     <string name="worktree_fork_desc">新会话将带上当前对话的内容</string>
     <string name="worktree_merge_request">请在主文件夹 %2$s 中，将此工作树的分支 %1$s 合并到 %3$s，然后 push。%3$s 正被主文件夹使用，所以不要在工作树中切换到 %3$s。如果出现冲突或测试未通过，请不要合并也不要 push，停下来并报告原因。</string>
     <string name="worktree_merge_unfinished">合并尚未完成，因此继续并行开发</string>
+    <string name="worktree_merge_unverified">无法确认是否已合并,因此继续并行开发</string>
     <string name="worktree_merged">合并已完成，并行开发已结束</string>
     <string name="worktree_name">分支名称</string>
     <string name="worktree_name_auto">留空则使用标题</string>

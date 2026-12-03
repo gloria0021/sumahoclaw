@@ -1046,6 +1046,7 @@
     <string name="worktree_fork_desc">A nova sessão começa com o conteúdo desta conversa</string>
     <string name="worktree_merge_request">Faça o merge do branch %1$s deste worktree em %3$s na pasta principal %2$s e depois faça o push. %3$s está em uso pela pasta principal, então não troque para %3$s dentro do worktree. Se houver conflito ou os testes falharem, não faça o merge nem o push. Pare e informe o motivo.</string>
     <string name="worktree_merge_unfinished">O merge não foi concluído, então o trabalho paralelo continua</string>
+    <string name="worktree_merge_unverified">Não foi possível confirmar se foi mesclado, então o desenvolvimento paralelo continua</string>
     <string name="worktree_merged">O merge foi concluído, então o trabalho paralelo foi finalizado</string>
     <string name="worktree_name">Nome da branch</string>
     <string name="worktree_name_auto">Se vazio, usa o título</string>

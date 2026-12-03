@@ -1043,6 +1043,7 @@
     <string name="worktree_fork_desc">Die neue Sitzung startet mit dem Inhalt dieser Unterhaltung</string>
     <string name="worktree_merge_request">Merge den Branch %1$s dieses Worktrees im Hauptordner %2$s in %3$s und pushe anschließend. %3$s wird vom Hauptordner verwendet, wechsle also im Worktree nicht zu %3$s. Bei einem Konflikt oder fehlschlagenden Tests nicht mergen und nicht pushen, sondern anhalten und den Grund melden.</string>
     <string name="worktree_merge_unfinished">Der Merge ist noch nicht abgeschlossen, daher läuft die parallele Arbeit weiter</string>
+    <string name="worktree_merge_unverified">Es lässt sich nicht bestätigen, ob gemergt wurde, daher läuft die parallele Entwicklung weiter</string>
     <string name="worktree_merged">Der Merge ist abgeschlossen, daher wurde die parallele Arbeit beendet</string>
     <string name="worktree_name">Branch-Name</string>
     <string name="worktree_name_auto">Leer: Titel wird verwendet</string>

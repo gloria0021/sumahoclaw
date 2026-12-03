@@ -33,8 +33,8 @@
 | | `sessions.list` | read | 再取得・ページ送り |
 | | `sessions.patch` | dynamic | 改名（`label`）・アーカイブ（`archived` ＋ `expectedSessionId`）・ピン留め（`pinned`）・既読 |
 | | `sessions.delete` | dynamic | 削除（確認付き） |
-| US1 セッションのメニュー | `sessions.diff` | read | 変更量（`scope: "all"`、`poll: true`。メニューの合計は `summaryOnly: true`、集計中は取り直す） |
-| | `terminal.open` / `terminal.input` / `terminal.data` / `terminal.close` | admin | 履歴（使い捨てのシェルで `git log` / `git show`。`contracts/git-history-shell.md`）。`sessions.diff` の `scope: "commit"` は既定のブランチより先のコミットしか受け付けないので使わない |
+| US1 セッションのメニュー | `sessions.diff` | read | 変更量（`scope: "all"`、`poll: true`。メニューの合計は `summaryOnly: true`、集計中（`computing: true`。2 秒で終わらないと 0 件で返る）は 1 秒おきに 10 回まで取り直し、尽きたら「取れない」として扱う。0 件の差分として使わない） |
+| | `terminal.open` / `terminal.input` / `terminal.data` / `terminal.close` | admin | 履歴（使い捨てのシェルで `git log` / `git show`）と、並行開発を終える前のマージの確認（`merged`）。詳しくは `contracts/git-history-shell.md`。`sessions.diff` の `scope: "commit"` は既定のブランチより先のコミットしか受け付けないので使わない |
 | US1 補完 | `commands.list` | read | `/` のコマンドと `$` のスキルの候補 |
 | US1 会話 | `chat.startup` | read | 会話を開く（モデルの一覧の準備を待たない） |
 | | `chat.history` | read | 履歴（遡って読み込む） |

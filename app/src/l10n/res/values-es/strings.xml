@@ -1046,6 +1046,7 @@
     <string name="worktree_fork_desc">La nueva sesión también incluye el contenido de esta conversación</string>
     <string name="worktree_merge_request">Fusiona la rama %1$s de este worktree en %3$s en la carpeta principal %2$s y haz push. %3$s la está usando la carpeta principal, así que no cambies a %3$s dentro del worktree. Si hay un conflicto o fallan las pruebas, no fusiones ni hagas push. Detente e informa del motivo.</string>
     <string name="worktree_merge_unfinished">La fusión no se ha completado, así que el trabajo en paralelo continúa</string>
+    <string name="worktree_merge_unverified">No podemos confirmar que se haya fusionado, así que el desarrollo en paralelo continúa</string>
     <string name="worktree_merged">La fusión se ha completado, así que el trabajo en paralelo ha terminado</string>
     <string name="worktree_name">Nombre de la rama</string>
     <string name="worktree_name_auto">Si está vacío, usa el título</string>

@@ -196,6 +196,7 @@ internal fun ChatScreen(
     val worktreePreserved = stringResource(R.string.worktree_preserved)
     val worktreeMerged = stringResource(R.string.worktree_merged)
     val worktreeMergeUnfinished = stringResource(R.string.worktree_merge_unfinished)
+    val worktreeMergeUnverified = stringResource(R.string.worktree_merge_unverified)
     val grouping by viewModel.sessionGrouping.collectAsStateWithLifecycle()
     // 会話の画面が見えているあいだだけ「開いている」とする（ほかの画面を重ねた・裏に回ったら外す。spec 006 FR-011）
     androidx.lifecycle.compose.LifecycleResumeEffect(viewModel) {
@@ -219,6 +220,7 @@ internal fun ChatScreen(
                 )
                 ChatEvent.WorktreeMerged -> snackbar.showSnackbar(worktreeMerged)
                 ChatEvent.WorktreeMergeUnfinished -> snackbar.showSnackbar(worktreeMergeUnfinished, duration = SnackbarDuration.Long)
+                ChatEvent.WorktreeMergeUnverified -> snackbar.showSnackbar(worktreeMergeUnverified, duration = SnackbarDuration.Long)
                 is ChatEvent.Error -> snackbar.showSnackbar(event.message ?: sendFailed)
                 // 設定は元の値に戻したうえで知らせ、同じ値で再試行できるようにする（マスター指定 2026-11-26）
                 is ChatEvent.SettingFailed -> if (

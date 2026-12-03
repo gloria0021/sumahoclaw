@@ -1043,6 +1043,7 @@
     <string name="worktree_fork_desc">The new session starts with this conversation</string>
     <string name="worktree_merge_request">Merge this worktree\'s branch %1$s into %3$s in the main folder %2$s, then push. %3$s is in use by the main folder, so don\'t switch to %3$s inside the worktree. If there\'s a conflict or the tests fail, don\'t merge or push. Stop and report the reason.</string>
     <string name="worktree_merge_unfinished">The merge isn\'t done, so parallel work continues</string>
+    <string name="worktree_merge_unverified">We can\'t confirm it was merged, so parallel development continues</string>
     <string name="worktree_merged">The merge is done, so parallel work has finished</string>
     <string name="worktree_name">Branch name</string>
     <string name="worktree_name_auto">If empty, uses the title</string>

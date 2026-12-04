@@ -821,7 +821,6 @@
     <string name="settings_section_about">情報</string>
     <string name="settings_section_agents">エージェント</string>
     <string name="settings_section_appearance">表示</string>
-    <string name="settings_section_features">機能</string>
     <string name="settings_section_gateway">Gateway</string>
     <string name="settings_section_notifications">通知</string>
     <string name="settings_section_providers">プロバイダ</string>

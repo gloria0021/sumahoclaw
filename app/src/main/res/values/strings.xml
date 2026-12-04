@@ -310,7 +310,6 @@
     <string name="menu_disconnect">切断</string>
 
     <!-- 設定 -->
-    <string name="settings_section_features">機能</string>
     <string name="settings_section_providers">プロバイダ</string>
     <string name="settings_claude_login">Claude にログイン</string>
     <string name="settings_claude_login_desc">claude -p を外部ハーネスとして利用します。認証トークンは流用しません。</string>

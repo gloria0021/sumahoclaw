@@ -324,6 +324,7 @@ private fun MainNavigation(container: AppContainer) {
                         initializer {
                             jp.miyavi.android.sumahoclaw.feature.settings.ClaudeLoginViewModel(
                                 jp.miyavi.android.sumahoclaw.core.data.TerminalRepository(container.gateway, jp.miyavi.android.sumahoclaw.core.data.NoTerminalIdStore),
+                                container.sessions.agents,
                             )
                         }
                     },

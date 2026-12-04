@@ -824,7 +824,6 @@
     <string name="settings_section_about">Info</string>
     <string name="settings_section_agents">Agenten</string>
     <string name="settings_section_appearance">Anzeige</string>
-    <string name="settings_section_features">Funktionen</string>
     <string name="settings_section_gateway">Gateway</string>
     <string name="settings_section_notifications">Benachrichtigungen</string>
     <string name="settings_section_providers">Anbieter</string>

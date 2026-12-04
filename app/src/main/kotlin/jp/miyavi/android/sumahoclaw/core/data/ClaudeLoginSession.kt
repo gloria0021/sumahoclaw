@@ -60,6 +60,8 @@ enum class ClaudeLoginFailure {
 class ClaudeLoginSession(
     private val terminals: TerminalRepository,
     private val scope: CoroutineScope,
+    /** PTY を開くエージェント。エージェントが複数ある Gateway は指定の無い `terminal.open` を断る。`~/.claude` はマシンで 1 つなので、どのエージェントでもよい。 */
+    private val agentId: suspend () -> String? = { null },
     private val now: () -> Long = System::currentTimeMillis,
     private val limitMs: Long = LIMIT_MS,
 ) {
@@ -109,7 +111,7 @@ class ClaudeLoginSession(
 
     private suspend fun run(): ClaudeLoginState {
         val info = try {
-            terminals.openStandalone(agentId = null, cols = TerminalRepository.MAX_DIMENSION, rows = ROWS)
+            terminals.openStandalone(agentId = agentId(), cols = TerminalRepository.MAX_DIMENSION, rows = ROWS)
         } catch (e: TerminalDeniedException) {
             return ClaudeLoginState.Failed(denial(e.reason))
         } catch (e: kotlinx.coroutines.CancellationException) {

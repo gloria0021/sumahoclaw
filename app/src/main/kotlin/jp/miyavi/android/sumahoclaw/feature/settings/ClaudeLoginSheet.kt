@@ -54,6 +54,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.chrisbanes.haze.HazeState
 import jp.miyavi.android.sumahoclaw.R
+import jp.miyavi.android.sumahoclaw.core.data.AgentsState
 import jp.miyavi.android.sumahoclaw.core.data.ClaudeLoginFailure
 import jp.miyavi.android.sumahoclaw.core.data.ClaudeLoginSession
 import jp.miyavi.android.sumahoclaw.core.data.ClaudeLoginState
@@ -65,16 +66,26 @@ import jp.miyavi.android.sumahoclaw.feature.terminal.copySensitive
 import jp.miyavi.android.sumahoclaw.feature.terminal.openInBrowser
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** 設定 →「プロバイダ」→「Claude にログイン」。設定の画面を離れると PTY を閉じる（ViewModel は画面ごと）。 */
-class ClaudeLoginViewModel(terminals: TerminalRepository) : ViewModel() {
-    private val session = ClaudeLoginSession(terminals, viewModelScope)
+class ClaudeLoginViewModel(terminals: TerminalRepository, agents: StateFlow<AgentsState>) : ViewModel() {
+    private val session = ClaudeLoginSession(terminals, viewModelScope, agentId = { loginAgentId(agents) })
     val state: StateFlow<ClaudeLoginState> = session.state
     fun start() = session.start()
     fun submit(code: String): Boolean = session.submit(code)
     fun cancel() = session.cancel()
 }
+
+/** PTY を開くエージェント: Gateway の既定のエージェント、無ければ一覧の先頭。一覧を読み込み中なら少し待つ。 */
+internal suspend fun loginAgentId(agents: StateFlow<AgentsState>): String? {
+    val state = withTimeoutOrNull(AGENTS_WAIT_MS) { agents.first { !it.loading } } ?: agents.value
+    return state.defaultId?.takeIf { id -> state.agents.any { it.id == id } } ?: state.agents.firstOrNull()?.id ?: state.defaultId
+}
+
+private const val AGENTS_WAIT_MS = 5_000L
 
 /**
  * Claude にログインするシート。ログインのページ（コードを出す URL）を開き、出たコードを貼って「認証」。

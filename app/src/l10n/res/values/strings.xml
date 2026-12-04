@@ -824,7 +824,6 @@
     <string name="settings_section_about">About</string>
     <string name="settings_section_agents">Agents</string>
     <string name="settings_section_appearance">Display</string>
-    <string name="settings_section_features">Features</string>
     <string name="settings_section_gateway">Gateway</string>
     <string name="settings_section_notifications">Notifications</string>
     <string name="settings_section_providers">Providers</string>

@@ -82,7 +82,7 @@ class ClaudeLoginSessionTest {
     private fun <T> onMain(block: () -> T): T = runBlocking { withContext(main) { block() } }
 
     @Test fun login_succeeds_andClosesPty() {
-        val login = ClaudeLoginSession(TerminalRepository(client, NoTerminalIdStore), mainScope)
+        val login = ClaudeLoginSession(TerminalRepository(client, NoTerminalIdStore), mainScope, agentId = { "main" })
         onMain { login.start() }
         val ready = await { login.state.first { it is ClaudeLoginState.Ready } } as ClaudeLoginState.Ready
         assertEquals(codeUrl, ready.url)
@@ -93,6 +93,8 @@ class ClaudeLoginSessionTest {
         await { while (gateway.requests.none { it.first == "terminal.close" }) kotlinx.coroutines.delay(20) }
         val inputs = gateway.requests.filter { it.first == "terminal.input" }.map { it.second?.string("data") }
         assertEquals(listOf(ClaudeLoginSession.COMMAND, "abc#xyz\r"), inputs)
+        // エージェントが複数ある Gateway は、指定の無い terminal.open を断る
+        assertEquals("main", gateway.requests.first { it.first == "terminal.open" }.second?.string("agentId"))
     }
 
     @Test fun wrongCode_fails() {

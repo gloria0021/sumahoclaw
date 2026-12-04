@@ -252,18 +252,6 @@ fun SettingsContent(state: SettingsState, actions: SettingsActions, snackbar: Sn
                         }
                     }
                 }
-                // 機能: セッションのシートに使用枠を出すプロバイダ（マスター指定 2026-12-01）。
-                // 設定の画面には 1 行だけ置き、押すとプロバイダごとのスイッチのダイアログ（テーマ・言語と同じ出し方）
-                item(key = "features") {
-                    Section(R.string.settings_section_features) {
-                        val total = jp.miyavi.android.sumahoclaw.core.settings.UsageProvider.entries.size
-                        ChoiceItem(
-                            icon = R.drawable.ic_huge_usage,
-                            title = stringResource(R.string.settings_provider_usage),
-                            value = stringResource(R.string.settings_provider_usage_value, total - state.hiddenUsageProviders.size, total),
-                        ) { dialog = "usageProviders" }
-                    }
-                }
                 // エージェント: サイドパネルに出すエージェントと並び
                 item(key = "agents") {
                     Section(R.string.settings_section_agents) {
@@ -374,10 +362,17 @@ fun SettingsContent(state: SettingsState, actions: SettingsActions, snackbar: Sn
                         }
                     }
                 }
-                // プロバイダ: Gateway のマシンの CLI に、持ち主本人が自分の契約でログインする（マスター指定 2026-12-04）。
-                // Gateway に依るので Gateway の節のすぐ下に置く
+                // プロバイダ（マスター指定 2026-12-04）: Gateway に依るので Gateway の節のすぐ下に置く
+                // - 使用枠を出すプロバイダ（マスター指定 2026-12-01）。1 行だけ置き、押すとプロバイダごとのスイッチのダイアログ（テーマ・言語と同じ出し方）
+                // - Gateway のマシンの CLI に、持ち主本人が自分の契約でログインする
                 item(key = "providers") {
                     Section(R.string.settings_section_providers) {
+                        val total = jp.miyavi.android.sumahoclaw.core.settings.UsageProvider.entries.size
+                        ChoiceItem(
+                            icon = R.drawable.ic_huge_usage,
+                            title = stringResource(R.string.settings_provider_usage),
+                            value = stringResource(R.string.settings_provider_usage_value, total - state.hiddenUsageProviders.size, total),
+                        ) { dialog = "usageProviders" }
                         ListItem(
                             leadingContent = { Icon(painterResource(R.drawable.ic_huge_brand_claude), contentDescription = null) },
                             headlineContent = { Text(stringResource(R.string.settings_claude_login)) },

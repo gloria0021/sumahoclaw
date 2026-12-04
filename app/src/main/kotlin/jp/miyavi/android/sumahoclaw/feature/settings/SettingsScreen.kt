@@ -99,6 +99,8 @@ data class SettingsState(
     val hiddenUsageProviders: Set<jp.miyavi.android.sumahoclaw.core.settings.UsageProvider> = emptySet(),
     /** Gateway が起動してからの時間（`system.info` の `uptimeMs`）。設定を開いたときに 1 回だけ取る。取れていなければ null。 */
     val gatewayUptimeMs: Long? = null,
+    /** 「Claude にログイン」の段階（Idle 以外ならシートを出す）。 */
+    val claudeLogin: jp.miyavi.android.sumahoclaw.core.data.ClaudeLoginState = jp.miyavi.android.sumahoclaw.core.data.ClaudeLoginState.Idle,
 )
 
 data class SettingsActions(
@@ -126,6 +128,12 @@ data class SettingsActions(
     val openLicenses: () -> Unit = {},
     /** 言語を切り替える（null なら端末の言語）。 */
     val setLanguage: (String?) -> Unit = {},
+    /** 「Claude にログイン」を始める・やり直す。 */
+    val startClaudeLogin: () -> Unit = {},
+    /** コードを送る。形が違えば false。 */
+    val submitClaudeCode: (String) -> Boolean = { false },
+    /** やめる・シートを閉じる（PTY を閉じる）。 */
+    val cancelClaudeLogin: () -> Unit = {},
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -366,6 +374,19 @@ fun SettingsContent(state: SettingsState, actions: SettingsActions, snackbar: Sn
                         }
                     }
                 }
+                // プロバイダ: Gateway のマシンの CLI に、持ち主本人が自分の契約でログインする（マスター指定 2026-12-04）。
+                // Gateway に依るので Gateway の節のすぐ下に置く
+                item(key = "providers") {
+                    Section(R.string.settings_section_providers) {
+                        ListItem(
+                            leadingContent = { Icon(painterResource(R.drawable.ic_huge_brand_claude), contentDescription = null) },
+                            headlineContent = { Text(stringResource(R.string.settings_claude_login)) },
+                            supportingContent = { Text(stringResource(R.string.settings_claude_login_desc)) },
+                            colors = transparentItem(),
+                            modifier = Modifier.clickable(role = Role.Button, onClick = actions.startClaudeLogin),
+                        )
+                    }
+                }
                 // 情報（spec 003 US4）: 版と環境、コピー、プライバシーポリシー、オープンソースのライセンス
                 item(key = "about") {
                     Section(R.string.settings_section_about) {
@@ -374,6 +395,15 @@ fun SettingsContent(state: SettingsState, actions: SettingsActions, snackbar: Sn
                 }
             }
         }
+    }
+    if (state.claudeLogin != jp.miyavi.android.sumahoclaw.core.data.ClaudeLoginState.Idle) {
+        ClaudeLoginSheet(
+            hazeState = hazeState,
+            state = state.claudeLogin,
+            onSubmit = actions.submitClaudeCode,
+            onRetry = actions.startClaudeLogin,
+            onDismiss = actions.cancelClaudeLogin,
+        )
     }
     when (dialog) {
         "usageProviders" -> UsageProvidersDialog(state.hiddenUsageProviders, actions.setUsageProviderShown) { dialog = null }

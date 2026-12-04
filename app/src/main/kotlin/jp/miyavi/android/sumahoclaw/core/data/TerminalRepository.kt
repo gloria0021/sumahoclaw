@@ -9,6 +9,8 @@ import jp.miyavi.android.sumahoclaw.core.gateway.asObject
 import jp.miyavi.android.sumahoclaw.core.gateway.long
 import jp.miyavi.android.sumahoclaw.core.gateway.string
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
@@ -56,6 +58,12 @@ interface TerminalIdStore {
     /** 自分で閉じた帯の鍵（新しいものが後ろ）。 */
     fun dismissedBrowserKeys(conversationKey: String): List<String> = emptyList()
     fun putDismissedBrowserKeys(conversationKey: String, keys: List<String>) = Unit
+}
+
+/** 会話に結び付けない PTY だけを扱うときの、何も覚えない所。 */
+object NoTerminalIdStore : TerminalIdStore {
+    override fun get(conversationKey: String): String? = null
+    override fun put(conversationKey: String, sessionId: String?) = Unit
 }
 
 class SharedPreferencesTerminalIdStore(private val prefs: SharedPreferences) : TerminalIdStore {
@@ -272,6 +280,34 @@ class TerminalRepository(private val gateway: GatewayClient, private val ids: Te
         }
     }
 
+    /** Gateway とつながっているか（変わったときだけ流す）。 */
+    fun connected(): Flow<Boolean> = gateway.state.map { it is ConnectionState.Connected }.distinctUntilChanged()
+
+    /**
+     * 会話に結び付けない PTY を開く（設定の「Claude にログイン」）。記録には残さないので、閉じるのは呼んだ側（[closeSession]）。
+     * 開けなければ [TerminalDeniedException]。
+     */
+    suspend fun openStandalone(agentId: String?, cols: Int, rows: Int): TerminalInfo {
+        availability()?.let { throw TerminalDeniedException(it) }
+        return guarded {
+            parseInfo(gateway.request("terminal.open", buildJsonObject {
+                agentId?.let { put("agentId", it) }
+                put("cols", cols.coerceIn(1, MAX_DIMENSION))
+                put("rows", rows.coerceIn(1, MAX_DIMENSION))
+            }).asObject())
+        } ?: throw TerminalDeniedException(TerminalDenial.FAILED)
+    }
+
+    /** 切れたあいだも Gateway に残っていた PTY につなぎ直す。離れていたあいだの出力を返す。もう無ければ null。 */
+    suspend fun attachSession(sessionId: String): String? = guarded {
+        gateway.request("terminal.attach", buildJsonObject { put("sessionId", sessionId) }).asObject()
+    }?.let { it.string("buffer").orEmpty() }
+
+    /** 記録に残していない PTY を閉じる。失敗しても投げない。 */
+    suspend fun closeSession(sessionId: String) {
+        runCatching { gateway.request("terminal.close", buildJsonObject { put("sessionId", sessionId) }) }
+    }
+
     private suspend fun <T> guarded(block: suspend () -> T): T? = try {
         block()
     } catch (e: GatewayRpcException) {
@@ -285,6 +321,8 @@ class TerminalRepository(private val gateway: GatewayClient, private val ids: Te
     }
 
     companion object {
+        /** `terminal.open` の cols・rows の上限（Gateway の `MAX_DIMENSION`）。 */
+        const val MAX_DIMENSION = 2_000
         private const val ONE_SHOT_COLUMNS = 200
         private const val ONE_SHOT_ROWS = 24
         /** 1 ファイル（最大 12 MB）を送り終えるまで待つ時間。 */

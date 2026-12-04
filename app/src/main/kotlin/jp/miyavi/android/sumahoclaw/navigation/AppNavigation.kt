@@ -318,11 +318,23 @@ private fun MainNavigation(container: AppContainer) {
                 val languageContext = androidx.compose.ui.platform.LocalContext.current
                 val languages = remember { jp.miyavi.android.sumahoclaw.core.settings.AppLanguage.supported(languageContext) }
                 val language = remember { jp.miyavi.android.sumahoclaw.core.settings.AppLanguage.current(languageContext) }
+                // 「Claude にログイン」（設定の画面ごと。画面を離れると PTY を閉じる）
+                val claudeLoginVm: jp.miyavi.android.sumahoclaw.feature.settings.ClaudeLoginViewModel = viewModel(
+                    factory = viewModelFactory {
+                        initializer {
+                            jp.miyavi.android.sumahoclaw.feature.settings.ClaudeLoginViewModel(
+                                jp.miyavi.android.sumahoclaw.core.data.TerminalRepository(container.gateway, jp.miyavi.android.sumahoclaw.core.data.NoTerminalIdStore),
+                            )
+                        }
+                    },
+                )
+                val claudeLogin by claudeLoginVm.state.collectAsStateWithLifecycle()
                 SettingsContent(
                     state = SettingsState(
                         theme, connection, url, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE, shown, agentsState.agents.size, notifications, shortcuts.slots.size,
                         languages = languages, language = language, thinkingPhrases = thinkingPhrases?.size,
                         virtualOffice = virtualOffice, gatewayUptimeMs = uptime, hiddenUsageProviders = hiddenUsageProviders,
+                        claudeLogin = claudeLogin,
                     ),
                     snackbar = snackbar,
                     actions = SettingsActions(
@@ -349,6 +361,9 @@ private fun MainNavigation(container: AppContainer) {
                         openVirtualOffice = { gate.run { backStack.push(VirtualOfficeSettingsRoute) } },
                         openLicenses = { gate.run { backStack.push(LicensesRoute) } },
                         setLanguage = { jp.miyavi.android.sumahoclaw.core.settings.AppLanguage.set(languageContext, it) },
+                        startClaudeLogin = claudeLoginVm::start,
+                        submitClaudeCode = claudeLoginVm::submit,
+                        cancelClaudeLogin = claudeLoginVm::cancel,
                     ),
                 )
             }

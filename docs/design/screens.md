@@ -133,11 +133,18 @@
 - 本文を 1 回押した所が URL（折り返しをまたいでつなぐ）か、文字に埋め込まれた URL（OSC 8）なら、端末のブラウザで開き、キーボードは出さない。会話のリンクと違い Custom Tabs ではなく別のタスクで開く（認証アプリと行き来してもページが残るように）。空白・文字の無い所を押したときは今までどおりキーボードを出す
 - ブラウザの帯: 本文の上部に浮かせるガラス（`GlassPanel`、`NOTICE_OPACITY`、ターミナルの配色）。状態の表示が出ているときはその下に積む。幅は 720dp まで。出入りは `expandEnter()` / `shrinkExit()`。中身は見出し（`titleSmall`）・コード（等幅、`titleMedium` の大きさ）・URL（`labelMedium`・`onSurfaceVariant`、2 行まで）と、操作（ブラウザで開く・コードをコピー・URL をコピー）を `FlowRow` で、右上に閉じる。1 件だけで、新しい依頼で差し替える
 - 帯は、自分で閉じるか、コマンドが終わる（bash・zsh のプロンプトの知らせ）まで残る。シート・ダイアログ・Snackbar にしない（認証アプリと行き来しても消えないように）。ブラウザで開いても消さない。コピーはボタンの文字を「コピーしました」に替えるだけで、Snackbar は出さない
+- ログインの URL は `redirect_uri` で見分ける。`localhost`・`127.0.0.1` に戻る URL（CLI がブラウザで開こうとする側）は Gateway のマシンでしか終われないので、出力にコードを出す URL（`If the browser didn't open, visit:` の次の行、または `redirect_uri` がループバック以外の https）があればそちらを帯に出し、ループバックの URL で差し替えない
 
 ## ファイルビューア（spec 005）
 
 - TopAppBar のアイコン: ダウンロードと読み直す。編集は下のピルの「編集」でエディターの画面を開く（ビューアの中では編集しない。spec 008）
 - ツリー: スマホはコードを全面に出し、ツリーは左から引き出すパネル（`ModalNavigationDrawer`）。2 ペインを置ける幅ではツリーを左に出したまま。出し分けは M3 Adaptive の区画数（`calculatePaneScaffoldDirective(...).maxHorizontalPartitions`）で決める（list-detail の例外）。フォルダごとに画面を積む一覧にはしない
+
+## Claude にログイン（設定 → プロバイダ）
+
+- 設定の「プロバイダ」の節（Gateway の節のすぐ下）に「Claude にログイン」の 1 行（Claude のアイコン、2 行目に「claude -p を外部ハーネスとして利用します。認証トークンは流用しません。」）。押すと共通のボトムシート（開き切る）
+- シート: 見出しと「やめる」（終わったら「閉じる」）、状態の文（コード待ちは「Claude で承認して、表示されたコードを貼り付けてください。残り m:ss」）、明るい不透明な面にログインの URL（`labelMedium`・`onSurfaceVariant`、3 行まで）と「ログインページを開く」「URL をコピー」、認証コードの入力欄（伏せ字・予測変換なし・右に貼り付け）、「認証」。起動中・確認中は同じ面に `LoadingIndicator`。失敗は文を `error` で出し、やり直せるものだけ「もう一度」
+- 動かすのは Gateway のターミナルで決まったコマンド（`claude auth login`）だけ。URL はコードを出す URL（`redirect_uri` が `platform.claude.com/oauth/code/callback`）だけを出す。残り 10 分で時間切れ。シートを閉じる・設定の画面を離れる・時間切れ・終わったときに PTY を閉じる。コードは保存しない（`rememberSaveable` にしない）
 
 ## 考え中のひとりごと（設定 → エージェント）
 

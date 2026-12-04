@@ -13,6 +13,8 @@ sealed interface ScanEvent {
     data object Prompt : ScanEvent
     /** ログインのコードと、同じコマンドの出力の URL（無ければ null）。 */
     data class LoginCode(val code: String, val url: String?) : ScanEvent
+    /** スマホのブラウザでも終われるログインの URL（[ManualLoginUrlFinder]）。改行で続いたときは、つなぐたびに出し直す。 */
+    data class LoginUrl(val url: String) : ScanEvent
 }
 
 /** 1 塊を読んだ結果。[text] はエミュレータへ渡す出力（アプリの印だけを除いたもの）。 */
@@ -39,6 +41,7 @@ class TerminalOutputScanner(@Volatile var nonce: String? = null) {
     private var linkUrl: String? = null
     private val linkText = StringBuilder()
     private val codes = LoginCodeFinder()
+    private val loginUrls = ManualLoginUrlFinder()
 
     fun scan(chunk: String): ScanResult {
         val out = StringBuilder(chunk.length)
@@ -92,7 +95,10 @@ class TerminalOutputScanner(@Volatile var nonce: String? = null) {
     }
 
     /** 新しいコマンドの出力が始まる（プロンプトの印のあと）。ログインのコードを探し直す。 */
-    fun newCommand() = codes.reset()
+    fun newCommand() {
+        codes.reset()
+        loginUrls.reset()
+    }
 
     /** ターミナルを開き直した。持ち越しも行も捨てる。 */
     fun reset() {
@@ -103,6 +109,7 @@ class TerminalOutputScanner(@Volatile var nonce: String? = null) {
         linkUrl = null
         linkText.clear()
         codes.reset()
+        loginUrls.reset()
     }
 
     /** OSC を読み終えた。[bodyEnd] は終わりの印の位置（`ESC ]` の後ろから、ここまでが中身）。 */
@@ -113,6 +120,7 @@ class TerminalOutputScanner(@Volatile var nonce: String? = null) {
             AppMarker.Prompt -> {
                 completeLine(events)
                 codes.reset()
+                loginUrls.reset()
                 events += ScanEvent.Prompt
             }
             null -> {
@@ -162,7 +170,9 @@ class TerminalOutputScanner(@Volatile var nonce: String? = null) {
     private fun completeLine(events: MutableList<ScanEvent>) {
         carriageReturn = false
         if (line.isEmpty()) return
-        codes.onLine(line.toString())?.let { events += it }
+        val text = line.toString()
+        codes.onLine(text)?.let { events += it }
+        loginUrls.onLine(text)?.let { events += it }
         line.clear()
     }
 

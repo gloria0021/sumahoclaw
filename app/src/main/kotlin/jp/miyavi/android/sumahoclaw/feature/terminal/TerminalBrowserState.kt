@@ -1,6 +1,7 @@
 package jp.miyavi.android.sumahoclaw.feature.terminal
 
 import java.security.MessageDigest
+import jp.miyavi.android.sumahoclaw.core.data.OAuthLoginUrl
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -17,6 +18,8 @@ data class BrowserRequest(
         CLI_OPEN,
         /** 出力からログインのコードを見つけた（US1）。 */
         LOGIN_CODE,
+        /** 出力から、スマホでも終われるログインの URL を見つけた（コードを出す URL）。 */
+        LOGIN_URL,
         /** 押した URL をブラウザで開けなかった。 */
         TAP,
     }
@@ -50,7 +53,19 @@ class TerminalBrowserState(
                 _links.addLast(link)
                 while (_links.size > MAX_TERMINAL_LINKS) _links.removeFirst()
             }
-            is ScanEvent.CliOpen -> show(BrowserRequest(event.url, null, BrowserRequest.Source.CLI_OPEN))
+            is ScanEvent.CliOpen -> {
+                // 自動で戻る URL（redirect_uri が localhost）は Gateway のマシンでしか終われない。
+                // コードを出す URL をもう出していれば、そちらを残す
+                val keep = _request.value?.source == BrowserRequest.Source.LOGIN_URL && OAuthLoginUrl.isLoopbackRedirect(event.url)
+                if (!keep) show(BrowserRequest(event.url, null, BrowserRequest.Source.CLI_OPEN))
+            }
+            is ScanEvent.LoginUrl -> {
+                val current = _request.value
+                val replace = current == null || current.source == BrowserRequest.Source.LOGIN_URL ||
+                    current.source == BrowserRequest.Source.TAP ||
+                    current.source == BrowserRequest.Source.CLI_OPEN && current.url?.let(OAuthLoginUrl::isLoopbackRedirect) == true
+                if (replace) show(BrowserRequest(event.url, null, BrowserRequest.Source.LOGIN_URL))
+            }
             is ScanEvent.LoginCode -> {
                 val current = _request.value
                 // 同じコードの URL が後から分かったときは、帯を差し替えずに URL だけ足す

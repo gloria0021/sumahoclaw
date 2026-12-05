@@ -160,8 +160,9 @@ internal fun ClaudeLoginSheet(
                                 TextButton(onClick = { openFailed = !openInBrowser(context, state.url) }) {
                                     Text(stringResource(R.string.claude_login_open_page))
                                 }
+                                val urlLabel = stringResource(R.string.claude_login_url_label)
                                 TextButton(onClick = {
-                                    copySensitive(context, context.getString(R.string.claude_login_url_label), state.url)
+                                    copySensitive(context, urlLabel, state.url)
                                     urlCopied = true
                                 }) {
                                     Text(stringResource(if (urlCopied) R.string.terminal_browser_copied else R.string.terminal_browser_copy_url))

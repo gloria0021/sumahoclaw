@@ -224,6 +224,7 @@
     <string name="chat_model_pill_effort_cd">%1$s, esforço %2$s, %3$s do contexto usado. Toque para abrir as configurações e o uso</string>
     <string name="chat_more_cd">Mais ações</string>
     <string name="chat_new_cd">Novo chat</string>
+    <string name="chat_newer_failed">Não foi possível carregar as mensagens mais recentes. Toque para tentar novamente</string>
     <string name="chat_notice_compaction">Contexto compactado</string>
     <string name="chat_notice_compaction_tokens">Contexto compactado (%1$s → %2$s tokens)</string>
     <string name="chat_notice_hide">Ocultar conteúdo</string>
@@ -1050,6 +1051,7 @@
     <string name="usage_window_week">1 semana</string>
     <string name="voice_error">Não foi possível reconhecer a fala</string>
     <string name="voice_permission_denied">A entrada de voz precisa da permissão do microfone</string>
+    <string name="worktree_archive_failed">A mesclagem foi concluída, mas não foi possível arquivar a conversa</string>
     <string name="worktree_archived_owner">Usado pela sessão arquivada \"%1$s\"</string>
     <string name="worktree_base">Branch base</string>
     <string name="worktree_base_current">Vazio: o branch atual</string>

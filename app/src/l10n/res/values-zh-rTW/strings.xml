@@ -224,6 +224,7 @@
     <string name="chat_model_pill_effort_cd">%1$s、強度 %2$s、已使用 %3$s 的上下文。點兩下可開啟設定與用量</string>
     <string name="chat_more_cd">更多操作</string>
     <string name="chat_new_cd">新增對話</string>
+    <string name="chat_newer_failed">無法載入較新的訊息。點一下即可重試</string>
     <string name="chat_notice_compaction">已壓縮脈絡</string>
     <string name="chat_notice_compaction_tokens">已壓縮脈絡（%1$s → %2$s 個 token）</string>
     <string name="chat_notice_hide">收合內容</string>
@@ -1044,6 +1045,7 @@
     <string name="usage_window_week">1 週</string>
     <string name="voice_error">無法辨識語音</string>
     <string name="voice_permission_denied">未取得麥克風權限,無法使用語音輸入</string>
+    <string name="worktree_archive_failed">合併已完成，但無法封存對話</string>
     <string name="worktree_archived_owner">「%1$s」已由封存的工作階段使用</string>
     <string name="worktree_base">基底分支</string>
     <string name="worktree_base_current">留空則使用目前的分支</string>

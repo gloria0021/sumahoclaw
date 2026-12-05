@@ -197,6 +197,7 @@ internal fun ChatScreen(
     val worktreeMerged = stringResource(R.string.worktree_merged)
     val worktreeMergeUnfinished = stringResource(R.string.worktree_merge_unfinished)
     val worktreeMergeUnverified = stringResource(R.string.worktree_merge_unverified)
+    val worktreeArchiveFailed = stringResource(R.string.worktree_archive_failed)
     val grouping by viewModel.sessionGrouping.collectAsStateWithLifecycle()
     // 会話の画面が見えているあいだだけ「開いている」とする（ほかの画面を重ねた・裏に回ったら外す。spec 006 FR-011）
     androidx.lifecycle.compose.LifecycleResumeEffect(viewModel) {
@@ -221,6 +222,9 @@ internal fun ChatScreen(
                 ChatEvent.WorktreeMerged -> snackbar.showSnackbar(worktreeMerged)
                 ChatEvent.WorktreeMergeUnfinished -> snackbar.showSnackbar(worktreeMergeUnfinished, duration = SnackbarDuration.Long)
                 ChatEvent.WorktreeMergeUnverified -> snackbar.showSnackbar(worktreeMergeUnverified, duration = SnackbarDuration.Long)
+                is ChatEvent.WorktreeArchiveFailed -> if (
+                    snackbar.showSnackbar(worktreeArchiveFailed, retry, duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed
+                ) viewModel.retryWorktreeArchive(event.session)
                 is ChatEvent.Error -> snackbar.showSnackbar(event.message ?: sendFailed)
                 // 設定は元の値に戻したうえで知らせ、同じ値で再試行できるようにする（マスター指定 2026-11-26）
                 is ChatEvent.SettingFailed -> if (
@@ -345,7 +349,7 @@ data class ChatActions(
     /** 古いメッセージを読み足す（true は押しての再試行）。 */
     val loadOlder: (Boolean) -> Unit = {},
     /** 検索で飛んだ先の窓から、新しい方へ読み進める。 */
-    val loadNewer: () -> Unit = {},
+    val loadNewer: (Boolean) -> Unit = {},
     /** 検索で飛んだ先の窓を捨てて、最新に戻る。 */
     val returnToLatest: () -> Unit = {},
     val cancelPending: (String) -> Unit,
@@ -1304,7 +1308,7 @@ private fun MessageList(
     /** 古いメッセージを読み足す（true は押しての再試行）。 */
     onLoadOlder: (Boolean) -> Unit = {},
     /** 検索で飛んだ先の窓から、新しい方へ読み進める。 */
-    onLoadNewer: () -> Unit = {},
+    onLoadNewer: (retry: Boolean) -> Unit = {},
     /** 検索の語（当たったメッセージの一致に色を付ける）。 */
     searchQuery: String? = null,
     /** 検索で当たったメッセージ（そこへスクロールする）。 */
@@ -1381,8 +1385,8 @@ private fun MessageList(
         val nearNewest by remember(listState) {
             androidx.compose.runtime.derivedStateOf { listState.firstVisibleItemIndex <= NEWER_PREFETCH_ROWS }
         }
-        val canLoadNewer = chat.detached && chat.hasNewer && !chat.loadingNewer
-        LaunchedEffect(nearNewest, canLoadNewer) { if (nearNewest && canLoadNewer) onLoadNewer() }
+        val canLoadNewer = chat.detached && chat.hasNewer && !chat.loadingNewer && !chat.newerFailed
+        LaunchedEffect(nearNewest, canLoadNewer) { if (nearNewest && canLoadNewer) onLoadNewer(false) }
         // 検索で当たったメッセージへ送る（押した移動なので動かす。遠ければ LazyColumn が途中を飛ばす）
         // 行は ViewModel が裏で組むので、読み足した直後はまだ無いことがある。行がそろったときに 1 回だけ送る
         var scrolledTick by remember(listState) { mutableIntStateOf(0) }
@@ -1419,7 +1423,11 @@ private fun MessageList(
                     // 検索で飛んだ先の窓では、末尾の生成中・未読を出さない（古い会話の続きに見えてしまうため）。下の端では新しい方を読み込み中に
                     if (chat.detached) {
                         if (chat.hasNewer) Box(Modifier.fillMaxWidth().padding(top = Spacing.l), contentAlignment = Alignment.Center) {
-                            LoadingIndicator(Modifier.size(Dimens.minTouchTarget))
+                            if (chat.newerFailed) {
+                                TextButton(onClick = { onLoadNewer(true) }) { Text(stringResource(R.string.chat_newer_failed)) }
+                            } else {
+                                LoadingIndicator(Modifier.size(Dimens.minTouchTarget))
+                            }
                         }
                     } else if (chat.running || liveText.isNotBlank()) {
                         LiveAssistantMessage(

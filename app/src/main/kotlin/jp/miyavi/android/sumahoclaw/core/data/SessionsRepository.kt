@@ -312,10 +312,18 @@ class SessionsRepository(
             val current = find(session.key) ?: session
             val diff = if (finished) runCatching { diff(current, summaryOnly = true) }.getOrNull() else null
             val merged = worktreeMerged(diff) { runCatching { branchMerged(current) }.getOrNull() }
-            if (merged == true && !current.archived) runCatching { setArchived(current, true) }
+            // マージは済んだがアーカイブできなかった（権限の失効・切断など）ときは、完了とせず会話を残す（CJ レビュー 2026-12-05）
+            val archived = merged != true || current.archived || try {
+                setArchived(current, true)
+                true
+            } catch (error: kotlinx.coroutines.CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                false
+            }
             _worktreeFinishes.emit(
                 when (merged) {
-                    true -> WorktreeFinish.Merged(current)
+                    true -> if (archived) WorktreeFinish.Merged(current) else WorktreeFinish.ArchiveFailed(current)
                     false -> WorktreeFinish.Unmerged(current)
                     null -> WorktreeFinish.Unverified(current)
                 },
@@ -693,6 +701,8 @@ data class DiffFile(
 sealed interface WorktreeFinish {
     val session: SessionSummary
     data class Merged(override val session: SessionSummary) : WorktreeFinish
+    /** マージは確かめられたが、アーカイブできなかった。会話は残し、アーカイブだけやり直せる。 */
+    data class ArchiveFailed(override val session: SessionSummary) : WorktreeFinish
     data class Unmerged(override val session: SessionSummary) : WorktreeFinish
     /** 差分かマージを確かめられなかった（集計が終わらない・シェルを開けないなど）。終えない。 */
     data class Unverified(override val session: SessionSummary) : WorktreeFinish

@@ -224,6 +224,7 @@
     <string name="chat_model_pill_effort_cd">%1$s、エフォート %2$s、コンテキスト %3$s 使用。押すと設定と使用量を開きます</string>
     <string name="chat_more_cd">その他の操作</string>
     <string name="chat_new_cd">新規チャット</string>
+    <string name="chat_newer_failed">新しいメッセージを読み込めませんでした。押すと再試行します</string>
     <string name="chat_notice_compaction">コンテキストを圧縮しました</string>
     <string name="chat_notice_compaction_tokens">コンテキストを圧縮しました（%1$s → %2$s トークン）</string>
     <string name="chat_notice_hide">中身を閉じる</string>
@@ -1044,6 +1045,7 @@
     <string name="usage_window_week">1週間</string>
     <string name="voice_error">音声を認識できませんでした</string>
     <string name="voice_permission_denied">マイクの許可がないため、音声入力を使えません</string>
+    <string name="worktree_archive_failed">マージは済みましたが、会話をアーカイブできませんでした</string>
     <string name="worktree_archived_owner">「%1$s」はアーカイブ済みのセッションが使っています</string>
     <string name="worktree_base">元にするブランチ</string>
     <string name="worktree_base_current">空なら今のブランチ</string>

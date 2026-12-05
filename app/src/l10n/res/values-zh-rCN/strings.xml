@@ -224,6 +224,7 @@
     <string name="chat_model_pill_effort_cd">%1$s，强度 %2$s，已使用 %3$s 上下文。点按可打开设置和用量</string>
     <string name="chat_more_cd">更多操作</string>
     <string name="chat_new_cd">新建聊天</string>
+    <string name="chat_newer_failed">无法加载更新的消息。点按重试</string>
     <string name="chat_notice_compaction">上下文已压缩</string>
     <string name="chat_notice_compaction_tokens">上下文已压缩（%1$s → %2$s 个 token）</string>
     <string name="chat_notice_hide">收起内容</string>
@@ -1044,6 +1045,7 @@
     <string name="usage_window_week">1周</string>
     <string name="voice_error">无法识别语音</string>
     <string name="voice_permission_denied">没有麦克风权限，无法使用语音输入</string>
+    <string name="worktree_archive_failed">合并已完成,但无法归档该对话</string>
     <string name="worktree_archived_owner">“%1$s”正被已归档的会话占用</string>
     <string name="worktree_base">基础分支</string>
     <string name="worktree_base_current">留空则使用当前分支</string>

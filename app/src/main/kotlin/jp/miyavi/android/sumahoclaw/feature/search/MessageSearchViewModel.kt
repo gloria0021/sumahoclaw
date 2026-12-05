@@ -71,11 +71,14 @@ class MessageSearchViewModel(
 
     val state: StateFlow<MessageSearchUiState> = combine(query, agentId, result, sessions.agents, settings.agentLayout) { q, a, r, agents, layout ->
         val byId = agents.agents.associateBy(Agent::id)
+        // 結果は、探したときの語とエージェントが今の条件と同じときだけ出す（変えた直後に前の結果を押して、
+        // 別のエージェントの会話を開かないように。CJ レビュー 2026-12-05）。違うあいだは探している最中として見せる
+        val current = r.query == q.trim() && r.agentId == a
         MessageSearchUiState(
             query = q,
             agentId = a,
             agents = layout.visible(agents.agents),
-            groups = r.hits.groupBy { it.sessionKey }.map { (key, hits) ->
+            groups = if (!current) emptyList() else r.hits.groupBy { it.sessionKey }.map { (key, hits) ->
                 SessionHits(
                     sessionKey = key,
                     session = r.sessions[key],
@@ -83,11 +86,11 @@ class MessageSearchViewModel(
                     hits = hits.sortedByDescending { it.timestamp ?: 0L },
                 )
             }.sortedByDescending { it.latest },
-            searching = r.searching,
-            failed = r.failed,
-            searched = r.searched && r.query == q,
-            truncated = r.truncated,
-            indexing = r.indexing,
+            searching = r.searching || (!current && q.isNotBlank()),
+            failed = current && r.failed,
+            searched = current && r.searched,
+            truncated = current && r.truncated,
+            indexing = current && r.indexing,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), MessageSearchUiState(query = query.value))
 
@@ -133,10 +136,11 @@ class MessageSearchViewModel(
                 null
             }
             result.value = if (found == null) {
-                result.value.copy(searching = false, failed = true, searched = true, query = query.value)
+                SearchOutcome(query = q, agentId = agent, failed = true, searched = true)
             } else {
                 SearchOutcome(
-                    query = query.value,
+                    query = q,
+                    agentId = agent,
                     hits = found.hits,
                     sessions = found.sessions.associateBy(SessionSummary::key),
                     searched = true,
@@ -148,7 +152,9 @@ class MessageSearchViewModel(
     }
 
     private data class SearchOutcome(
+        /** 探したときの語（前後の空白を除いたもの）とエージェント。今の条件と違えば結果を出さない。 */
         val query: String = "",
+        val agentId: String? = null,
         val hits: List<SearchHit> = emptyList(),
         val sessions: Map<String, SessionSummary> = emptyMap(),
         val searching: Boolean = false,

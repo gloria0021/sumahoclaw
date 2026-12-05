@@ -64,6 +64,8 @@ data class ChatState(
     /** 飛んだ先の窓より新しいメッセージがまだあるか。 */
     val hasNewer: Boolean = false,
     val loadingNewer: Boolean = false,
+    /** 新しい方を読み進められなかった（窓と目印は残し、自動では読み直さず、押して再試行。CJ レビュー 2026-12-05）。 */
+    val newerFailed: Boolean = false,
     internal val newerCursor: String? = null,
 ) {
     val reportedOutputTokens: Long? get() = usageByRun[activeRunId ?: live?.runId]?.tokens
@@ -381,6 +383,7 @@ class ChatSession(
                         olderFailed = false,
                         newerCursor = newer,
                         hasNewer = true,
+                        newerFailed = false,
                     )
                 }
                 true
@@ -390,23 +393,29 @@ class ChatSession(
 
     /**
      * 飛んだ先の窓から、新しい方へ 1 ページ読み進める。末尾に追いついたら（目印が無くなったら）最新の末尾とつなぎ直す。
+     * 読めなかったとき（通信の失敗）は「追いついた」と見なさず、窓と目印を残して [ChatState.newerFailed] にする。
+     * 自動では読み直さない（下の端で失敗を繰り返さないため）。押して再試行するときは [retry]（CJ レビュー 2026-12-05）。
      */
-    suspend fun loadNewer() {
+    suspend fun loadNewer(retry: Boolean = false) {
         val before = _state.value
-        if (!before.detached || before.loadingNewer) return
-        _state.update { it.copy(loadingNewer = true) }
+        if (!before.detached || before.loadingNewer || (before.newerFailed && !retry)) return
+        _state.update { it.copy(loadingNewer = true, newerFailed = false) }
         refreshLock.withLock {
             withContext(Dispatchers.Default) {
                 val cursor = _state.value.newerCursor
-                val root = cursor?.let {
-                    runCatching {
-                        gateway.request("chat.history", buildJsonObject {
-                            put("sessionKey", sessionKey)
-                            put("agentId", agentId)
-                            put("cursor", it)
-                            put("limit", OLDER_PAGE_LIMIT)
-                        }).asObject()
-                    }.getOrNull()
+                val root = if (cursor == null) null else try {
+                    gateway.request("chat.history", buildJsonObject {
+                        put("sessionKey", sessionKey)
+                        put("agentId", agentId)
+                        put("cursor", cursor)
+                        put("limit", OLDER_PAGE_LIMIT)
+                    }).asObject() ?: throw IllegalStateException("chat.history returned no object")
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    _state.update { it.copy(loadingNewer = false) }
+                    throw e
+                } catch (_: Exception) {
+                    _state.update { it.copy(loadingNewer = false, newerFailed = true) }
+                    return@withContext
                 }
                 val next = root?.string("newerCursor")
                 if (root != null && root.bool("windowReset") != true && next != null) {
@@ -420,7 +429,7 @@ class ChatSession(
                         )
                     }
                 } else {
-                    // 末尾に追いついた（または目印が切れた）: 最新の末尾を読み、つながる所まで今の一覧を残す
+                    // 末尾に追いついた（目印が無い・次の目印が無い・Gateway が窓を作り直した）: 最新の末尾を読み、つながる所まで今の一覧を残す
                     if (root != null && root.bool("windowReset") != true) {
                         val newer = parseMessages(root, indexBase = -(++olderPages) * OLDER_INDEX_STRIDE)
                         _state.update { current ->
@@ -428,7 +437,7 @@ class ChatSession(
                             current.copy(messages = current.messages + newer.filterNot { it.id in known })
                         }
                     }
-                    _state.update { it.copy(detached = false, newerCursor = null, hasNewer = false, loadingNewer = false) }
+                    _state.update { it.copy(detached = false, newerCursor = null, hasNewer = false, loadingNewer = false, newerFailed = false) }
                     fetchHistory()
                 }
             }
@@ -440,7 +449,7 @@ class ChatSession(
         if (!_state.value.detached) return
         refreshLock.withLock {
             _state.update {
-                it.copy(detached = false, extended = false, newerCursor = null, hasNewer = false, loadingNewer = false, olderFailed = false)
+                it.copy(detached = false, extended = false, newerCursor = null, hasNewer = false, loadingNewer = false, newerFailed = false, olderFailed = false)
             }
             withContext(Dispatchers.Default) { fetchHistory() }
         }

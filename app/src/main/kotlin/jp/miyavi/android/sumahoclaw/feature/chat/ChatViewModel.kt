@@ -197,7 +197,10 @@ data class MessageSearchState(
     val target: String? = null,
     /** 当たったメッセージを一覧に出すために、古い分を読んでいる。 */
     val revealing: Boolean = false,
-    /** 出せたら増える（同じメッセージへもう一度送ったときもスクロールし直す）。 */
+    /**
+     * 出せたら新しい番号になる（同じメッセージへもう一度送ったときもスクロールし直す）。番号は ViewModel の通し番号で、
+     * 検索を閉じて開き直しても巻き戻らない（巻き戻ると一覧が「もう送った」と見なしてスクロールしない。CJ レビュー 2026-12-05）。
+     */
     val revealTick: Int = 0,
 )
 
@@ -221,6 +224,8 @@ sealed interface ChatEvent {
     data object WorktreeMergeUnfinished : ChatEvent
     /** マージされたか確かめられなかったので、並行開発を続けている。 */
     data object WorktreeMergeUnverified : ChatEvent
+    /** マージは済んだが、会話をアーカイブできなかった（会話は残す。Snackbar の「再試行」でアーカイブだけやり直す）。 */
+    data class WorktreeArchiveFailed(val session: SessionSummary) : ChatEvent
 }
 
 /**
@@ -353,6 +358,7 @@ class ChatViewModel(
                     }
                     is jp.miyavi.android.sumahoclaw.core.data.WorktreeFinish.Unmerged -> _events.tryEmit(ChatEvent.WorktreeMergeUnfinished)
                     is jp.miyavi.android.sumahoclaw.core.data.WorktreeFinish.Unverified -> _events.tryEmit(ChatEvent.WorktreeMergeUnverified)
+                    is jp.miyavi.android.sumahoclaw.core.data.WorktreeFinish.ArchiveFailed -> _events.tryEmit(ChatEvent.WorktreeArchiveFailed(result.session))
                 }
             }
         }
@@ -523,6 +529,8 @@ class ChatViewModel(
     suspend fun loadProviderUsage(): List<ProviderUsage> = withContext(Dispatchers.Default) {
         // 設定で消したプロバイダは出さず、CLI も起動しない（マスター指定 2026-12-01）
         val hidden = settings.hiddenUsageProviders.first()
+        // すべて消していれば Gateway にも問い合わせない（節ごと出さない。CJ レビュー 2026-12-05）
+        if (hidden.containsAll(UsageProvider.entries)) return@withContext emptyList<ProviderUsage>().also { sheetCache.providers = it }
         val gatewayUsage = gatewayProviderUsage().filterNot { it.usageProvider() in hidden }
         val current = state.value
         val draftModel = _composer.value.sessionOptions[SessionSetting.MODEL]
@@ -935,7 +943,7 @@ class ChatViewModel(
     fun refreshSessions(agentId: String) = mutate { sessions.refresh(agentId) }
     fun retryHistory() = mutate { currentChat.value?.refreshHistory() }
     /** 検索で飛んだ先の窓から、新しい方へ読み進める。 */
-    fun loadNewer() = mutate { currentChat.value?.loadNewer() }
+    fun loadNewer(retry: Boolean = false) = mutate { currentChat.value?.loadNewer(retry) }
     /** 検索で飛んだ先の窓を捨てて、最新に戻る。 */
     fun returnToLatest() = mutate { currentChat.value?.returnToLatest() }
 
@@ -1026,6 +1034,9 @@ class ChatViewModel(
         hits.getOrNull(start)?.let { revealHit(it) }
     }
 
+    /** [MessageSearchState.revealTick] の通し番号（検索を閉じても巻き戻さない）。 */
+    private var revealSerial = 0
+
     private suspend fun revealHit(hit: jp.miyavi.android.sumahoclaw.core.data.SearchHit) {
         val chat = currentChat.value ?: return
         _messageSearch.update { it?.copy(revealing = true) }
@@ -1036,13 +1047,34 @@ class ChatViewModel(
         } catch (_: Exception) {
             false
         }
+        val tick = if (shown) ++revealSerial else null
         _messageSearch.update {
-            it?.copy(revealing = false, target = if (shown) hit.messageId else it.target, revealTick = it.revealTick + if (shown) 1 else 0)
+            it?.copy(revealing = false, target = if (shown) hit.messageId else it.target, revealTick = tick ?: it.revealTick)
         }
         if (!shown) _events.tryEmit(ChatEvent.SearchRevealFailed)
     }
     /** 上へスクロールしたときに古いメッセージを読み足す（[retry] は読み足せなかったあとの押しての再試行）。 */
     fun loadOlder(retry: Boolean = false) = mutate { currentChat.value?.loadOlder(retry) }
+
+    /** マージの済んだ並行開発の会話を、アーカイブだけやり直す。できたら終えたことを知らせ、開いていれば新規チャットに戻す。 */
+    fun retryWorktreeArchive(session: SessionSummary) {
+        viewModelScope.launch {
+            val done = try {
+                sessions.setArchived(session, true)
+                true
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                false
+            }
+            if (done) {
+                if (selectedSessionKey.value == session.key) newChat()
+                _events.tryEmit(ChatEvent.WorktreeMerged)
+            } else {
+                _events.tryEmit(ChatEvent.WorktreeArchiveFailed(session))
+            }
+        }
+    }
 
     private fun mutate(block: suspend () -> Unit) {
         viewModelScope.launch { runCatching { block() }.onFailure { _events.tryEmit(ChatEvent.Error(it.message)) } }

@@ -224,6 +224,7 @@
     <string name="chat_model_pill_effort_cd">%1$s, Effort %2$s, %3$s des Kontexts verwendet. Tippen, um Einstellungen und Nutzung zu öffnen</string>
     <string name="chat_more_cd">Weitere Aktionen</string>
     <string name="chat_new_cd">Neuer Chat</string>
+    <string name="chat_newer_failed">Neuere Nachrichten konnten nicht geladen werden. Tippen zum Wiederholen</string>
     <string name="chat_notice_compaction">Kontext komprimiert</string>
     <string name="chat_notice_compaction_tokens">Kontext komprimiert (%1$s → %2$s Tokens)</string>
     <string name="chat_notice_hide">Inhalt ausblenden</string>
@@ -1047,6 +1048,7 @@
     <string name="usage_window_week">1 Woche</string>
     <string name="voice_error">Sprache konnte nicht erkannt werden</string>
     <string name="voice_permission_denied">Für die Spracheingabe wird die Mikrofonberechtigung benötigt</string>
+    <string name="worktree_archive_failed">Der Merge ist abgeschlossen, aber die Unterhaltung konnte nicht archiviert werden</string>
     <string name="worktree_archived_owner">Wird von der archivierten Sitzung „%1$s“ verwendet</string>
     <string name="worktree_base">Basis-Branch</string>
     <string name="worktree_base_current">Leer: aktueller Branch</string>

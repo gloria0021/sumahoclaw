@@ -224,6 +224,7 @@
     <string name="chat_model_pill_effort_cd">%1$s, effort %2$s, %3$s of context used. Tap to open settings and usage</string>
     <string name="chat_more_cd">More actions</string>
     <string name="chat_new_cd">New chat</string>
+    <string name="chat_newer_failed">Couldn\'t load newer messages. Tap to retry</string>
     <string name="chat_notice_compaction">Context compacted</string>
     <string name="chat_notice_compaction_tokens">Context compacted (%1$s → %2$s tokens)</string>
     <string name="chat_notice_hide">Hide contents</string>
@@ -1047,6 +1048,7 @@
     <string name="usage_window_week">1 week</string>
     <string name="voice_error">Couldn\'t recognize speech</string>
     <string name="voice_permission_denied">Voice input needs microphone permission</string>
+    <string name="worktree_archive_failed">Merge completed, but the conversation couldn\'t be archived</string>
     <string name="worktree_archived_owner">Used by archived session \"%1$s\"</string>
     <string name="worktree_base">Base branch</string>
     <string name="worktree_base_current">Empty: the current branch</string>

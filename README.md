@@ -38,6 +38,7 @@ Enter your Gateway URL and token, then approve the connection. Tailscale is reco
 - Switch between Chat and Dev modes.
 - Check Git diffs, branches, and worktrees in Dev mode.
 - Quickly switch between up to four agents using tabs.
+- Search across your chats by keyword.
 - (Experimental) Turn the top of the panel into a [virtual office](#virtual-office-experimental).
 
 <p>
@@ -49,7 +50,9 @@ Enter your Gateway URL and token, then approve the connection. Tailscale is reco
 ### Session view
 
 - View session conversations and access features from the session menu.
-- Switch models and reasoning effort, and check usage, host memory, and disk space.
+- Switch models and reasoning effort, and check usage, host memory, and disk space. Usage limits cover ChatGPT, Claude, and Antigravity.
+- Scroll back through older messages and search within a chat by keyword.
+- Check the working folder's Git history with a graph.
 
 <p>
   <img src="docs/media/session-menu.png" width="220" alt="Session menu">
@@ -58,8 +61,9 @@ Enter your Gateway URL and token, then approve the connection. Tailscale is reco
 
 ### Virtual office (experimental)
 
-- The agents in the side panel (up to four) appear as characters. Choose from 16 looks: people, dogs, and cats.
+- The agents in the side panel (up to four) appear as characters. Choose from 20 looks: people, dogs, cats, and unique characters.
 - While a session is running, its agent works at their own desk.
+- Tap a character to zoom in on it.
 
 <p>
   <img src="docs/media/virtual-office-day.png" width="220" alt="Virtual office by day: two agents working at their desks while two others chat">
@@ -70,7 +74,8 @@ Enter your Gateway URL and token, then approve the connection. Tailscale is reco
 
 - Browse file dates and sizes in the file tree, upload files, and create files and folders.
 - View, edit, and delete files in the file viewer.
-- Use the terminal.
+- Use the terminal. Tap a URL in the output to open it in your phone's browser; login codes appear in a banner.
+- Sign in to Claude from Settings.
 - Quickly create a worktree with the parallel development button.
 - When you finish parallel development, choose to request a merge or discard the work.
 

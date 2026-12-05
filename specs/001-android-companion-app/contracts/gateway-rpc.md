@@ -37,7 +37,8 @@
 | | `terminal.open` / `terminal.input` / `terminal.data` / `terminal.close` | admin | 履歴（使い捨てのシェルで `git log` / `git show`）と、並行開発を終える前のマージの確認（`merged`）。詳しくは `contracts/git-history-shell.md`。`sessions.diff` の `scope: "commit"` は既定のブランチより先のコミットしか受け付けないので使わない |
 | US1 補完 | `commands.list` | read | `/` のコマンドと `$` のスキルの候補 |
 | US1 会話 | `chat.startup` | read | 会話を開く（モデルの一覧の準備を待たない） |
-| | `chat.history` | read | 履歴（遡って読み込む） |
+| | `chat.history` | read | 履歴（遡って読み込む。古い方は `olderCursor` で 100 件ずつ。目印が切れていたら、いちばん古いメッセージの ID で前後を読み、それより前だけ使う） |
+| US1 検索 | `sessions.search` | read（Gateway の資料で未確認） | セッション内の検索（`sessionKeys`）と会話の検索（`scope`。サブエージェント・cron・システム・ドックは除く）。最大 25 件 |
 | | `chat.message.get` | read | 1 件の全文（省略された長い応答） |
 | | `sessions.messages.subscribe` / `unsubscribe` | read | 開いている会話のイベント（`includeApprovals: true`） |
 | | `chat.send` | write | 送信（冪等キー付き。添付は `policy.attachments` の上限内） |
@@ -53,6 +54,9 @@
 | | `sessions.patch` | dynamic | `permissionMode`（権限） |
 | US4 使用量 | `models.authStatus` / `usage.status` | read | プロバイダの使用枠（`models.authStatus` を優先） |
 | | `sessions.usage` | read | セッションの使用量とコンテキストの内訳（`contextWeight`） |
+| | `terminal.open` / `terminal.input` / `terminal.data` / `terminal.close` | admin | Claude Code・Antigravity の使用枠（使い捨てのシェルで `claude -p /usage`・`agy -p /usage`。シートを開いたときだけ、5 分は取り直さない） |
+| 設定 | `system.info` | read（Gateway の資料で未確認） | Gateway の稼働時間（`uptimeMs`。設定を開いたときに 1 回。メソッドが無い Gateway では出さない） |
+| | `terminal.open` / `terminal.input` / `terminal.data` / `terminal.close` | admin | 「Claude にログイン」（`claude auth login` だけを動かす PTY。既定のエージェントで開く。spec 010 FR-016） |
 | US5 ファイル | `sessions.files.list` / `get` / `set` | read / write | 作業フォルダ（`set` は `expectedHash` で衝突検出） |
 | | `sessions.files.download` | read | ダウンロードの短命のリンク（接続に紐付く。切れたら取り直して Range で続きから） |
 | | `agents.workspace.list` / `get` | read | エージェントのワークスペース（読み取り専用） |

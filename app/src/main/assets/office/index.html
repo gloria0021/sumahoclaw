@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Agent Office 試作（SumahoClaw spec 009）</title>
+<title>clawsoffice（クロー達のオフィス）</title>
 <style>
   html, body { margin: 0; }
   body { font-family: system-ui, sans-serif; background: #f3efe7; color: #1d1d22; }
@@ -80,7 +80,7 @@ const COLORS = {
   cooler: '#e8eef5', coolerWater: '#8fc1e8', printer: '#dfe1e6', printerDark: '#4a4f58',
   sofa: '#5b7fa6', sofaCushion: '#6f93ba', coffeeTable: '#8a6a4e', loungeRug: '#d9cbb5', magazine: '#e06a5a',
   lampBase: '#3d424a', lampShade: '#f3e6c8',
-  bedFrame: '#b8916b', mattress: '#f4f1ea', pillow: '#ffffff', blanket: '#7f9cc9', nightstand: '#a7835f', napRug: '#cfc2d8',
+  bedFrame: '#b8916b', mattress: '#f4f1ea', pillow: '#ffffff', blanket: '#7f9cc9', nightstand: '#a7835f', napRug: '#bfcec2',
   artFrame: '#2b2f36', art1: '#e9b44c', art2: '#4f81bd', art3: '#e06a5a', art4: '#86a294',
   potWhite: '#e6e1d8', potTerra: '#b86b3c', potDark: '#3a3f47', soil: '#4a3a2c', trunk: '#7a5a3c',
   leaf: '#4f8a4b', leaf2: '#3f7a3c', leaf3: '#6aa35a', leaf4: '#2f6b3a',
@@ -234,22 +234,21 @@ function rug(w, d, x, z, material) {
 // デスクの島の下はタイルカーペット
 rug(6.2, 7.0, -2.6, -0.8, new THREE.MeshLambertMaterial({ map: canvasTexture(128, 128, (g) => {
   for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) {
-    g.fillStyle = (i + j) % 2 ? '#8c96a5' : '#848e9d'; g.fillRect(i * 64, j * 64, 64, 64);
+    g.fillStyle = (i + j) % 2 ? '#628484' : '#6f9190'; g.fillRect(i * 64, j * 64, 64, 64);
     g.strokeStyle = 'rgba(0,0,0,.08)';
     for (let k = 0; k < 64; k += 6) { g.beginPath(); if ((i + j) % 2) { g.moveTo(i * 64 + k, j * 64); g.lineTo(i * 64 + k, j * 64 + 64); } else { g.moveTo(i * 64, j * 64 + k); g.lineTo(i * 64 + 64, j * 64 + k); } g.stroke(); }
   }
 }, [3.5, 3.5]) }));
 // 仮眠室とラウンジのラグ
 rug(5.6, 6.2, 4.35, -4.0, new THREE.MeshLambertMaterial({ map: canvasTexture(128, 128, (g) => {
-  g.fillStyle = '#cfc2d8'; g.fillRect(0, 0, 128, 128);
-  g.strokeStyle = '#b6a7c3'; g.lineWidth = 6; g.strokeRect(8, 8, 112, 112);
+  g.fillStyle = '#bfcec2'; g.fillRect(0, 0, 128, 128);
+  g.strokeStyle = '#8ba69a'; g.lineWidth = 6; g.strokeRect(8, 8, 112, 112);
 }) }));
-rug(3.8, 2.8, 3.6, 3.0, new THREE.MeshLambertMaterial({ map: canvasTexture(128, 96, (g) => {
-  g.fillStyle = '#d9cbb5'; g.fillRect(0, 0, 128, 96);
-  g.fillStyle = '#c9b89d'; for (let i = 0; i < 128; i += 16) g.fillRect(i, 0, 8, 96);
-  g.strokeStyle = '#b8a385'; g.lineWidth = 5; g.strokeRect(4, 4, 120, 88);
-}) }));
-
+// Woven maritime chart: tide contours, a buoy and an ivory selvedge.
+rug(4.15,3.05,3.65,2.72,new THREE.MeshLambertMaterial({map:canvasTexture(512,352,(g,w,h)=>{
+ g.fillStyle='#305756';g.fillRect(0,0,w,h);g.strokeStyle='#d0c49d';g.lineWidth=3;g.strokeRect(10,10,w-20,h-20);g.save();g.beginPath();g.rect(18,18,w-36,h-36);g.clip();
+ for(let i=0;i<16;i++){g.beginPath();for(let x=0;x<=w;x+=4){let y=25*i-40+24*Math.sin(x/85+i*.18)+14*Math.cos(x/44);x?g.lineTo(x,y):g.moveTo(x,y)}g.strokeStyle=i%4?'#628783':'#aaa986';g.lineWidth=i%4?1.6:3.2;g.stroke();}g.restore();g.fillStyle='#dc9770';g.fillRect(62,257,14,14);
+})}));
 // --- 壁（手前へ長く伸ばし、枠の端で切れ目を見せない）
 box(room, 'wall', 0.3, 8, 60, WALL_X - 0.15, 0, 22.5);
 box(room, 'wall', 60, 8, 0.3, 22.5, 0, WALL_Z - 0.15);
@@ -396,7 +395,7 @@ box(room, 'paper', 0.3, 0.06, 0.22, WALL_X + 0.3, 1.05, -2.6); box(room, 'mugBlu
   box(room, 'mugRed', 0.14, 0.03, 0.025, xc - 0.5, 0.99, z + 0.12);
 }
 { // 時計
-  const x = -0.6, y = 2.55, z = WALL_Z;
+  const x = -2.0, y = 2.85, z = WALL_Z;
   const rim = cyl(room, 'clockRim', 0.27, 0.06, x, y, z + 0.03, 20); rim.rotation.x = Math.PI / 2; rim.position.set(x, y, z + 0.03);
   const face = cyl(room, 'clockFace', 0.23, 0.02, x, y, z + 0.065, 20); face.rotation.x = Math.PI / 2; face.position.set(x, y, z + 0.065);
   const hh = box(room, 'hand', 0.025, 0.13, 0.01, x, y, z + 0.08); hh.position.y = y + 0.05; hh.rotation.z = -0.9;
@@ -420,6 +419,15 @@ box(room, 'paper', 0.3, 0.06, 0.22, WALL_X + 0.3, 1.05, -2.6); box(room, 'mugBlu
 
 // --- デスクの島（2×2。モニターは奥向き、間に布の仕切り）
 const desks = [];
+// Each station has an editor and a live-looking, but static, project dashboard.
+function displayArt(i,right){return canvasTexture(384,216,g=>{
+ const rect=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h)}, label=(t,x,y,n,c)=>{g.fillStyle=c;g.font='bold '+n+'px monospace';g.fillText(t,x,y)};
+ const accent=['#4bdac2','#94cf68','#ef9c88','#a6a2ef'][i];
+ if(!right){rect(0,0,384,216,'#15253b');rect(0,0,384,31,'#304962');label(['studio.ts','notes.md','review.ts','scene.ts'][i],14,22,18,'#fff3dc');rect(0,31,53,185,'#223448');
+ for(let r=0;r<9;r++){let y=48+r*18, x=67+(r%3)*13;rect(12,y,19,5,'#76929a');rect(x,y,26+(r*13)%44,6,r%2?accent:'#ffb9a0');rect(x+69,y,28+(r*21+i*9)%107,5,'#adcbdb');}}
+ else{rect(0,0,384,216,'#f4e9ce');rect(0,0,384,33,'#28625f');label('PROJECT / 0'+(i+1),14,23,18,'white');label(['BUILD','INDEX','CHECK','SYNC'][i],16,69,23,'#293f4f');rect(16,85,206,113,'#d6dfd0');for(let k=0;k<10;k++){let h=16+(k*19+i*13)%73;rect(24+k*19,188-h,13,h,k>6?'#d38446':'#3b867b')};for(let k=0;k<3;k++){rect(240,88+k*34,16,16,k===2?'#d89156':'#59978a');rect(265,93+k*34,76-k*11,7,'#6c7d78')}}
+ });}
+
 for (let i = 0; i < SEATS; i++) {
   const col = i % 2, row = Math.floor(i / 2);
   const x = -3.65 + col * 2.1, z = -2.25 + row * 2.7;   // 仮眠室の横（マスター指定 2026-11-28: 右上の空きへ寄せ、横並びに近づける）
@@ -430,9 +438,14 @@ for (let i = 0; i < SEATS; i++) {
   box(g, 'partition', 1.6, 0.42, 0.05, 0, 0.77, -0.43);
   box(g, 'partitionTop', 1.62, 0.03, 0.07, 0, 1.19, -0.43);
   // モニター
-  box(g, 'monitor', 0.24, 0.02, 0.15, 0, 0.77, -0.24);
-  box(g, 'monitor', 0.04, 0.18, 0.04, 0, 0.78, -0.27);
-  box(g, 'monitor', 0.74, 0.44, 0.04, 0, 0.92, -0.28);
+  const screens=[];
+  for(const side of [-1,1]){
+    const arm=new THREE.Group();g.add(arm);arm.position.set(side*.405,0,-.245);arm.rotation.y=-side*.15;
+    box(arm,'monitor',.22,.025,.16,0,.77,0);box(arm,'steel',.054,.29,.055,0,.79,0);
+    box(arm,'monitor',.78,.46,.045,0,1.025,0);
+    const scr=new THREE.Mesh(new THREE.PlaneGeometry(.739,.414),new THREE.MeshBasicMaterial({map:displayArt(i,side>0)}));
+    arm.updateWorldMatrix(true,false);scr.position.set(0,1.255,.025).applyMatrix4(arm.matrixWorld);scr.rotation.y=arm.rotation.y;scene.add(scr);screens.push(scr);
+  }
   box(g, 'keyboard', 0.46, 0.022, 0.15, 0, 0.77, 0.06);
   box(g, 'keyboard', 0.06, 0.025, 0.1, 0.34, 0.77, 0.08);
   // 机の上の小物（席ごとに少しずつ違う）
@@ -441,16 +454,19 @@ for (let i = 0; i < SEATS; i++) {
   box(g, 'paper', 0.24, 0.02 + (i % 2) * 0.03, 0.3, 0.55, 0.77, -0.12);
   if (i % 2 === 0) succulent(g, -0.62, 0.77, -0.22, 20 + i);
   else { box(g, 'book2', 0.22, 0.04, 0.28, -0.55, 0.77, -0.15); box(g, 'book4', 0.2, 0.04, 0.26, -0.55, 0.81, -0.15); }
+  box(g,'shelf',1.61,.035,.81,0,.69,0);
+  for(let r=0;r<3;r++)for(let k=0;k<10;k++)box(g,'handle',.032,.008,.027,-.197+k*.043,.792,.016+r*.042);
+  for(let k=0;k<3;k++)box(g,['book4','paper','book2'][(i+k)%3],.16,.145,.012,-.54+k*.2,.94+(k%2)*.055,-.396);
+  box(g,'deskLeg',.48,.025,.34,.51,.51,.08);box(g,'shelf',.46,.17,.32,.51,.535,.08);box(g,'handle',.14,.022,.014,.51,.624,.249);
   // 椅子
   cyl(g, 'chairBase', 0.26, 0.04, 0, 0.02, 0.72, 10);
   cyl(g, 'chairBase', 0.035, 0.36, 0, 0.06, 0.72, 8);
   box(g, 'chair', 0.5, 0.08, 0.48, 0, 0.42, 0.72);
   box(g, 'chair', 0.48, 0.55, 0.07, 0, 0.55, 0.98);
   // 画面と照り返し（状態で変わるので、まとめる対象の外に置く）
-  const screen = new THREE.Mesh(GEO.box, new THREE.MeshBasicMaterial());
-  screen.scale.set(0.68, 0.38, 0.01); screen.position.set(x, 1.14, z - 0.255); scene.add(screen);
+
   const glow = new THREE.PointLight('#9cc8ff', 0, 2.6, 2); glow.position.set(x, 1.05, z + 0.1); glow.userData.on = 2.2; scene.add(glow);
-  desks.push({ screen, glow, seat: new THREE.Vector3(x, 0.07, z + 0.72), stand: new THREE.Vector3(x, 0, z + 1.4), on: false });
+  desks.push({ screens, glow, seat: new THREE.Vector3(x, 0.07, z + 0.72), stand: new THREE.Vector3(x, 0, z + 1.4), on: false });
 }
 
 // --- 仮眠室（ガラスの仕切り。ベッドは 2×2、真ん中が通路）
@@ -481,6 +497,7 @@ for (let i = 0; i < SEATS; i++) {
   box(g, 'bedFrame', 1.05, 0.62, 0.1, 0, 0, -1.05);
   box(g, 'mattress', 0.95, 0.16, 1.98, 0, 0.3, 0);
   box(g, 'pillow', 0.62, 0.1, 0.32, 0, 0.46, -0.76);
+  for(const dx of [-.36,-.24,-.12,0,.12,.24,.36])box(g,'shelf',.073,.48,.05,dx,.19,-.982);
   // サイドテーブルとランプ（外側）
   const sx = col === 0 ? -0.85 : 0.85;
   box(g, 'nightstand', 0.45, 0.5, 0.42, sx, 0, -0.8);
@@ -492,23 +509,27 @@ for (let i = 0; i < SEATS; i++) {
   blanket.castShadow = blanket.receiveShadow = true; blanket.scale.set(0.98, 0.06, 1.3); blanket.position.set(x, 0.49, z + 0.32); scene.add(blanket);
   beds.push({ blanket, lie: new THREE.Vector3(x, 0.6, z + 0.3), stand: new THREE.Vector3(AISLE.napX, 0, z + 0.2), used: false });
 }
-// 仮眠室の壁の絵
-for (const [x, a] of [[3.0, 'art2'], [5.0, 'art1']]) {
-  box(room, 'artFrame', 0.8, 0.6, 0.04, x, 1.25, WALL_Z + 0.02);
-  box(room, a, 0.66, 0.46, 0.02, x, 1.32, WALL_Z + 0.05);
-  box(room, 'art4', 0.3, 0.2, 0.025, x + 0.12, 1.36, WALL_Z + 0.06);
-}
+// Oak acoustic wall with a pixel-landscape triptych.
+for(let j=0;j<57;j++)box(room,'shelf',.070,2.72,.065,1.45+j*.10,0,WALL_Z+.06);
+const ridge=canvasTexture(576,144,(g,w,h)=>{
+ g.fillStyle='#ecd1a1';g.fillRect(0,0,w,h);g.fillStyle='#e89c68';g.fillRect(400,16,34,34);g.fillRect(394,22,46,22);
+ for(const [base,amp,phase,color] of [[63,22,1,'#91aa9c'],[80,25,3,'#678b89'],[99,21,.5,'#436f75'],[121,14,5,'#305859']]){g.fillStyle=color;for(let x=0;x<w;x+=4){let y=4*Math.round((base+amp*Math.sin(x*.013+phase)+amp*.44*Math.sin(x*.038+phase))/4);g.fillRect(x,y,4,h-y);}}
+ for(let i=0;i<24;i++){let x=i*73%w,y=104+i*7%24;g.fillStyle='#264e51';for(let k=0;k<4;k++)g.fillRect(x-k*2,y+k*3,k*4+2,4);}
+});
+box(room,'artFrame',4.75,1.18,.09,4.25,1.27,WALL_Z+.13);
+box(room,null,4.60,1.04,.025,4.25,1.34,WALL_Z+.194,new THREE.MeshLambertMaterial({map:ridge}));
 snakePlant(7.0, -1.15, 0.95, 31);
 
 // --- ラウンジ（右手前）
 {
   const x = 3.6, z = 1.7;   // 枠の端で切れにくいよう、少し左へ
-  box(room, 'sofa', 2.3, 0.4, 0.85, x, 0.05, z);
-  box(room, 'sofa', 2.3, 0.75, 0.24, x, 0.05, z - 0.42);
-  for (const s of [-1, 1]) box(room, 'sofa', 0.2, 0.62, 0.85, x + s * 1.15, 0.05, z);
-  for (const s of [-1, 1]) box(room, 'sofaCushion', 1.0, 0.12, 0.62, x + s * 0.52, 0.45, z + 0.08);
-  for (const s of [-1, 1]) { const c = box(room, s < 0 ? 'mugYellow' : 'book6', 0.36, 0.34, 0.1, x + s * 0.6, 0.55, z - 0.26); c.rotation.x = -0.25; }
-  for (const s of [-1, 1]) box(room, 'deskLeg', 0.06, 0.05, 0.06, x + s * 1.1, 0, z + 0.36);
+  box(room,'shelf',2.32,.37,.83,x,.10,z);
+  // Chaise and channel-stitched terracotta upholstery read from across the room.
+  const fabric=new THREE.MeshLambertMaterial({color:'#bd7259'}), piping=new THREE.MeshLambertMaterial({color:'#d99a75'});
+  box(room,null,.85,.4,1.42,x+.78,.09,z+.28,fabric);
+  for(let i=0;i<3;i++) {box(room,null,.70,.15,i===2?1.31:.65,x-.72+i*.72,.48,z+(i===2?.32:.08),fabric);box(room,null,.70,.42,.17,x-.72+i*.72,.60,z-.29,fabric);}
+  for(const side of [-1,1])box(room,null,.22,.65,.88,x+side*1.15,.05,z,piping);
+  for(const [dx,clr] of [[-.77,'book3'],[.38,'mugYellow']]){let cushion=box(room,clr,.32,.29,.12,x+dx,.60,z-.135);cushion.rotation.z=dx*.17;}
   // ローテーブル
   box(room, 'coffeeTable', 1.1, 0.05, 0.6, x, 0.36, z + 1.35);
   for (const [dx, dz] of [[-0.48, -0.24], [0.48, -0.24], [-0.48, 0.24], [0.48, 0.24]]) box(room, 'deskLeg', 0.04, 0.36, 0.04, x + dx, 0, z + 1.35 + dz);
@@ -523,6 +544,10 @@ snakePlant(7.0, -1.15, 0.95, 31);
 monstera(1.75, 1.6, 1.1, 41);
 fiddleLeaf(5.7, 5.2, 0.95, 42);
 
+// Planted bench along the desk island, outside the central walkway.
+box(room,'shelf',.52,.49,4.25,-4.97,.045,-.8);box(room,'deskLeg',.53,.065,4.26,-4.97,.50,-.8);
+const planterLeaf=['#456b58','#6f9562','#89a66a'].map(color=>new THREE.MeshLambertMaterial({color}));
+for(let i=0;i<8;i++){let z=-2.51+i*.49;for(let j=0;j<3;j++){let leaf=box(room,null,.09,.35+((i+j)%3)*.07,.16,-4.97+(j-1)*.105,.55,z+.06*(j%2),planterLeaf[(i+j)%3]);leaf.rotation.z=(j-1)*.23;}}
 // --- オフィス側の植物
 fiddleLeaf(WALL_X + 0.45, 1.4, 1.05, 51);
 snakePlant(WALL_X + 0.45, 5.9, 1.0, 52);
@@ -549,6 +574,46 @@ function mergeStatic(group) {
     scene.add(mm);
   }
 }
+// clawsoffice / a port-side studio. Signage is painted once, never in the render loop.
+const enamel=new THREE.MeshLambertMaterial({color:'#294948'}), brass=new THREE.MeshLambertMaterial({color:'#c39962'});
+function printPanel(x,y,z,w,h,draw,frame=enamel){const tex=canvasTexture(768,192,draw);box(room,null,w+.06,h+.06,.07,x,y-.03,z,frame);box(room,null,w,h,.015,x,y,z+.043,new THREE.MeshLambertMaterial({map:tex}));}
+// クロードロイドくん（アプリのアイコン）を看板の絵に描く。(cx, cy) は真ん中、r は丸い台紙の半径（縦の px）。
+// sx は横の縮み（看板の絵は板に横へ引き伸ばして貼るので、丸が丸く見えるよう横を縮めて描く）
+function drawMascot(g, cx, cy, r, sx, plate) {
+  g.save(); g.translate(cx, cy); g.scale(sx, 1);
+  g.fillStyle = plate; g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.fill();
+  // アイコンの絵（432px）の座標を、マスコットの高さが台紙の 1.25 倍の半径になるよう縮める
+  const k = (r * 1.25) / 228; g.scale(k, k); g.translate(-216, -216);
+  const red = '#e4443c', dark = '#c93034', claw = '#ef6450';
+  g.lineCap = 'round'; g.strokeStyle = red; g.lineWidth = 11;
+  for (const [x0, x1] of [[176, 190], [256, 242]]) { g.beginPath(); g.moveTo(x0, 106); g.lineTo(x1, 128); g.stroke(); }
+  g.fillStyle = red; g.beginPath(); g.arc(216, 186, 80, Math.PI, 0); g.closePath(); g.fill();          // 頭
+  g.fillStyle = dark;                                                                                   // 足
+  for (const x of [177, 225]) { g.beginPath(); g.roundRect(x, 284, 30, 44, 7); g.fill(); }
+  g.fillStyle = red; g.beginPath(); g.moveTo(136, 193); g.lineTo(296, 193); g.lineTo(296, 220);         // 胴
+  g.arc(216, 220, 80, 0, Math.PI); g.closePath(); g.fill();
+  for (const [x, dir] of [[125, -1], [307, 1]]) {                                                       // はさみ（上の外側に切れ込み）
+    g.fillStyle = claw; g.beginPath(); g.arc(x, 214, 34, 0, Math.PI * 2); g.fill();
+    g.fillStyle = plate; g.beginPath(); g.moveTo(x + dir * 4, 210); g.lineTo(x + dir * 40, 178); g.lineTo(x + dir * 40, 214); g.closePath(); g.fill();
+  }
+  g.fillStyle = '#111'; for (const x of [188, 244]) { g.beginPath(); g.arc(x, 158, 11, 0, Math.PI * 2); g.fill(); }  // 目
+  g.fillStyle = '#29e0e6'; for (const x of [188, 244]) { g.beginPath(); g.arc(x, 158, 5.5, 0, Math.PI * 2); g.fill(); }
+  g.restore();
+}
+// 仮眠室の看板は、OpenClaw の象徴の赤をくすませた色（パキッとした赤にしない。マスター指定 2026-12-05）。右の空きにクロードロイドくん
+printPanel(4.45,.29,NAP.z1+.07,2.65,.55,(g,w,h)=>{g.fillStyle='#94463d';g.fillRect(0,0,w,h);g.fillStyle='#f2dcb3';g.font='bold 79px sans-serif';g.fillText('clawsoffice',104,109);g.font='24px monospace';g.fillText('クロー達のオフィス  /  04',107,151);for(let i=0;i<3;i++)g.fillRect(32+i*19,110-i*18,12,20+i*18);
+ g.font='bold 79px sans-serif';const end=104+g.measureText('clawsoffice').width,sx=(w/2.65)/(h/.55),r=Math.min(72,(w-14-(end+22))/2/sx);
+ if(r>40)drawMascot(g,w-14-r*sx,h/2,r,sx,'#f2dcb3');},new THREE.MeshLambertMaterial({color:'#6b302a'}));
+// A tiled coffee bar and a painted menu behind the counter.
+for(let row=0;row<4;row++)for(let col=0;col<12;col++)box(room,null,.205,.128,.025,-1.61+col*.212,.94+row*.136,WALL_Z+.022,enamel);
+printPanel(-.45,1.96,WALL_Z+.10,2.4,.56,(g,w,h)=>{g.fillStyle='#294947';g.fillRect(0,0,w,h);g.fillStyle='#ffe1ae';g.font='bold 74px serif';g.fillText('TIDE COFFEE',40,105);g.font='22px monospace';g.fillText('ESPRESSO   /   FILTER   /   TEA',43,150);});
+// Small lighthouse on a low chart cabinet by the lounge, not in the aisle.
+const lx=5.77,lz=2.55;box(room,'shelf',.70,.52,1.12,lx,0,lz);box(room,null,.74,.045,1.17,lx,.52,lz,brass);
+for(let j=0;j<4;j++)box(room,j%2?'mugRed':'paper',.18-j*.018,.13,.18-j*.018,lx,.565+j*.13,lz+.18);
+box(room,'lampBase',.22,.045,.22,lx,1.085,lz+.18);box(room,'lampShade',.13,.13,.13,lx,1.13,lz+.18);box(room,'lampBase',.19,.055,.19,lx,1.26,lz+.18);
+// Quilted bed runners: painted on the existing blanket so they stay attached during sleep.
+const throws=['#4e7774','#be805e','#6c8399','#81916d'];
+beds.forEach((b,i)=>{b.blanket.material=new THREE.MeshLambertMaterial({map:canvasTexture(160,256,(g,w,h)=>{g.fillStyle='#e5dfcd';g.fillRect(0,0,w,h);g.fillStyle=throws[i];g.fillRect(0,0,w,143);for(const y of [7,15,119,126]){g.fillStyle='#eadabc';g.fillRect(0,y,w,3)}g.strokeStyle='rgba(85,78,68,.16)';for(let x=12;x<w;x+=26){g.beginPath();g.moveTo(x,0);g.lineTo(x,h);g.stroke()}})});});
 mergeStatic(room);
 
 // --- 夜の明かり（器具は描かない。天井は視点より上で、描くと部屋を隠す。光の溜まりで見せる）
@@ -704,11 +769,26 @@ function moonPortrait(head,body,p,m) {
 function bluePortrait(head,body,p,m) {
   const tile=(g,x,y,z,w,h,d,c)=>box(g,null,w*.02,h*.02,d*.02,x*.02,y*.02,z*.02,m(c));
   const h=(...a)=>tile(head,...a), b=(...a)=>tile(body,...a);
+  head.scale.multiplyScalar(.88); // the white hood reads larger than dark hair, so keep the hooded head at the others' size
   const bone='#efdfeb', seam='#c0accc', shadow='#342c44', pink='#f257a3', cobalt='#455e9a';
   h(0,1,0,21,16,16,p.skin);h(0,0,-.2,17,1,14,p.skin);
   h(0,4,7,22,15,6,p.hair);h(0,14,0,23,5,18,p.hair);
   h(0,17,0,26,6,20,bone);h(0,23,.4,22,2,17,bone);h(-1,25,1,16,1,12,bone);
-  h(0,3,8,25,15,6,seam);
+  h(0,3,8,25,15,6,shadow);
+  // Hood back: a stitched centre seam and one off-centre heart patch, kept asymmetric so it never reads as a face.
+  const print=bluePortrait.backPrint??=(()=>{
+    const tex=canvasTexture(32,24,g=>{
+      const fill=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h)};
+      fill(0,0,32,24,bone);fill(0,19,32,5,shadow);fill(15,0,2,19,seam);
+      for(const y of [2,6,10,14])fill(13,y,6,1,pink);
+      fill(20,9,10,8,'#201c2c');fill(21,8,8,10,'#201c2c');
+      ['.##..##.','########','########','.######.','..####..','...##...'].forEach((row,y)=>[...row].forEach((c,x)=>{if(c==='#')fill(21+x,10+y,1,1,pink)}));
+      fill(2,2,4,1,'#caafca');fill(3,21,3,1,pink);
+    });tex.magFilter=THREE.NearestFilter;
+    return new THREE.MeshLambertMaterial({map:tex});})();
+  const back=new THREE.Mesh(new THREE.PlaneGeometry(.50,.38),print);back.position.set(0,.25,.222);head.add(back);
+  // The lower black edge continues around the sides, with a pair of pink stitch marks.
+  for(const s of [-1,1]){h(s*13.22,5,3.2,1,3,11,shadow);h(s*13.69,6,5.5,.32,1.1,2.6,pink);h(s*13.69,7.1,3.8,.32,1.1,1.3,pink);}
   for(const side of [-1,1]) {
     h(side*11.8,4,1,3.7,15,16,bone);h(side*12,2,3,3,5,11,seam);
     h(side*10.4,4,-6.3,3.2,12,4,cobalt);h(side*10,2,-6.3,1.8,4,3,p.hair);
@@ -1096,7 +1176,9 @@ const NODES = {
   P2: V(-1.3, -4.3),    // デスクの島の奥の右。給湯の手前（上の真ん中）
   P3: V(6.4, 0.25),     // 仮眠室の手前、ソファの右（下の真ん中。ソファの裏はソファに隠れる）
   // 本棚の前（1 人。棚の手前の端。奥へ寄せると枠の上で切れる）と、ホワイトボードの前（2 人）
-  bk0: V(-6.2, -3.95), L: V(-5.6, -0.85),                                              // 本棚へは、デスクの島の左を通って行く
+  // 本棚へは、島の奥（複合機の前）から行く。島の左の植え込みは横切らない。談笑で奥がふさがっているときは、島の手前を回って
+  // 植え込みの左を通る（植え込みは x = -5.23〜-4.71、z = -2.93〜1.33）
+  bk0: V(-6.2, -3.95), L: V(-5.6, -0.85), LF: V(-5.6, 1.85),
   wb0: V(-3.8, -6.5), wb1: V(-2.6, -6.5),
   G0: V(AISLE.officeX, -5.9), K1: V(-1.9, -6.0), K2: V(-3.15, -5.95),                  // 給湯の前の人の背中と、談笑の場所のあいだを通る
 };
@@ -1109,7 +1191,7 @@ const EDGES = [
   ['oa1', 'SL'], ['SL', 's0'], ['s0', 's1'],
   ['G0', 'P2'], ['P2', 'P1'], ['K2', 'P1'],
   ['oa1', 'P0'], ['F', 'P3'],
-  ['d0', 'L'], ['L', 'bk0'],
+  ['P1', 'bk0'], ['d2', 'LF'], ['LF', 'L'], ['L', 'bk0'],
   ['G0', 'K1'], ['K1', 'K2'], ['K2', 'wb0'], ['K2', 'wb1'],
 ];
 const LINKS = {};
@@ -1331,7 +1413,7 @@ function chooseNext(p) {
 function refreshFurniture() {
   desks.forEach((d) => (d.on = false)); beds.forEach((b) => (b.used = false));
   for (const p of people.values()) { if (p.place === 'desk') desks[p.slot].on = true; if (p.place === 'bed') beds[p.slot].used = true; }
-  desks.forEach((d) => { d.screen.material.color.set(d.on ? theme.screenOn : theme.screenOff); d.glow.intensity = d.on && theme.night ? d.glow.userData.on : 0; });
+  desks.forEach((d) => { d.screens.forEach(s=>s.visible=d.on); d.glow.intensity = d.on && theme.night ? d.glow.userData.on : 0; });
   beds.forEach((b) => { b.blanket.position.y = b.used ? 0.7 : 0.49; b.blanket.scale.y = b.used ? 0.12 : 0.06; });
   invalidate();
 }
@@ -1522,7 +1604,7 @@ document.addEventListener('visibilitychange', () => { if (running()) { catchUp(f
 function frame(now) {
   rafId = 0;
   if (!running()) return;
-  const animating = anyWalking() || (!reduced && people.size > 0);
+  const animating = !!shot || anyWalking() || (!reduced && people.size > 0);
   if (!animating && !dirty) return;
   // 動いている（または描き直しが要る）あいだは、次のコマを予約し続ける
   schedule();
@@ -1530,7 +1612,7 @@ function frame(now) {
   if (!dirty && FPS && now - lastTime < 1000 / FPS - 1.5) return;
   const dt = Math.min(0.1, (now - lastTime) / 1000 || 0);
   lastTime = now; update(dt, now / 1000);
-  renderer.render(scene, camera); dirty = false;
+  renderer.render(scene, shotCamera(now)); dirty = false;
   fpsCount++;
 }
 let fpsCount = 0;
@@ -1562,6 +1644,42 @@ function layout() {
   camera.updateProjectionMatrix(); invalidate();
 }
 new ResizeObserver(layout).observe(hero);
+// Keep the layout camera untouched: returning uses the exact current overview even after resize.
+const followCam=camera.clone(), probe=new THREE.Raycaster(), rotationHelper=new THREE.Object3D();
+let shot=null;
+function state(cam){const w=(cam.right-cam.left)/cam.zoom/2,h=(cam.top-cam.bottom)/cam.zoom/2;
+ const center=new THREE.Vector3((cam.left+cam.right)/2,(cam.top+cam.bottom)/2,0).applyQuaternion(cam.quaternion).add(cam.position);
+ return {pos:center,q:cam.quaternion.clone(),w,h};}
+// 寄ったときの写す幅の倍率（1 で最初の寄り。少し引いて、まわりの机や人も入れる。マスター指定 2026-12-05）
+const SHOT_WIDE = 1.5;
+function near(p){const r=p.c.root, yaw=r.rotation.y, bed=p.place==='bed';
+ const rotate=v=>v.applyAxisAngle(new THREE.Vector3(0,1,0),bed?0:yaw);
+ const target=r.position.clone().add(rotate(new THREE.Vector3(0,bed?.52:1.02,bed?-.25:-.69)));
+ const pos=target.clone().add(rotate(new THREE.Vector3(bed?2.7:1.9,bed?2.9:1.8,3.9)));
+ rotationHelper.position.copy(pos);rotationHelper.lookAt(pos.clone().multiplyScalar(2).sub(target));
+ const aspect=hero.clientWidth/hero.clientHeight,w=Math.max(1.35,.92*aspect)*SHOT_WIDE,h=w/aspect,q=rotationHelper.quaternion.clone();
+ pos.addScaledVector(new THREE.Vector3(0,1,0).applyQuaternion(q),(insets.top-insets.bottom)/hero.clientHeight*h);return {pos,q,w,h};}
+function focusOn(id){if(!people.has(id))return;const now=performance.now();shot={id,from:state(shot?followCam:camera),start:now,back:false};document.body.dataset.focus=id;invalidate();}
+function shotCamera(now){if(!shot)return camera;
+ const duration=matchMedia('(prefers-reduced-motion: reduce)').matches?0:420;
+ if(!shot.back&&(now-shot.start>=duration+4000||!people.has(shot.id))){shot.from=state(followCam);shot.start=now;shot.back=true;}
+ const goal=shot.back?state(camera):near(people.get(shot.id));let t=duration?Math.min(1,Math.max(0,(now-shot.start)/duration)):1;t=t*t*(3-2*t);
+ if(shot.back&&t===1){shot=null;delete document.body.dataset.focus;return camera;}
+ const a=shot.from,w=THREE.MathUtils.lerp(a.w,goal.w,t),h=THREE.MathUtils.lerp(a.h,goal.h,t);
+ followCam.position.lerpVectors(a.pos,goal.pos,t);followCam.quaternion.slerpQuaternions(a.q,goal.q,t);Object.assign(followCam,{left:-w,right:w,top:h,bottom:-h,zoom:1});followCam.updateProjectionMatrix();followCam.updateMatrixWorld();return followCam;}
+// 指で押せる幅（CSS px = dp）。人は全体の見え方で 15dp ほどしかなく、体にちょうど当てるのは難しい。
+// 体に当たらなければ、体の真ん中が押した所からこの距離の内にいる、いちばん近い人に寄る（押せる範囲 48dp の半分）
+// 寄っているあいだは、どこを押しても次のエージェント（タブの並び。最後の次は最初）へ移る
+const TAP_SLOP = 24, tapBox = new THREE.Box3(), tapV = new THREE.Vector3();
+function tapAt(x,y){if(shot&&!shot.back){const order=[...people.values()].sort((a,b)=>a.slot-b.slot),i=order.findIndex(p=>p.agent.id===shot.id);
+  if(order.length){focusOn(order[(i+1)%order.length].agent.id);return true;}}
+ const bounds=hero.getBoundingClientRect(),cam=shot?followCam:camera;probe.setFromCamera(new THREE.Vector2(2*x/bounds.width-1,1-2*y/bounds.height),cam);
+ const ps=[...people.values()];const hit=probe.intersectObjects(ps.map(p=>p.c.root),true)[0];let found=null;
+ if(hit)for(let obj=hit.object;obj&&!found;obj=obj.parent)found=ps.find(p=>p.c.root===obj)??null;
+ if(!found){let best=TAP_SLOP;for(const p of ps){tapBox.setFromObject(p.c.root).getCenter(tapV).project(cam);
+  const d=Math.hypot((tapV.x+1)/2*bounds.width-x,(1-tapV.y)/2*bounds.height-y);if(d<best){best=d;found=p;}}}
+ if(!found)return false;focusOn(found.agent.id);return true;}
+hero.addEventListener('click',e=>{const b=hero.getBoundingClientRect();tapAt(e.clientX-b.left,e.clientY-b.top);});
 
 // アプリ（WebView）から呼ぶ口
 /**
@@ -1599,6 +1717,8 @@ window.office = {
   setReducedMotion(v) { reduced = !!v; setAgents([...people.values()].sort((a, b) => a.slot - b.slot).map((p) => p.agent)); },
   setPaused(v) { paused = !!v; if (running()) { catchUp(false); invalidate(); } else noteStopped(); },
   setInsets(v) { insets = { top: 0, right: 0, bottom: 0, left: 0, ...v }; layout(); },
+  // タップした人の後ろ上へ寄り、寄り切って 4 秒で全体へ戻る。寄っているあいだのタップは次の人へ。x, y は枠の左上からの CSS px（アプリの WebView はタッチを受けないので、アプリが渡す）
+  tapAt, focus: focusOn,
 };
 
 // ============================================================

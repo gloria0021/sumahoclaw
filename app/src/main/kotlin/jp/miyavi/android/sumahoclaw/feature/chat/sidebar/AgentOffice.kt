@@ -19,6 +19,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
@@ -102,7 +104,9 @@ internal const val DESK_LINGER_MS = 20_000L
 /**
  * サイドパネルの頭の看板に置くバーチャルオフィス。同梱の HTML（assets/office）を WebView で見る専用に描く。
  * - 外へは通信しない。同梱のファイルだけを、決まった https の住所に見せかけて渡す（ES モジュールは file:// では読めない）
- * - タッチは受けない（下のサイドパネルにそのまま渡す。閉じる横のスワイプも邪魔しない）
+ * - タッチは受けない（下のサイドパネルにそのまま渡す。閉じる横のスワイプも邪魔しない）。タップだけは位置を `office.tapAt` で渡し、
+ *   その人の後ろ上へカメラを寄せる（寄り切って 4 秒で全体へ戻る。寄っているあいだのタップは次のエージェントへ。マスター指定 2026-12-05）。
+ *   動かしたらタップにならないので、スワイプはそのまま
  * - Gateway にはつながない。アプリが状態だけを `office.setAgents` で流し込む
  * - [active] が false（パネルが閉じている）・アプリが裏に回ったあいだは描かない
  */
@@ -192,7 +196,11 @@ internal fun AgentOffice(
         update = { it.web.setBackgroundColor(background) },
         modifier = modifier
             .semantics { hideFromAccessibility() }
-            .graphicsLayer { alpha = opacity.value },
+            .graphicsLayer { alpha = opacity.value }
+            // 位置は WebView の左上から（上へはみ出した分を含む）。WebView の CSS の 1px は 1dp
+            .pointerInput(ready) {
+                if (ready) detectTapGestures { at -> webView.call("office.tapAt(${at.x / density}, ${at.y / density})") }
+            },
     )
 }
 

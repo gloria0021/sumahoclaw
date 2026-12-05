@@ -316,6 +316,8 @@ class SessionsRepository(
             val archived = merged != true || current.archived || try {
                 setArchived(current, true)
                 true
+            } catch (_: kotlinx.coroutines.TimeoutCancellationException) {
+                false   // 応答の待ち切れ: できたか分からないので、完了とせずアーカイブだけやり直せるようにする（CJ 再レビュー 2026-12-05）
             } catch (error: kotlinx.coroutines.CancellationException) {
                 throw error
             } catch (_: Exception) {

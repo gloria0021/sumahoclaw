@@ -1062,6 +1062,8 @@ class ChatViewModel(
             val done = try {
                 sessions.setArchived(session, true)
                 true
+            } catch (_: TimeoutCancellationException) {
+                false   // 応答の待ち切れ: できたか分からないので、もう一度やり直せるようにする（CJ 再レビュー 2026-12-05）
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {

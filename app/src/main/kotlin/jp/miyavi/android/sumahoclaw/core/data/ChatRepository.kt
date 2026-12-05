@@ -410,6 +410,10 @@ class ChatSession(
                         put("cursor", cursor)
                         put("limit", OLDER_PAGE_LIMIT)
                     }).asObject() ?: throw IllegalStateException("chat.history returned no object")
+                } catch (_: kotlinx.coroutines.TimeoutCancellationException) {
+                    // 応答の待ち切れ（GatewayClient の withTimeout）は、取得の失敗と同じに扱う（CJ 再レビュー 2026-12-05）
+                    _state.update { it.copy(loadingNewer = false, newerFailed = true) }
+                    return@withContext
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     _state.update { it.copy(loadingNewer = false) }
                     throw e

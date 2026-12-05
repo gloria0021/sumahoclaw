@@ -601,9 +601,15 @@ function drawMascot(g, cx, cy, r, sx, plate) {
   g.restore();
 }
 // 仮眠室の看板は、OpenClaw の象徴の赤をくすませた色（パキッとした赤にしない。マスター指定 2026-12-05）。右の空きにクロードロイドくん
-printPanel(4.45,.29,NAP.z1+.07,2.65,.55,(g,w,h)=>{g.fillStyle='#94463d';g.fillRect(0,0,w,h);g.fillStyle='#f2dcb3';g.font='bold 79px sans-serif';g.fillText('clawsoffice',104,109);g.font='24px monospace';g.fillText('クロー達のオフィス  /  04',107,151);for(let i=0;i<3;i++)g.fillRect(32+i*19,110-i*18,12,20+i*18);
- g.font='bold 79px sans-serif';const end=104+g.measureText('clawsoffice').width,sx=(w/2.65)/(h/.55),r=Math.min(72,(w-14-(end+22))/2/sx);
- if(r>40)drawMascot(g,w-14-r*sx,h/2,r,sx,'#f2dcb3');},new THREE.MeshLambertMaterial({color:'#6b302a'}));
+// 文字は CLAWS OFFICE（大文字。CLAWS の後を少し空ける）を大きく 1 段、左に 🦞（マスター指定 2026-12-05）。
+// 板に横へ引き伸ばして貼るので、横を縮めて描いて字の形を保つ
+printPanel(4.45,.29,NAP.z1+.07,2.65,.55,(g,w,h)=>{g.fillStyle='#94463d';g.fillRect(0,0,w,h);
+ const sx=(w/2.65)/(h/.55),r=72;drawMascot(g,w-14-r*sx,h/2,r,sx,'#f2dcb3');
+ g.save();g.scale(sx,1);const right=(w-14-2*r*sx)/sx-22,cy=h/2+5;g.textBaseline='middle';
+ g.font='92px sans-serif';g.fillText('🦞',20,cy);const x0=20+g.measureText('🦞').width+18;
+ let size=112,gap,wc;const fit=()=>{g.font=`bold ${size}px sans-serif`;wc=g.measureText('CLAWS').width;gap=size*.42;return wc+gap+g.measureText('OFFICE').width;};
+ while(fit()>right-x0&&size>40)size-=2;
+ g.fillStyle='#f2dcb3';g.fillText('CLAWS',x0,cy);g.fillText('OFFICE',x0+wc+gap,cy);g.restore();},new THREE.MeshLambertMaterial({color:'#6b302a'}));
 // A tiled coffee bar and a painted menu behind the counter.
 for(let row=0;row<4;row++)for(let col=0;col<12;col++)box(room,null,.205,.128,.025,-1.61+col*.212,.94+row*.136,WALL_Z+.022,enamel);
 printPanel(-.45,1.96,WALL_Z+.10,2.4,.56,(g,w,h)=>{g.fillStyle='#294947';g.fillRect(0,0,w,h);g.fillStyle='#ffe1ae';g.font='bold 74px serif';g.fillText('TIDE COFFEE',40,105);g.font='22px monospace';g.fillText('ESPRESSO   /   FILTER   /   TEA',43,150);});

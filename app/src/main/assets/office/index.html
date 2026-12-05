@@ -1645,19 +1645,19 @@ function layout() {
 }
 new ResizeObserver(layout).observe(hero);
 // Keep the layout camera untouched: returning uses the exact current overview even after resize.
-const followCam=camera.clone(), probe=new THREE.Raycaster(), rotationHelper=new THREE.Object3D();
+const followCam=camera.clone(), probe=new THREE.Raycaster();
 let shot=null;
 function state(cam){const w=(cam.right-cam.left)/cam.zoom/2,h=(cam.top-cam.bottom)/cam.zoom/2;
  const center=new THREE.Vector3((cam.left+cam.right)/2,(cam.top+cam.bottom)/2,0).applyQuaternion(cam.quaternion).add(cam.position);
  return {pos:center,q:cam.quaternion.clone(),w,h};}
 // 寄ったときの写す幅の倍率（1 で最初の寄り。少し引いて、まわりの机や人も入れる。マスター指定 2026-12-05）
 const SHOT_WIDE = 1.5;
-function near(p){const r=p.c.root, yaw=r.rotation.y, bed=p.place==='bed';
- const rotate=v=>v.applyAxisAngle(new THREE.Vector3(0,1,0),bed?0:yaw);
- const target=r.position.clone().add(rotate(new THREE.Vector3(0,bed?.52:1.02,bed?-.25:-.69)));
- const pos=target.clone().add(rotate(new THREE.Vector3(bed?2.7:1.9,bed?2.9:1.8,3.9)));
- rotationHelper.position.copy(pos);rotationHelper.lookAt(pos.clone().multiplyScalar(2).sub(target));
- const aspect=hero.clientWidth/hero.clientHeight,w=Math.max(1.35,.92*aspect)*SHOT_WIDE,h=w/aspect,q=rotationHelper.quaternion.clone();
+// 寄るときも全体と同じ向きから見る（後ろへ回り込まない。こちらを向いて歩く姿もそのまま見える。マスター指定 2026-12-05）。
+// 寄る先は体の真ん中（寝ているときは枕の上の頭）
+function near(p){const r=p.c.root, bed=p.place==='bed';
+ const target=r.position.clone().add(new THREE.Vector3(0,bed?.52:.6,bed?-.25:0));
+ const q=camera.quaternion.clone(), pos=target.clone().add(camera.position);   // 全体の視点は原点を見ているので、その位置をずらす
+ const aspect=hero.clientWidth/hero.clientHeight,w=Math.max(1.35,.92*aspect)*SHOT_WIDE,h=w/aspect;
  pos.addScaledVector(new THREE.Vector3(0,1,0).applyQuaternion(q),(insets.top-insets.bottom)/hero.clientHeight*h);return {pos,q,w,h};}
 function focusOn(id){if(!people.has(id))return;const now=performance.now();shot={id,from:state(shot?followCam:camera),start:now,back:false};document.body.dataset.focus=id;invalidate();}
 function shotCamera(now){if(!shot)return camera;
@@ -1717,7 +1717,7 @@ window.office = {
   setReducedMotion(v) { reduced = !!v; setAgents([...people.values()].sort((a, b) => a.slot - b.slot).map((p) => p.agent)); },
   setPaused(v) { paused = !!v; if (running()) { catchUp(false); invalidate(); } else noteStopped(); },
   setInsets(v) { insets = { top: 0, right: 0, bottom: 0, left: 0, ...v }; layout(); },
-  // タップした人の後ろ上へ寄り、寄り切って 4 秒で全体へ戻る。寄っているあいだのタップは次の人へ。x, y は枠の左上からの CSS px（アプリの WebView はタッチを受けないので、アプリが渡す）
+  // タップした人へ全体と同じ向きのまま寄り、寄り切って 4 秒で全体へ戻る。寄っているあいだのタップは次の人へ。x, y は枠の左上からの CSS px（アプリの WebView はタッチを受けないので、アプリが渡す）
   tapAt, focus: focusOn,
 };
 

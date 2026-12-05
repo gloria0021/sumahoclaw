@@ -43,15 +43,17 @@ import kotlinx.serialization.json.put
  */
 val LocalOfficeSettings = staticCompositionLocalOf { OfficeSettings() }
 
-/** キャラクターの種類の数（assets/office/index.html の PRESETS と同じ。人 8・犬 4・猫 4）。 */
-const val OFFICE_AVATAR_COUNT = 16
+/** キャラクターの種類の数（assets/office/index.html の PRESETS と同じ。人 8・犬 4・猫 4・ユニーク 4）。 */
+const val OFFICE_AVATAR_COUNT = 20
+private val namedPresets = mapOf("blue" to 16, "oracle" to 17, "codeholder" to 18, "architect" to 19)
 
 /** エージェントのキャラクター。選んでいなければ id から決める（試作と同じ計算。開くたびに同じ）。 */
 fun officeAvatarOf(agentId: String, chosen: Map<String, Int>): Int {
     chosen[agentId]?.takeIf { it in 0 until OFFICE_AVATAR_COUNT }?.let { return it }
+    namedPresets[agentId]?.let { return it }
     var h = 0
     agentId.codePoints().forEach { h = h * 31 + it }
-    return kotlin.math.abs(h % OFFICE_AVATAR_COUNT)
+    return kotlin.math.abs(h % 16)
 }
 
 /**

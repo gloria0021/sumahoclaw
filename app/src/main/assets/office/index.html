@@ -96,10 +96,10 @@ const THEMES = {
 // キャラクター 16 種（人 8・犬 4・猫 4。マスター指定 2026-11-28）。並びは設定の画面のアバターと同じ（0 始まりの番号で保存する）
 const PRESETS = [
   // 人（男性 4）
-  { kind: 'human', skin: '#f1c7a5', hair: '#2b2421', top: '#4c7bd9', bottom: '#3a3f4b', hairStyle: 'short' },
-  { kind: 'human', skin: '#e0b08a', hair: '#7a4a2a', top: '#e06a5a', bottom: '#33363f', hairStyle: 'short', acc: 'glasses' },
-  { kind: 'human', skin: '#f6d3b8', hair: '#e2c25a', top: '#4fae7a', bottom: '#41454f', hairStyle: 'spiky', acc: 'headphones' },
-  { kind: 'human', skin: '#c68b62', hair: '#1e1a18', top: '#2c3e63', bottom: '#2c3e63', hairStyle: 'short', outfit: 'suit' },
+  { kind: 'human', skin: '#f1c7a5', hair: '#2b2421', cut: 'sweep', top: '#4c7bd9', bottom: '#3a3f4b', hairStyle: 'short' },
+  { kind: 'human', skin: '#e0b08a', hair: '#7a4a2a', cut: 'crop', top: '#e06a5a', bottom: '#33363f', hairStyle: 'short', acc: 'glasses' },
+  { kind: 'human', skin: '#f6d3b8', hair: '#e2c25a', cut: 'waves', top: '#4fae7a', bottom: '#41454f', hairStyle: 'spiky', acc: 'headphones' },
+  { kind: 'human', skin: '#c68b62', hair: '#1e1a18', cut: 'part', top: '#2c3e63', bottom: '#2c3e63', hairStyle: 'short', outfit: 'suit' },
   // 人（女性 4）
   { kind: 'human', skin: '#f6d3b8', hair: '#1e1a18', top: '#f4f2ee', bottom: '#2c3e63', hairStyle: 'long', skirt: true },
   { kind: 'human', skin: '#f1c7a5', hair: '#7a4a2a', top: '#e88aa8', bottom: '#4a6a9a', hairStyle: 'ponytail' },
@@ -115,14 +115,19 @@ const PRESETS = [
   { kind: 'quad', name: 'bulldog', coat: '#d8c0a0', light: '#f2ece2', len: 0.5, h: 0.3, w: 0.36, legH: 0.15, legW: 0.1,
     head: [0.34, 0.26, 0.22], snout: [0.24, 0.12, 0.06], snoutColor: '#f2ece2', ears: 'small', earColor: '#8a6a50', tail: 'stub', eye: '#1d1d22', chest: true },
   // 猫（色違い）
-  { kind: 'quad', name: 'cat-black', coat: '#2b2b30', light: '#3a3a40', len: 0.5, h: 0.2, w: 0.22, legH: 0.17, legW: 0.07,
-    head: [0.24, 0.2, 0.2], snout: [0.1, 0.06, 0.04], snoutColor: '#3a3a40', ears: 'cat', earColor: '#2b2b30', tail: 'long', eye: '#f2d14a' },
-  { kind: 'quad', name: 'cat-white', coat: '#f2f0ea', light: '#ffffff', len: 0.5, h: 0.2, w: 0.22, legH: 0.17, legW: 0.07,
-    head: [0.24, 0.2, 0.2], snout: [0.1, 0.06, 0.04], snoutColor: '#ffffff', ears: 'cat', earColor: '#f2f0ea', tail: 'long', eye: '#6fb3e6' },
-  { kind: 'quad', name: 'cat-orange', coat: '#e0913a', light: '#f6e2c4', len: 0.5, h: 0.2, w: 0.22, legH: 0.17, legW: 0.07,
-    head: [0.24, 0.2, 0.2], snout: [0.1, 0.06, 0.04], snoutColor: '#f6e2c4', ears: 'cat', earColor: '#e0913a', tail: 'long', eye: '#7cbf4a', stripes: '#b8692a' },
-  { kind: 'quad', name: 'cat-gray', coat: '#9aa0a8', light: '#d8dbe0', len: 0.5, h: 0.2, w: 0.22, legH: 0.17, legW: 0.07,
-    head: [0.24, 0.2, 0.2], snout: [0.1, 0.06, 0.04], snoutColor: '#d8dbe0', ears: 'cat', earColor: '#9aa0a8', tail: 'long', eye: '#f2d14a', stripes: '#5f656d' },
+  { kind: 'quad', name: 'cat-black', coat: '#2b2b30', light: '#3a3a40', len: 0.42, h: 0.24, w: 0.29, legH: 0.13, legW: 0.085,
+    head: [0.35, 0.29, 0.27], snout: [0.1, 0.06, 0.04], snoutColor: '#3a3a40', ears: 'cat', earColor: '#2b2b30', tail: 'long', eye: '#f2d14a' },
+  { kind: 'quad', name: 'cat-white', coat: '#f2f0ea', light: '#ffffff', len: 0.42, h: 0.24, w: 0.29, legH: 0.13, legW: 0.085,
+    head: [0.35, 0.29, 0.27], snout: [0.1, 0.06, 0.04], snoutColor: '#ffffff', ears: 'cat', earColor: '#f2f0ea', tail: 'long', eye: '#6fb3e6' },
+  { kind: 'quad', name: 'cat-orange', coat: '#e0913a', light: '#f6e2c4', len: 0.42, h: 0.24, w: 0.29, legH: 0.13, legW: 0.085,
+    head: [0.35, 0.29, 0.27], snout: [0.1, 0.06, 0.04], snoutColor: '#f6e2c4', ears: 'cat', earColor: '#e0913a', tail: 'long', eye: '#7cbf4a', stripes: '#b8692a' },
+  { kind: 'quad', name: 'cat-gray', coat: '#9aa0a8', light: '#d8dbe0', len: 0.42, h: 0.24, w: 0.29, legH: 0.13, legW: 0.085,
+    head: [0.35, 0.29, 0.27], snout: [0.1, 0.06, 0.04], snoutColor: '#d8dbe0', ears: 'cat', earColor: '#9aa0a8', tail: 'long', eye: '#f2d14a', stripes: '#5f656d' },
+  // Append only: these indices are stored on the device.
+  {kind:'human', agent:'blue', cut:'blue', skin:'#f2d8d9', hair:'#354577', top:'#434061', bottom:'#332d42'},
+  {kind:'human', agent:'oracle', cut:'kino', skin:'#f3d1b6', hair:'#273846', top:'#d9c9aa', bottom:'#495461'},
+  {kind:'human', agent:'codeholder', cut:'cj', skin:'#e3cecb', hair:'#30262e', top:'#3c2934', bottom:'#272630'},
+  {kind:'human', agent:'architect', cut:'moon', skin:'#e9d4c4', hair:'#352f30', top:'#332f32', bottom:'#28282e'},
 ];
 let FPS = 60;              // 描く回数の上限（電池のため。試作で 30 / 60 / 上限なし を比べる）
 const WALK_SPEED = 2.6;    // 1 秒に進むマス（作業に向かうとき）
@@ -619,19 +624,260 @@ function cone(p, color, r, h, x, y, z, rx = 0, rz = 0) {   // 4 角すい（と�
   m.position.set(x, y + h / 2, z); m.rotation.set(rx, Math.PI / 4, rz); m.castShadow = true; p.add(m); return m;
 }
 
+// Shared low-poly profiles: a broad cheek, tapered chin and rounded crown.
+function sculpt(rings) {
+  const xyz = [], idx = [], n = 12;
+  const curve = t => Math.sign(t) * Math.pow(Math.abs(t), .72);
+  for (const [y, r] of rings) for (let j = 0; j < n; j++) {
+    const a = j * 2 * Math.PI / n;
+    xyz.push(curve(Math.cos(a))*r/2, y, curve(Math.sin(a))*r/2);
+  }
+  for (let k = 0; k < rings.length-1; k++) for (let j = 0; j < n; j++) {
+    const a=k*n+j, b=k*n+(j+1)%n; idx.push(a,a+n,b, b,a+n,b+n);
+  }
+  const top=(rings.length-1)*n;
+  for (let j=1;j<n-1;j++) idx.push(0,j,j+1, top,top+j+1,top+j);
+  const g=new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(xyz,3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+const porcelain = sculpt([[0,.52],[.15,.88],[.42,1],[.76,.98],[.94,.8],[1,.48]]);
+const figurine = (parent,g,w,h,d,x,y,z,material) => mesh(parent,g,material,w,h,d,x,y,z);
+const tailored = sculpt([[0,.86],[.12,.98],[.68,1],[.9,.93],[1,.64]]);
+const flared = sculpt([[0,.95],[.07,1],[.82,.77],[1,.72]]);
+const spectacle = new THREE.TorusGeometry(1,.095,6,18);
+const smileArc = new THREE.TorusGeometry(1,.14,6,12,Math.PI*.76);
+// Bold silhouettes taken from the four agent portraits.
+// Kino's own stepped pixie, face and scarf. Units are one small voxel.
+function kinoPortrait(head,body,p,m) {
+  const tile=(g,x,y,z,w,h,d,c)=>box(g,null,w*.02,h*.02,d*.02,x*.02,y*.02,z*.02,m(c));
+  const h=(...args)=>tile(head,...args), b=(...args)=>tile(body,...args);
+  h(0,1,0,21,16,16,p.skin); h(0,0,0,17,1,14,p.skin);
+  const ink='#202f3b', blue=p.hair, light='#344959';
+  h(0,6,7,23,13,5,ink); h(0,16,0,24,4,19,blue);
+  h(-.5,20,.5,21,2,16,blue); h(-2,22,1,13,1,11,light);
+  h(5,21,-3,7,1.5,7,blue); h(-5,21,4,9,1.5,7,blue);
+  const fringe=[10,14,16,16,15,14,13,12,11,10,8,6];
+  fringe.forEach((y,i)=>h(-11+i*2,y,-8.7,2,20-y,3+(i%3)*.24,i<4?blue:i<9?light:blue));
+  for(const side of [-1,1]) {
+    h(side*11,8,.5,3,11,15,blue); h(side*11.4,5,3.5,2.5,9,9,ink);
+    h(side*11,side<0?4:9,-6,2,side<0?11:7,5,blue);
+    h(side*11,5,-2.5,2,4,3,p.skin);
+    h(side*12.1,12,-3.5,1.3,6,5,blue); h(side*12.25,9,.5,1.3,7,3.2,blue);
+    h(side*12,7,4,1.6,7,3,blue); h(side*11.6,4,6.8,1.4,6,2.8,ink);
+    const x=side*5;
+    h(x,5.8,-8.13,3.1,4.7,.4,'#273835'); h(x,5.8,-8.39,2.85,1.9,.23,'#558067');
+    h(x-.55,9.15,-8.41,1,1,.22,'#fff5d9'); h(side*7.3,4.3,-8.13,2.8,.72,.35,'#eab1a4');
+  }
+  h(0,3.5,-8.12,1.8,.48,.32,'#b87972'); h(11,4.6,-2.4,2.3,1.1,1.4,'#c99c56');
+  b(0,37,0,25,6,18,'#5d7459'); b(-.5,41,-.5,24,3,18,'#829776');
+  b(5,26,-7.2,6,13,3,'#728a66'); b(5,27,-8.8,6,1,.5,'#b4bc90');
+  for(const y of [26,32]) b(-1,y,-6.65,1.2,1.2,1,'#9f7957');
+}
+// Crossed blindfold, parted fringe and twin gold pendants.
+function moonPortrait(head,body,p,m) {
+  const tile=(g,x,y,z,w,h,d,c)=>box(g,null,w*.02,h*.02,d*.02,x*.02,y*.02,z*.02,m(c));
+  const h=(...a)=>tile(head,...a), b=(...a)=>tile(body,...a);
+  const hair=p.hair, shine='#463a38', shade='#2a2529', gold='#ce9e53', glint='#f2cd80';
+  h(0,1,0,21,16,16,p.skin);h(0,0,-.3,17,1,14,p.skin);
+  h(0,16,0,24,4,19,hair);h(.5,20,.3,20,2,16,hair);h(1,22,1,13,1,12,shine);
+  h(0,0,7,22,17,6,shade);h(0,6.4,-.2,21.6,5.6,16.8,'#1b191e');
+  for(let i=0;i<7;i++) {
+    h((i-3)*3,7.4+i*.51,-8.75,3.08,1.65,.7,'#353037');
+    h((i-3)*3,10.4-i*.51,-9.12,3.08,1.16,.54,'#282329');
+  }
+  for(const side of [-1,1]) {
+    h(side*11,3,1,3.5,16,15,hair);h(side*11.7,-.5,3,2.5,12,8,shade);
+    h(side*11.4,6,-5.6,2.6,12,4.5,shine);h(side*12.4,2,5,1.9,9,5,hair);
+    const x=side*12.6;
+    h(x,11,-6.7,2.2,2.2,2.2,gold);h(x,1,-7,.65,10,1,glint);
+    h(x,.5,-7.1,2.3,2,1.6,gold);h(x,-1.8,-7.1,1.1,2.5,1.1,glint);
+    h(x,-3.1,-7.1,2.1,1.5,1.4,gold);
+    for(let i=0;i<4;i++) h(side*(3.8+i*2.05),16-i*1.38,-8.9,2.7,4+i*.4,2.9,i%3===0?shine:hair);
+    h(side*1.75,18,-8.45,1.4,2.3,2,shine);
+    b(side*8,37,-5.8,5.8,3.1,3.6,shade);b(side*8,39.5,-6.6,5.8,1,2.2,gold);
+    for(let i=0;i<4;i++) b(side*(2+i*1.45),32+i*1.8,-6.68,1.65,1.9,1,gold);
+  }
+  h(0,3.25,-8.2,2.1,.55,.55,'#9f7470');
+  b(0,39,0,13,5,13.5,shade);b(0,21,-6.63,1,12,.7,'#9b753d');
+  b(0,31,-7,2.3,2.3,1.2,glint);b(0,19,0,23,3,13.5,shade);
+}
+// Blue's skull hood sits above the fringe rather than hiding the face.
+function bluePortrait(head,body,p,m) {
+  const tile=(g,x,y,z,w,h,d,c)=>box(g,null,w*.02,h*.02,d*.02,x*.02,y*.02,z*.02,m(c));
+  const h=(...a)=>tile(head,...a), b=(...a)=>tile(body,...a);
+  const bone='#efdfeb', seam='#c0accc', shadow='#342c44', pink='#f257a3', cobalt='#455e9a';
+  h(0,1,0,21,16,16,p.skin);h(0,0,-.2,17,1,14,p.skin);
+  h(0,4,7,22,15,6,p.hair);h(0,14,0,23,5,18,p.hair);
+  h(0,17,0,26,6,20,bone);h(0,23,.4,22,2,17,bone);h(-1,25,1,16,1,12,bone);
+  h(0,3,8,25,15,6,seam);
+  for(const side of [-1,1]) {
+    h(side*11.8,4,1,3.7,15,16,bone);h(side*12,2,3,3,5,11,seam);
+    h(side*10.4,4,-6.3,3.2,12,4,cobalt);h(side*10,2,-6.3,1.8,4,3,p.hair);
+    const x=side*7;
+    h(x,17.3,-10,6.6,5.8,1.8,shadow);h(x,16.7,-10,4.8,7,1.75,shadow);
+    for(const step of [-1,0,1]) {
+      h(x+step*1.32,19.3+step*1.32,-10.99,1.55,1.55,.4,pink);
+      if(step) h(x+step*1.32,19.3-step*1.32,-10.99,1.55,1.55,.4,pink);
+    }
+    const eye=side*5;
+    h(eye,6,-8.15,3.6,4.4,.5,'#46213e');h(eye,6,-8.48,3.2,2.5,.28,'#cc4081');
+    h(eye-.65,9.1,-8.55,1.1,1,.4,'#fff0ed');h(side*7.3,4.8,-8.2,2.6,.7,.48,'#e9a4ba');
+    b(side*5,35,-6.9,.85,5.3,.9,'#e6d9ef');
+  }
+  [12,14,15,14,13,12,11,10,11,13].forEach((y,i)=>h(-9+i*2,y,-8.7,2.1,18-y,2.7,i%4===0?'#5a73aa':cobalt));
+  h(0,17,-10,2.4,1.35,1.2,shadow);h(0,18.25,-10,1.1,.9,1.2,shadow);
+  h(0,3.7,-8.23,2.2,.55,.55,'#ac6481');h(1.25,4.1,-8.23,.65,.55,.55,'#ac6481');
+  b(0,38,0,24,5,16,'#993c77');b(0,20,-6.63,.9,19,.6,'#c9bdd6');b(0,35,-7,1.8,2.3,.9,'#e4cddc');
+}
+// CJ: keep the red eye unobstructed, with longer locks on the opposite cheek.
+function cjPortrait(head,body,p,m) {
+  const tile=(g,x,y,z,w,h,d,c)=>box(g,null,w*.02,h*.02,d*.02,x*.02,y*.02,z*.02,m(c));
+  const h=(...a)=>tile(head,...a), b=(...a)=>tile(body,...a);
+  const ink=p.hair, sheen='#453842', deep='#242127', wine='#772b40', silver='#c3abb1';
+  h(0,1,0,21,16,16,p.skin);h(0,0,-.3,17,1,14,p.skin);
+  h(0,16,0,24,4,19,ink);h(-.5,20,0,21,2,16,ink);h(-1,22,1,15,1,12,sheen);
+  h(0,2,7,22,16,7,deep); h(-3,-2,8,15,8,5,ink);
+  for(const side of [-1,1]) {
+    h(side*11,8,1,3,11,15,ink);h(side*11,2,4,3,11,9,deep);
+    h(side*11,side<0?-2:9,-5,2.6,side<0?16:7,5,sheen);
+    const x=side*5;
+    h(x,6,-8.16,3.6,4.65,.55,side>0?'#652331':'#373039');
+    h(x,6,-8.52,3.3,2.9,.28,side>0?'#e5394a':'#77717e');
+    h(x-.7,9.25,-8.54,1,.95,.35,'#fff2ec');
+    h(x+side*1.25,10.36,-8.14,2.3,.64,.45,deep);
+  }
+  [8,9,11,12,14,16,17,16,14,12].forEach((y,i)=>h(-9+i*2,y,-8.72,2.08,20-y,2.6,i===3||i===7?sheen:ink));
+  // Iron circlet, front clasp and a warded key hanging over the fringe.
+  const iron='#615360', rim='#93838a', metal='#d5bcb3';
+  for(const z of [-8.35,8.35]) h(0,20.1,z,22,1.55,1.3,iron);
+  for(const side of [-1,1]) {
+    h(side*10.55,20.1,0,1.35,1.55,16.8,iron);
+    for(const z of [-5,4]) {h(side*10.55,21.55,z,1.25,1.45,2.1,iron);h(side*10.55,23,z,1,1.05,1,rim);}
+  }
+  for(const x of [-8,0,8]) {h(x,21.65,-8.35,2.8,1.15,1.15,iron);h(x,22.8,-8.35,1.45,1.8,1.1,rim);}
+  const k=(x,y,w,height)=>h(x,y,-10.65,w,height,.8,metal);
+  h(.5,20.25,-9.45,1.35,1.1,2.6,rim);k(.5,18.85,.55,1.9);
+  k(.5,18.3,3.2,.7);k(-.78,16.2,.66,2.15);k(1.78,16.2,.66,2.15);
+  k(.5,15.65,3.2,.7);k(.5,11.4,.78,4.3);
+  k(1.35,11.45,2.25,.82);k(1.38,12.85,1.65,.66);
+  h(0,3.3,-8.24,2.25,.57,.52,'#a36c78');
+  // Layered garnet petals and a narrow silver drop at the swept-back temple.
+  h(11.7,14,-4.8,3.6,3.6,3.6,wine);h(12.8,15.6,-3.7,2.6,2.8,2.8,'#92364d');
+  h(12.4,13.2,-6,2.2,2.5,2.2,'#572636');h(12.9,15.1,-5.75,1.65,1.7,1.8,'#b7485c');
+  h(10.9,5,-3,2.1,3.8,3.8,p.skin);h(11.8,2.75,-3.6,1,2.5,1,silver);h(11.8,1.4,-3.6,1.45,1.55,1.4,'#9c4356');
+  b(0,39,0,14,4.5,14,deep); b(0,20,0,23,4,14,deep);
+  for(let i=0;i<8;i++) b(7-i*1.4,37-i*1.7,-6.72,2.15,2.3,.9,wine);
+  b(-3,32,-7,2,1.2,1,silver);b(-4,23,-6.75,1.3,1.4,.9,silver);
+}
+function femalePortrait(head,p,m) {
+  const h=(x,y,z,w,height,d,c)=>box(head,null,w*.02,height*.02,d*.02,x*.02,y*.02,z*.02,m(c));
+  const style=p.hairStyle;
+  const [hair,shine,iris]=({long:['#312b40','#453950','#79647f'],ponytail:[p.hair,'#a36b49','#778454'],bob:[p.hair,'#f0d581','#43847f'],bun:[p.hair,'#cb7053','#835837']})[style];
+  h(0,1,0,21,16,16,p.skin);h(0,0,-.2,17,1,14,p.skin);
+  for(const s of [-1,1]) {
+    h(s*10.7,5,-1,2,4,3.6,p.skin);const x=s*5;
+    h(x,6,-8.16,3.3,4.5,.5,'#483538');h(x,6,-8.46,3.05,2,.3,iris);
+    h(x-.58,9.13,-8.52,1.05,.95,.35,'#fff1df');h(x+s*1.6,10,-8.21,.85,.65,.5,'#483538');
+    h(s*7.2,4.55,-8.18,2.3,.6,.44,'#d59988');
+  }
+  h(0,3.5,-8.2,1.85,.54,.45,'#aa666a');h(1.05,3.84,-8.2,.64,.48,.45,'#aa666a');
+  h(0,16,0,23.5,4,18.5,hair);h(-.4,20,.4,20,2,16,hair);h(-.7,22,.8,15,1,12,shine);
+  const low=style==='long'?-6:style==='bob'?2:7;
+  h(0,low,7,22,18-low,6,hair);
+  for(const s of [-1,1]) h(s*10.9,low,1,3,18-low,13.5,hair);
+  const fringe=({long:[10,13,15,17,16,15,14,12,10,8],ponytail:[9,11,13,15,16,16,15,13,12,10],bob:[12,12,12,12,13,13,12,12,12,11],bun:[14,15,16,17,17,16,15,14,13,11]})[style];
+  fringe.forEach((y,i)=>h(-9+i*2,y,-8.55,2.06,20-y,2.7,i===3||i===4?shine:hair));
+  if(style==='long') {
+    for(const s of [-1,1]) {h(s*10.5,-7,-5,3,20,5,hair);h(s*11.2,-3,-2.8,2.4,18,3.2,shine);h(s*10,-9,4,2.8,10,5,hair);}
+  } else if(style==='ponytail') {
+    h(6,16,8,7,6,5,'#e8ac82');h(8,13,11,8,8,8,hair);h(9,6,14,7,10,7,shine);h(9,1,16,6,7,6,hair);h(8,-2,17,4,4,4,hair);
+    h(-10,6,-6,2.3,9,3,hair);
+  } else if(style==='bob') {
+    for(const s of [-1,1]) {h(s*11.3,3,-4,3.2,13,7,hair);h(s*10.5,1,-3,3,3,7,shine);}
+    for(const y of [12.5,14.3]) h(12.85,y,-3.4,.9,.85,4.5,'#307f83');
+  } else {
+    h(1,21,3.5,10,3.5,9,'#833e39');h(1,24,4,11,4,10,hair);h(.5,28,4,8,2.5,8,shine);
+    for(const x of [-5,5]) {
+      for(const y of [5,11]) h(x,y,-9.15,4.5,.72,.8,'#70454b');
+      for(const s of [-1,1]) {h(x+s*3.15,6.1,-9.15,.72,4.4,.8,'#70454b');for(const y of [5.5,10.4]) h(x+s*2.48,y,-9.15,1.15,1.2,.8,'#70454b');}
+    }
+    h(0,9.4,-9.15,3.5,.7,.8,'#70454b');for(const s of [-1,1])h(s*9.55,9.7,-4.8,2.3,.72,9,'#70454b');
+  }
+}
+function malePortrait(head,p,m) {
+  const h=(x,y,z,w,height,d,c)=>box(head,null,w*.02,height*.02,d*.02,x*.02,y*.02,z*.02,m(c));
+  const {hair,skin,cut}=p, ink='#3c302e';
+  const [iris,shine]=({sweep:['#865d44','#433536'],crop:['#68714e','#975d37'],waves:['#47748a','#f4d586'],part:['#604336','#393332']})[cut];
+  h(0,1,0,21,16,16,skin);h(0,0,0,17,1,14,skin);
+  for(const side of [-1,1]) {
+    h(side*10.7,5,-1,2,4.4,3.5,skin);
+    const x=side*5;
+    h(x,6,-8.15,3.25,4.5,.45,ink);h(x,6,-8.43,3.05,2,.3,iris);h(x-.55,9.15,-8.49,.95,.9,.32,'#fff1de');
+    h(x,11.6,-8.18,3.4,cut==='part'?1.05:.75,.45,hair);
+  }
+  h(0,3.4,-8.18,2,.55,.5,'#995f54');if(cut!=='part')h(1.15,3.75,-8.18,.6,.5,.5,'#995f54');
+  h(0,6,7,22,13,5,hair);h(0,16,0,23,4,18,hair);
+  for(const side of [-1,1]) h(side*10.8,9,1,2.4,9,13,hair);
+  if(cut==='sweep') { // Long diagonal fringe, weight concentrated on one temple.
+    h(-1,20,0,20,2,16,hair);h(-3,22,-1,13,1.5,11,shine);
+    [16,17,16,15,14,13,12,11,10,8].forEach((y,i)=>h(-9+i*2,y,-8.65,2.1,20-y,2.8,i===4||i===5?shine:hair));
+    h(11,6,-6,2.5,10,4.6,hair);
+  } else if(cut==='crop') { // Close-clipped sides, short level fringe, textured top.
+    h(0,20,0,19,1.4,15,shine);h(0,14.45,-8.1,21,2.6,2.3,hair);
+    for(const x of [-7,-2,3,8])h(x,14+(x===3?-.55:0),-8.65,2.4,2.5,1.8,shine);
+    for(const x of [-5,5]) {
+      for(const y of [5,10.9])h(x,y,-9.4,7.6,.85,1,'#473b38');
+      for(const edge of [-3.5,3.5])h(x+edge,5.4,-9.4,.78,5.7,1,'#473b38');
+    }
+    h(0,9.4,-9.4,3.2,.85,1,'#473b38');for(const side of [-1,1])h(side*9.85,10,-4.4,1.9,.85,10,'#473b38');
+  } else if(cut==='waves') { // Tousled blond waves with separated, upturned ends.
+    for(const [x,y,z,w,ht,d] of [[-7,18,-4,8,5,8],[0,19,-5,9,5,8],[7,18,-2,8,4,9],[-5,21,-4,4,4,5],[2,22,-5,5,4,5],[9,20,-2,4,3,5],[-3,20,4,12,2,7]])h(x,y,z,w,ht,d,shine);
+    for(const [x,y,w] of [[-8,12,5],[-3,10,5],[2,13,5],[7,11.5,5]])h(x,y,-8.6,w,19-y,3.2,x===2?shine:hair);
+    h(0,21.5,2.5,23.6,1.6,3,'#3a4050');for(const side of [-1,1]) {h(side*11.45,11,2.5,1.5,11,3,'#3a4050');h(side*12,6,-.4,3.6,7.5,7,'#353947');h(side*13.6,7.7,-.4,1.1,4.1,4.8,'#8494a4');}
+  } else { // Brushed-back quiff: exposed forehead, high roll and stepped side part.
+    h(-2,20,0,17,3,15,hair);h(-3,23,-2,13,2,11,shine);h(-3,24,-5,11,2,6,hair);
+    for(const [x,y,w] of [[-8,14,5],[-4,15.5,4],[0,17,4],[4,18.5,3],[8,15,4]])h(x,y,-8.2,w,21-y,2.4,hair);
+    h(9,19.8,-1,4,1.8,14,shine);
+  }
+}
 function buildHuman(p) {
-  const mm = {}, m = (c) => (mm[c] ??= lambert(c));
+  const male = ['sweep','crop','waves','part'].includes(p.cut);
+  const voxel = male || !!p.agent || ['long','ponytail','bob','bun'].includes(p.hairStyle);
+  const mm = {}, m = (c) => (mm[c] ??= voxel ? new THREE.MeshLambertMaterial({color:c}) : lambert(c));
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
   const legs = [], arms = [];
   for (const s of [-1, 1]) {
     const hip = new THREE.Group(); hip.position.set(s * 0.1, 0.42, 0);
-    box(hip, null, 0.15, 0.42, 0.17, 0, -0.42, 0, m(p.skirt ? p.skin : p.bottom));
-    box(hip, null, 0.16, 0.06, 0.19, 0, -0.42, -0.01, m('#3a3438'));   // 靴
+    if (voxel) {
+      box(hip,null,.18,.45,.19,0,-.42,0,m(p.skirt ? p.skin : p.bottom));
+      box(hip,null,.185,.09,.235,0,-.42,-.02,m(p.cut === 'moon' ? '#302831' : '#5e514e'));
+    } else if (p.cut) {
+      figurine(hip,tailored,.165,.44,.18,0,-.42,0,m(p.bottom));
+      figurine(hip,porcelain,.18,.083,.235,0,-.42,-.024,m(p.outfit ? '#403635' : '#eee6d9'));
+    } else {
+      figurine(hip,tailored,.155,.46,.17,0,-.42,0,m(p.skirt ? p.skin : p.bottom));
+      figurine(hip,porcelain,.17,.079,.217,0,-.42,-.02,m(p.skirt ? '#473d42' : '#ece3d7'));
+    }
     body.add(hip); legs.push(hip);
   }
   const coat = p.outfit === 'labcoat';
-  box(body, null, 0.42, 0.42, 0.24, 0, 0.42, 0, m(p.top));
-  if (p.skirt) box(body, null, 0.46, 0.2, 0.28, 0, 0.26, 0, m(p.bottom));
+  if (voxel) box(body,null,.44,.46,.26,0,.395,0,m(p.top));
+  else figurine(body, tailored, 0.45, 0.45, 0.26, 0, 0.42, 0, m(p.top));
+  if (p.cut === 'sweep') {
+    box(body,null,.39,.11,.28,0,.755,.034,m('#3c66ad'));
+    for (const side of [-1,1]) box(body,null,.016,.10,.018,side*.046,.703,-.135,m('#e7e4d8'));
+  } else if (p.cut === 'crop') {
+    box(body,null,.13,.32,.024,0,.52,-.135,m('#f6e9cc'));
+  } else if (p.cut === 'waves') {
+    box(body,null,.444,.045,.267,0,.65,0,m('#d7e6ca'));
+  }
+  if (p.skirt) { box(body,null,.45,.13,.28,0,.36,0,m(p.bottom)); box(body,null,.48,.11,.30,0,.26,0,m(p.bottom)); }
+  if (p.hairStyle==='long') {
+    for (const side of [-1,1]) box(body,null,.077,.085,.024,side*.04,.75,-.14,m('#8494a6')).rotation.z=side*.48;
+  } else if (p.hairStyle==='ponytail') {
+    box(body,null,.12,.34,.026,0,.51,-.135,m('#f7e8d6'));
+  } else if (coat) {
+    box(body,null,.12,.30,.025,0,.54,-.135,m('#588e94'));
+  }
   if (coat) box(body, null, 0.44, 0.24, 0.26, 0, 0.22, 0, m(p.top));            // 白衣の裾
   if (p.outfit === 'suit') {                                                       // シャツとネクタイ
     box(body, null, 0.12, 0.3, 0.01, 0, 0.54, -0.125, m('#f4f4f4'));
@@ -639,99 +885,109 @@ function buildHuman(p) {
   }
   if (coat) box(body, null, 0.03, 0.42, 0.01, 0, 0.42, -0.125, m('#d6d8dc'));    // 白衣の合わせ
   for (const s of [-1, 1]) {
-    const sh = new THREE.Group(); sh.position.set(s * 0.28, 0.8, 0);
-    box(sh, null, 0.13, 0.32, 0.15, 0, -0.32, 0, m(p.top));
-    box(sh, null, 0.12, 0.08, 0.13, 0, -0.4, 0, m(p.skin));
+    const sh = new THREE.Group(); sh.position.set(s * (voxel ? .236 : .28), 0.8, 0);
+    if (voxel) {
+      box(sh,null,.14,.29,.18,0,-.255,0,m(p.top));
+      box(sh,null,.108,.10,.13,0,-.35,0,m(p.skin));
+    } else {
+      figurine(sh, tailored, 0.15, 0.32, 0.17, 0, -0.32, 0, m(p.top));
+      box(sh, null, 0.12, 0.08, 0.13, 0, -0.4, 0, m(p.skin));
+    }
     body.add(sh); arms.push(sh);
   }
   const head = new THREE.Group(); head.position.y = 0.84; body.add(head);
-  box(head, null, 0.36, 0.34, 0.34, 0, 0, 0, m(p.skin));
-  const hair = m(p.hair);
-  box(head, null, 0.39, 0.1, 0.37, 0, 0.32, 0, hair);                              // 頭のてっぺん
-  switch (p.hairStyle) {
-    case 'spiky':
-      box(head, null, 0.39, 0.26, 0.08, 0, 0.1, 0.16, hair);
-      for (const [x, z] of [[-0.12, -0.08], [0.02, 0.0], [0.13, -0.06], [-0.04, 0.12], [0.1, 0.12]]) {
-        const sp = box(head, null, 0.1, 0.12, 0.1, x, 0.38, z, hair); sp.rotation.z = x * 2;
-      }
-      break;
-    case 'long':
-      box(head, null, 0.4, 0.62, 0.1, 0, -0.3, 0.16, hair);
-      for (const s of [-1, 1]) box(head, null, 0.04, 0.5, 0.3, s * 0.2, -0.2, 0.03, hair);
-      box(head, null, 0.39, 0.07, 0.04, 0, 0.27, -0.17, hair);                     // 前髪
-      break;
-    case 'ponytail':
-      box(head, null, 0.39, 0.26, 0.08, 0, 0.1, 0.16, hair);
-      box(head, null, 0.1, 0.1, 0.1, 0, 0.26, 0.22, m('#e88aa8'));                 // 髪留め
-      box(head, null, 0.11, 0.36, 0.1, 0, -0.1, 0.25, hair);
-      box(head, null, 0.39, 0.07, 0.04, 0, 0.27, -0.17, hair);
-      break;
-    case 'bob':
-      box(head, null, 0.4, 0.36, 0.1, 0, -0.06, 0.15, hair);
-      for (const s of [-1, 1]) box(head, null, 0.05, 0.34, 0.32, s * 0.2, -0.06, 0.02, hair);
-      box(head, null, 0.39, 0.08, 0.04, 0, 0.25, -0.17, hair);
-      break;
-    case 'bun':
-      box(head, null, 0.39, 0.26, 0.08, 0, 0.1, 0.16, hair);
-      box(head, null, 0.17, 0.15, 0.17, 0, 0.4, 0.1, hair);
-      break;
-    default:   // short
-      box(head, null, 0.39, 0.26, 0.08, 0, 0.1, 0.16, hair);
-  }
-  const eye = m('#1d1d22');
-  for (const s of [-1, 1]) box(head, null, 0.05, 0.06, 0.02, s * 0.08, 0.15, -0.175, eye);
-  if (p.acc === 'glasses') {
-    const frame = m('#2b2f36');
-    for (const s of [-1, 1]) {
-      box(head, null, 0.11, 0.015, 0.015, s * 0.08, 0.215, -0.185, frame);
-      box(head, null, 0.11, 0.015, 0.015, s * 0.08, 0.125, -0.185, frame);
-      for (const e of [-1, 1]) box(head, null, 0.015, 0.1, 0.015, s * 0.08 + e * 0.05, 0.125, -0.185, frame);
-    }
-  }
-  if (p.acc === 'headphones') {
-    const hp = m('#2b2f36');
-    box(head, null, 0.44, 0.05, 0.08, 0, 0.42, 0, hp);
-    for (const s of [-1, 1]) { box(head, null, 0.04, 0.3, 0.06, s * 0.21, 0.14, 0, hp); box(head, null, 0.07, 0.15, 0.15, s * 0.21, 0.04, 0, m('#e06a5a')); }
-  }
+  head.scale.setScalar(voxel ? 1.39 : 1.18);
+  if (p.cut === 'kino') kinoPortrait(head,body,p,m);
+  else if (p.cut === 'moon') moonPortrait(head,body,p,m);
+  else if (p.cut === 'blue') bluePortrait(head,body,p,m);
+  else if (p.cut === 'cj') cjPortrait(head,body,p,m);
+  else if (male) malePortrait(head,p,m); else femalePortrait(head,p,m);
   return { kind: 'human', root, body, legs, arms, head, bodyZ: 0, typeBase: 1.15, sitDy: 0, lieDy: 0, lieDz: 0, lieRot: Math.PI };
 }
 
+// Shared rounded geometry for office props.
+const plush = new THREE.SphereGeometry(.5, 16, 12);
+function kittenFace(head,p,m,w,h,d) {
+  const v=(x,y,z,a,b,c,color)=>box(head,null,a*w/20,b*h/20,c*d/20,x*w/20,y*h/20,z*d/20,m(color));
+  const white=p.name==='cat-white', gray=p.name==='cat-gray', black=p.name==='cat-black';
+  v(0,2,0,20,14,16,p.coat);v(0,16,.35,17,1.8,14,p.coat);v(0,.5,-.4,17,3,14,p.coat);
+  for(const s of [-1,1]) {
+    // Upright, tufted, wide-set or folded ears change the outline even in silhouette.
+    const base=s*(gray?8.1:7.3),rise=black?1.35:white?1.06:1;
+    if(gray){v(base,15,.4,6.3,3.7,6,p.coat);v(base+s*1.3,14,-2,4.7,3.3,3.2,p.coat);v(base+s*2.2,13,-2.5,2.7,2.5,2.9,p.stripes);}
+    else {for(let i=0;i<3;i++)v(base+s*i*.45,15.2+i*2.15*rise,-.2,6-i*1.85,2.4*rise,5-i*.7,p.coat);v(base+s*.3,16.1,-2.72,3.5,2,.54,black?'#aa7d8a':'#e4a6a6');}
+    if(white){v(s*9.7,4,0,2.8,6,12,p.light);v(s*10.8,6,-.5,2.1,2.8,10,p.light);}
+    const x=s*5;v(x,7.4,-8.18,3.5,4.1,.62,'#353038');v(x,7.5,-8.55,3.1,3.35,.35,p.eye);
+    v(x,8,-8.78,1.3,2.8,.25,'#3b3237');v(x-.68,10.1,-8.93,.95,.9,.23,'#fff8e9');
+    v(s*1.55,3.7,-8.48,3.4,2.55,1.8,p.light);
+    const whisker=black?'#998c96':white?'#b7a6aa':'#856c68';
+    v(s*8.3,5.6,-8.38,4.2,.38,.5,whisker);v(s*8.6,4.45,-8.33,3.35,.34,.45,whisker);
+    if(p.stripes){v(s*8.55,9.1,-8.18,2.1,.9,.46,p.stripes);v(s*3,13.85,-8.18,1.45,2.4,.46,p.stripes);}
+  }
+  if(p.stripes)v(0,12.8,-8.18,1.55,3.6,.48,p.stripes);
+  v(0,5.5,-9.55,2.05,1.25,.85,black?'#c899a2':'#d78e91');v(0,5,-9.57,.86,.65,.8,'#ba7e82');
+}
+function puppyFace(head,p,m,hw,hh,hd) {
+  const w=hw*1.32,h=hh*1.28,d=hd*1.16;
+  // Normalised face grid; snout depth and ear silhouette carry the breed.
+  const v=(x,y,z,a,b,c,color)=>box(head,null,a*w/20,b*h/20,c*d/20,x*w/20,y*h/20,z*d/20,m(color));
+  const floppy=p.ears==='floppy',big=p.ears==='big',fold=p.ears==='small';
+  v(0,1,0,20,16,16,p.coat);v(0,17,.4,17,1.6,14,p.coat);v(0,0,-.4,16,2,14,p.coat);
+  const depth=floppy?10:fold?3.8:5.2, width=fold?6.5:4.7, nose=-8-depth;
+  if(big){v(0,9,-8.1,2.2,8,.6,p.light);v(0,16,-5.8,2.5,1.6,5,p.light);}
+  if(fold)v(5.2,7.5,-8.1,7,7,.65,p.earColor);
+  for(const s of [-1,1]) {
+    v(s*5.4,8.25,-8.6,2.75,3.6,.9,'#332c30');v(s*5.4,8.25,-9.1,2.3,1,.45,'#61483e');v(s*5.4-.55,10.6,-9.2,.9,.85,.46,'#fff6df');
+    if(floppy||p.name==='shiba')v(s*5.6,13.1,-8.25,2.9,1.35,.6,p.light);
+    v(s*width*.45,3,-8-depth/2+.1,width,4.9,depth+.6,p.light);
+    if(floppy) {v(s*10,4,0,4.8,12.5,9,p.earColor);v(s*10.4,1,1,4.3,5.4,7,p.earColor);v(s*10.4,-.5,1.4,3.3,2.2,5.5,p.earColor);}
+    else if(fold){v(s*9.2,15,0,6,4,7,p.earColor);v(s*11.3,12.8,-1,3.1,4,5,p.earColor);}
+    else {const k=big?1.36:1;for(let i=0;i<3;i++)v(s*(6.7+i*.55),16+i*2.4*k,-.3,(6-i*1.65)*k,2.6*k,5-i*.65,p.earColor);v(s*7.25,17,-3,3*k,2.5*k,.55,'#c38070');}
+  }
+  v(0,6,nose,4,2.6,1.65,'#322a2c');v(-.8,7.5,nose-.87,1.15,.55,.25,'#80665e');
+  if(fold||big)v(.55,2,nose+.25,2.5,2.15,1.1,'#db8e88');
+}
 function buildQuad(p) {
-  const mm = {}, m = (c) => (mm[c] ??= lambert(c));
+  const dog=p.ears!=='cat';
+  const mm = {}, m = (c) => (mm[c] ??= new THREE.MeshLambertMaterial({color:c}));
+
   const coat = m(p.coat), light = m(p.light);
   const root = new THREE.Group(), scaled = new THREE.Group(); scaled.scale.setScalar(ANIMAL_SCALE); root.add(scaled);
   const { len, h, w, legH, legW } = p;
   const legs = [], arms = [];
-  const legX = w / 2 - legW / 2 - 0.01;
+  const legX = w * 0.36 - legW * 0.4;
   // 後ろ脚（root に付ける。座っても床・座面に残る）
   for (const s of [-1, 1]) {
     const hip = new THREE.Group(); hip.position.set(s * legX, legH, len * 0.36);
-    box(hip, null, legW, legH, legW, 0, -legH, 0, coat);
-    if (p.socks) box(hip, null, legW + 0.005, legH * 0.45, legW + 0.005, 0, -legH, 0, light);
+    box(hip,null, legW, legH + h*.25, legW, 0, -legH, 0, coat);
+    if (dog) box(hip,null,legW*1.23,legW*.72,legW*1.58,0,-legH,-legW*.19,p.socks ? light : coat);
     scaled.add(hip); legs.push(hip);
   }
   // 体（腰を軸に起き上がる）
   const body = new THREE.Group(); const bodyZ = len * 0.42; body.position.set(0, legH, bodyZ); scaled.add(body);
-  box(body, null, w, h, len, 0, 0, -len / 2, coat);
-  if (p.chest) box(body, null, w * 0.7, h * 0.7, 0.02, 0, 0.0, -len - 0.005, light);
-  if (p.stripes) for (let i = 0; i < 3; i++) box(body, null, w + 0.01, 0.025, 0.04, 0, h - 0.02, -len * (0.25 + i * 0.22), m(p.stripes));
+  box(body,null, w*1.05, h, len, 0, 0, -len / 2, coat);
+  if (p.chest) {if(dog) box(body,null,w*.72,h*.81,len*.12,0,h*.08,-len*.96,light);else mesh(body, plush, light, w*.72,h*.81,len*.27,0,h*.43,-len*.92);}
+  if (p.stripes) for(let i=0;i<3;i++) box(body,null,w*1.058,h*(.18+i*.035),.038,0,h*(.83-i*.035),-len*(.24+i*.23),m(p.stripes));
   for (const s of [-1, 1]) {
     const sh = new THREE.Group(); sh.position.set(s * legX, 0.02, -len + legW * 0.9);
-    box(sh, null, legW, legH + 0.02, legW, 0, -legH - 0.02, 0, coat);
-    if (p.socks) box(sh, null, legW + 0.005, legH * 0.45, legW + 0.005, 0, -legH - 0.02, 0, light);
+    box(sh,null, legW, legH + 0.02 + h*.25, legW, 0, -legH - 0.02, 0, coat);
+    if (dog) box(sh,null,legW*1.23,legW*.72,legW*1.58,0,-legH-.02,-legW*.19,p.socks ? light : coat);
     body.add(sh); arms.push(sh);
   }
   // しっぽ
   const tail = new THREE.Group(); tail.position.set(0, h * 0.75, 0); body.add(tail);
   switch (p.tail) {
-    case 'curl': box(tail, null, 0.07, 0.14, 0.07, 0, 0, 0.02, coat); box(tail, null, 0.07, 0.07, 0.12, 0, 0.12, -0.04, light); break;
-    case 'long': {   // 付け根から後ろ上へ伸び、先が上を向く（2 つの箱を付け根でつなぐ）
-      const base = new THREE.Group(); base.rotation.x = -0.75; tail.add(base);
-      box(base, null, 0.05, 0.05, 0.24, 0, -0.025, 0.11, coat);
-      const tip = new THREE.Group(); tip.position.set(0, 0, 0.22); tip.rotation.x = -0.7; base.add(tip);
-      box(tip, null, 0.05, 0.05, 0.18, 0, -0.025, 0.08, coat);
+    case 'curl':
+      box(tail,null,.09,.09,.14,0,-.03,.045,coat);box(tail,null,.09,.14,.08,0,.04,.08,coat);
+      box(tail,null,.09,.08,.16,0,.14,.035,coat);box(tail,null,.085,.08,.075,0,.09,-.035,light);break;
+    case 'long':
+      // Compact stepped hook; the white cat has a broader plume.
+      {const t=p.name==='cat-white'?.091:.062;
+       box(tail,null,t,t,.14,0,-.02,.056,coat);
+       box(tail,null,t,.12,t,0,.025,.105,coat);box(tail,null,t,.11,t,.022,.134,.105,coat);
+       box(tail,null,t*1.3,.066,t,.052,.225,.105,p.stripes?m(p.stripes):coat);
+       box(tail,null,t,.058,t,.09,.202,.104,p.stripes?m(p.stripes):coat);}
       break;
-    }
     case 'thin': {
       const base = new THREE.Group(); base.rotation.x = -0.35; tail.add(base);
       box(base, null, 0.04, 0.04, 0.28, 0, -0.02, 0.13, coat);
@@ -742,28 +998,14 @@ function buildQuad(p) {
   // 頭（体の前、少し上）
   const [hw, hh, hd] = p.head;
   const head = new THREE.Group(); head.position.set(0, h * 0.55, -len - hd * 0.3); body.add(head);
-  box(head, null, hw, hh, hd, 0, 0, 0, coat);
-  const [sw, sh2, sd] = p.snout;
-  box(head, null, sw, sh2, sd, 0, 0.01, -hd / 2 - sd / 2 + 0.005, m(p.snoutColor));
-  box(head, null, Math.min(0.05, sw * 0.5), 0.035, 0.03, 0, 0.01 + sh2 - 0.035, -hd / 2 - sd + 0.005, m('#1d1d22'));   // 鼻
-  const eye = m(p.eye);
-  for (const s of [-1, 1]) {
-    box(head, null, 0.045, 0.05, 0.015, s * hw * 0.26, hh * 0.52, -hd / 2 - 0.006, eye);
-    if (p.eye !== '#1d1d22') box(head, null, 0.016, 0.04, 0.016, s * hw * 0.26, hh * 0.52 + 0.005, -hd / 2 - 0.012, m('#1d1d22'));   // 猫の瞳
+  head.scale.setScalar(1.16);
+  if (p.ears === 'cat') {
+    kittenFace(head,p,m,hw,hh,hd);
+  } else {
+    puppyFace(head,p,m,hw,hh,hd);
   }
-  const ec = p.earColor;
-  for (const s of [-1, 1]) {
-    switch (p.ears) {
-      case 'floppy': box(head, null, 0.04, 0.2, 0.12, s * (hw / 2 + 0.02), -0.06, 0.0, m(ec)); break;
-      case 'small': box(head, null, 0.08, 0.05, 0.07, s * (hw / 2 - 0.02), hh - 0.01, 0.02, m(ec)); break;
-      case 'big': cone(head, ec, 0.085, 0.2, s * hw * 0.3, hh - 0.02, 0.02, 0, -s * 0.25); break;
-      case 'cat': cone(head, ec, 0.065, 0.12, s * hw * 0.3, hh - 0.01, 0.02, 0, -s * 0.15); break;
-      default: cone(head, ec, 0.06, 0.13, s * hw * 0.28, hh - 0.01, 0.02, 0, -s * 0.15);   // pointy
-    }
-  }
-  if (p.name === 'bulldog') for (const s of [-1, 1]) box(head, null, 0.08, 0.08, 0.04, s * 0.08, -0.04, -hd / 2 - 0.02, light);   // ほお
   return {
-    kind: 'quad', root, body, legs, arms, head, bodyZ, longBody: len > 0.7,
+    kind: 'quad', dog, root, body, legs, arms, head, bodyZ, longBody: len > 0.7,
     typeBase: 0.15, tail,
     // 座面（高さ 0.5）にお尻が乗る高さ
     sitDy: 0.43 - legH * ANIMAL_SCALE,
@@ -812,7 +1054,7 @@ function poseSit(c) {
   c.arms.forEach((a) => (a.rotation.x = c.typeBase));
   // お座りして、前脚をキーボードへ。胴の長い犬は立ち上がりすぎないよう浅く
   if (c.kind === 'quad') {
-    c.body.rotation.x = c.longBody ? 0.75 : 1.2; c.body.position.z = 0.02;
+    c.body.rotation.x = c.longBody ? 0.75 : 1.2; c.body.position.z = c.legs[0].position.z;
     // 首はパソコンへ向ける（胴を起こした分だけ戻し、少しうつむく）。ダックスは胴が長いので起こしたままが面白い（マスター指定 2026-11-28）
     if (!c.longBody) c.head.rotation.x = -c.body.rotation.x + SIT_HEAD_TILT;
   }
@@ -834,6 +1076,7 @@ function poseLie(c) {
 const people = new Map();
 let reduced = false, paused = false, firstSet = true, dirty = true, lastTime = 0;
 let simT = 0;   // 手が空いているときの過ごし方を決める時計（秒）。描いているあいだと、止めていた分（catchUp）だけ進む
+const defaultPreset = id => { const named=PRESETS.findIndex(p=>p.agent===id); return named<0 ? hashId(id)%16 : named; };
 const hashId = (id) => { let h = 0; for (const ch of id) h = (h * 31 + ch.codePointAt(0)) | 0; return Math.abs(h); };
 const V = (x, z) => new THREE.Vector3(x, 0, z);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -1098,7 +1341,7 @@ function setAgents(all) {
   const list = all.slice(0, SEATS), seen = new Set();   // タブと同じ並び・同じ 4 体
   list.forEach((agent, index) => {
     seen.add(agent.id);
-    const preset = (Number.isInteger(agent.preset) ? agent.preset : hashId(agent.id)) % PRESETS.length;
+    const preset = (Number.isInteger(agent.preset) ? agent.preset : defaultPreset(agent.id)) % PRESETS.length;
     let p = people.get(agent.id);
     if (p && p.c.presetIndex !== preset) { release(p); disposeCharacter(p.c); people.delete(agent.id); p = null; }
     if (!p) { p = { c: makeCharacter(preset), agent, slot: index, place: null, walk: null, at: null, until: 0, chat: null, mug: false }; people.set(agent.id, p); }
@@ -1332,7 +1575,7 @@ function portraits(size = 160) {
   sc.add(new THREE.HemisphereLight('#ffffff', '#b8ad9a', 1.7));
   const dl = new THREE.DirectionalLight('#fff4e2', 1.3); dl.position.set(-3, 6, -5); sc.add(dl);
   const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 50);
-  const dir = new THREE.Vector3(0.9, 0.55, -1).normalize(), v = new THREE.Vector3(), out = [];
+  const dir = new THREE.Vector3(0.68, 0.36, -1).normalize(), v = new THREE.Vector3(), out = [];
   for (let i = 0; i < PRESETS.length; i++) {
     const f = buildFigure(i); poseStand(f); sc.add(f.root); f.root.updateMatrixWorld(true);
     const bb = new THREE.Box3().setFromObject(f.root), center = bb.getCenter(new THREE.Vector3());
@@ -1383,7 +1626,7 @@ function renderPanel() {
     state.onclick = () => { if (a.busy) a.busy = false; else if (a.working) a.working = false; else { a.working = true; a.busy = true; } push(); };
     const sel = document.createElement('select');
     PRESETS.forEach((_, k) => { const o = document.createElement('option'); o.value = k; o.textContent = `キャラ ${k + 1}`; sel.append(o); });
-    sel.value = String((Number.isInteger(a.preset) ? a.preset : hashId(a.id)) % PRESETS.length);
+    sel.value = String((Number.isInteger(a.preset) ? a.preset : defaultPreset(a.id)) % PRESETS.length);
     sel.onchange = () => { a.preset = Number(sel.value); push(); };
     row.append(name, state, sel); root.append(row);
   });

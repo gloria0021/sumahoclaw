@@ -247,6 +247,7 @@ private val AVATAR_GROUPS = listOf(
     R.string.office_avatar_group_people to listOf(listOf(0, 1, 2, 3), listOf(4, 5, 6, 7)),
     R.string.office_avatar_group_dogs to listOf(listOf(8, 9, 10, 11)),
     R.string.office_avatar_group_cats to listOf(listOf(12, 13, 14, 15)),
+    R.string.office_avatar_group_unique to listOf(listOf(16, 17, 18, 19)),
 )
 
 @Composable
@@ -260,5 +261,9 @@ private fun avatarName(index: Int): String = when (index) {
     12 -> stringResource(R.string.office_avatar_cat_black)
     13 -> stringResource(R.string.office_avatar_cat_white)
     14 -> stringResource(R.string.office_avatar_cat_orange)
+    16 -> stringResource(R.string.office_avatar_blue)
+    17 -> stringResource(R.string.office_avatar_kino)
+    18 -> stringResource(R.string.office_avatar_cj)
+    19 -> stringResource(R.string.office_avatar_moonshot)
     else -> stringResource(R.string.office_avatar_cat_gray)
 }

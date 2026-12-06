@@ -244,5 +244,6 @@
 ## 5. リリースとストア申請
 
 - 手順は `scripts/release.sh`（署名した APK を GitHub Release に、AAB を手元に作る。AAB は Play Console に上げる）、方針は `specs/003-play-store-release/spec.md`
+- ビルドは flavor が 2 つ。`store`（既定。Play と GitHub Release に出すのはこれだけ）と `push`（自分用。FCM の即時通知入り、出さない）。Firebase の部品と Firebase に依存するコードは `push` だけに置き、`store` に混ぜない（`specs/011-push-notifications/spec.md`。`release.sh` が混ざっていないか確かめる）
 - 公開しない申請用の情報の案内は、リポジトリ直下の `store-release.md`（`.gitignore` で除外。手元にだけある）。リリース・ストア申請の作業では最初に読む。無ければ作業を止めて聞く
 - `store-release.md` とその案内先の中身を、このリポジトリのファイル・コミット・Issue・PR に写さない

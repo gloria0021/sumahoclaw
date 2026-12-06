@@ -1,0 +1,91 @@
+package jp.miyavi.android.sumahoclaw.core.push
+
+import jp.miyavi.android.sumahoclaw.core.data.ApprovalDecision
+import jp.miyavi.android.sumahoclaw.core.data.ApprovalKind
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** 即時通知の知らせ・暗号・登録の文（spec 011）。送り手の push-sender/test と同じ試験の値を使う。 */
+class PushTest {
+    private val key = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+    /** 送り手（push-sender/test/content.test.mjs の VECTOR）が作った暗号文。 */
+    private val sealedBySender =
+        "AAECAwQFBgcICQoLPCC3fKCLtlXsLPKpi8ub7y41BLrSV30PXRSW7HIHVNt1fMveleP0BOlH_kNsPaDdQMNCoXiixqJLtRA7_Fh_CGeZJft8N7_V_9YmjW8NLMQa-KwSGhoaDN_HvKFJ0sTnujeFq4B91jKZW6LVKA4U"
+    private val reply = parsePushMessage(
+        mapOf("v" to "1", "kind" to "reply", "at" to "1796513583849", "agentId" to "kino", "sessionKey" to "agent:kino:main", "body" to sealedBySender),
+    )!!
+
+    @Test fun decryptsWhatTheSenderEncrypted() {
+        val plain = PushCrypto.decrypt(key, PushCrypto.aad(reply), sealedBySender)
+        val content = parseReplyContent(plain!!)!!
+        assertEquals("キノ", content.agentName)
+        assertEquals("朝の予定", content.sessionTitle)
+        assertEquals("今日は晴れ。", content.text)
+        assertEquals("m1", content.replyId)
+    }
+
+    @Test fun encryptMatchesTheSenderVector() {
+        val nonce = ByteArray(12) { it.toByte() }
+        val json = """{"agentName":"キノ","sessionTitle":"朝の予定","text":"今日は晴れ。","replyId":"m1"}"""
+        assertEquals(sealedBySender, PushCrypto.encrypt(key, PushCrypto.aad(reply), json, nonce))
+    }
+
+    @Test fun rejectsTamperedOrWrongKey() {
+        val moved = reply.copy(sessionKey = "agent:kino:other")
+        assertNull(PushCrypto.decrypt(key, PushCrypto.aad(moved), sealedBySender))
+        assertNull(PushCrypto.decrypt(PushCrypto.newKey(), PushCrypto.aad(reply), sealedBySender))
+        assertNull(PushCrypto.decrypt(key, PushCrypto.aad(reply), "AAAA"))
+    }
+
+    @Test fun parsesKindsAndRefs() {
+        assertNull(parsePushMessage(mapOf("kind" to "unknown")))
+        val approval = parsePushMessage(mapOf("v" to "1", "kind" to "approval", "at" to "5", "approvalKind" to "exec", "approvalId" to "a1"))!!
+        assertEquals("exec:a1", approval.ref)
+        assertEquals(ApprovalKind.EXEC, approval.approvalKey!!.kind)
+        assertEquals("j", parsePushMessage(mapOf("kind" to "automation-failure", "jobId" to "j", "at" to "1"))!!.ref)
+        assertFalse(parsePushMessage(mapOf("v" to "2", "kind" to "reply", "at" to "1"))!!.supported)
+        assertTrue(reply.expired(1796513583849 + PushProtocol.MAX_AGE_MS + 1))
+        assertFalse(reply.expired(1796513583849 + 1000))
+        assertTrue(parsePushMessage(mapOf("kind" to "reply"))!!.expired(0))
+    }
+
+    @Test fun approvalContentBuildsPendingApproval() {
+        val message = parsePushMessage(mapOf("v" to "1", "kind" to "approval", "at" to "10", "approvalKind" to "plugin", "approvalId" to "p", "agentId" to "a", "sessionKey" to "s"))!!
+        val content = parseApprovalContent(
+            message,
+            """{"agentName":"A","detail":"rm -rf","target":["/w"],"warning":"危ない","decisions":["once","deny","x"],"createdAtMs":1,"expiresAtMs":99,"truncated":true}""",
+        )!!
+        assertEquals("rm -rf", content.approval.detail)
+        assertEquals(setOf(ApprovalDecision.ONCE, ApprovalDecision.DENY), content.approval.decisions)
+        assertEquals(listOf("/w"), content.approval.target)
+        assertEquals("s", content.approval.sessionKey)
+        assertNull(parseApprovalContent(message, """{"detail":""}"""))
+    }
+
+    @Test fun replyContentImageOnly() {
+        val content = parseReplyContent("""{"text":"","image":true}""")
+        assertNotNull(content)
+        assertTrue(content!!.imageOnly)
+        assertNull(parseReplyContent("""{"text":""}"""))
+    }
+
+    @Test fun signedTextMatchesTheSender() {
+        assertEquals(
+            "sumahoclaw-push-v1|register|d|tok|${PushCrypto.sha256Hex(key)}|5",
+            senderSignedText(SenderAction.REGISTER, "d", "tok", key, 5),
+        )
+        assertEquals("sumahoclaw-push-v1|test|d|||5", senderSignedText(SenderAction.TEST, "d", null, null, 5))
+    }
+
+    @Test fun defaultSenderUrlFollowsTheGateway() {
+        assertEquals("https://server.tail705122.ts.net:18791/", defaultSenderUrl("wss://server.tail705122.ts.net"))
+        assertEquals("https://h:18791/", defaultSenderUrl("wss://h:8443/ws"))
+        assertEquals("http://192.168.1.5:18791/", defaultSenderUrl("ws://192.168.1.5:18789"))
+        assertNull(defaultSenderUrl("nope"))
+        assertEquals("https://h/sumahoclaw-push/register", senderEndpoint("https://h/sumahoclaw-push/", "register"))
+    }
+}

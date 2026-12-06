@@ -160,16 +160,53 @@ internal class NotificationCenter(private val context: Context) {
      * テスト通知。本物の応答の通知と同じ形（エージェントの顔・名前・チャンネル）で出す（マスター指定 2026-11-26）。
      * エージェントを読めていなければ、名前だけ「SumahoClaw」で出す。押すとアプリを開く。
      */
-    fun showTest(agentId: String?, agentName: String?, avatar: android.graphics.Bitmap?) {
+    fun showTest(agentId: String?, agentName: String?, avatar: android.graphics.Bitmap?, push: Boolean = false) {
         val name = agentName ?: context.getString(R.string.app_name)
         val channel = replyChannel(agentId ?: TEST_AGENT, name)
         post(
             TEST_ID,
             reply(
-                channel, "$GROUP_REPLIES:test", name, context.getString(R.string.notify_test_title), context.getString(R.string.notify_test_body),
+                channel, "$GROUP_REPLIES:test", name,
+                context.getString(if (push) R.string.notify_push_test_title else R.string.notify_test_title), context.getString(R.string.notify_test_body),
                 avatar, openIntent(null, TEST_ID),
             ),
         )
+    }
+
+    /**
+     * 即時通知の本文を解けず、Gateway からも取れなかったときの題だけの通知（spec 011 FR-022）。id は本物と同じにし、
+     * あとで本物が出れば書き換わる。押すとアプリが開く（応答は会話、承認は承認の画面、自動化は詳細）。
+     */
+    fun showPlaceholder(kind: jp.miyavi.android.sumahoclaw.core.push.PushKind, ref: String, agentId: String?) {
+        val app = context.getString(R.string.app_name)
+        when (kind) {
+            jp.miyavi.android.sumahoclaw.core.push.PushKind.REPLY -> {
+                val channel = replyChannel(agentId ?: TEST_AGENT, app)
+                val target = agentId?.let { OpenTarget.Session(it, ref) }
+                post(replyId(ref), base(channel, context.getString(R.string.notify_reply_hidden))
+                    .setContentTitle(context.getString(R.string.notify_push_reply_placeholder)).setAutoCancel(true)
+                    .setContentIntent(openIntent(target, ref.hashCode())).build())
+            }
+            jp.miyavi.android.sumahoclaw.core.push.PushKind.APPROVAL -> post(
+                "approval-push:$ref".hashCode(),
+                base(CHANNEL_APPROVALS, context.getString(R.string.notify_approval_hidden))
+                    .setContentTitle(context.getString(R.string.notify_push_approval_placeholder)).setAutoCancel(true)
+                    .setContentIntent(openIntent(OpenTarget.Approvals, "approval-push:$ref".hashCode())).build(),
+            )
+            jp.miyavi.android.sumahoclaw.core.push.PushKind.AUTOMATION_FAILURE -> post(
+                ref.hashCode(),
+                base(CHANNEL_AUTOMATION, context.getString(R.string.notify_automation_failed))
+                    .setContentTitle(context.getString(R.string.notify_automation_failed)).setAutoCancel(true)
+                    .setContentIntent(openIntent(OpenTarget.Automation(ref), ref.hashCode())).build(),
+            )
+            else -> Unit
+        }
+    }
+
+    /** 即時通知で知った承認の解決。本物の通知と、題だけの通知の両方を消す。 */
+    fun cancelPushApproval(key: ApprovalKey, ref: String) {
+        cancelApproval(key)
+        manager.cancel("approval-push:$ref".hashCode())
     }
 
     /** 応答の通知の形（本物もテストも同じ）。 */

@@ -38,3 +38,6 @@ build/
 
 # Python のキャッシュ
 __pycache__/
+
+# 自分用の版（flavor push）の Firebase の設定。ビルドする人が自分のものを置く（spec 011 FR-005）
+/app/src/push/google-services.json

@@ -5,6 +5,7 @@ plugins {
     alias(libs.plugins.ksp)
     alias(libs.plugins.roborazzi)
     alias(libs.plugins.aboutlibraries.android)
+    alias(libs.plugins.google.services)
 }
 
 android {
@@ -45,6 +46,20 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
+    }
+
+    // 配り方の種類（spec 011）。store は Play に出す版で、Firebase を一切含まない。push は自分用の版で、FCM の即時通知を入れる。
+    // アプリの ID は分けない（互いに上書きで入れ替えられる。マスター指定 2026-12-06）。版の表記に -push を付けて見分ける
+    flavorDimensions += "dist"
+    productFlavors {
+        create("store") {
+            dimension = "dist"
+            isDefault = true
+        }
+        create("push") {
+            dimension = "dist"
+            versionNameSuffix = "-push"
         }
     }
 
@@ -148,6 +163,12 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.tink.android)
 
+    // 自分用の版だけ（spec 011 FR-001・002）。store の依存には入らない
+    "pushImplementation"(platform(libs.firebase.bom))
+    "pushImplementation"(libs.firebase.messaging)
+    // Firebase が引き込む古い fragment（1.1.0）では ActivityResult が正しく動かない（lint の InvalidFragmentVersionForActivityResult）
+    "pushImplementation"(libs.androidx.fragment)
+
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.okhttp.mockwebserver)
@@ -169,3 +190,21 @@ val syncJapaneseCopy by tasks.registering(Exec::class) {
     outputs.file("src/l10n/res/values-ja/strings.xml")
 }
 tasks.named("preBuild") { dependsOn(syncJapaneseCopy) }
+
+// Firebase の設定ファイルは、ビルドする人が自分の Firebase プロジェクトから落として置く（リポジトリには入れない。spec 011 FR-005）。
+// store には要らないので無くても黙って進め、push はコンパイルの前に置き場所を示して止める
+// （preBuild に掛けると、Debug・Release で共有する CMake の構成から push の preBuild が呼ばれ、store まで止まる）
+googleServices {
+    missingGoogleServicesStrategy = com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy.IGNORE
+}
+val pushFirebaseConfig = layout.projectDirectory.file("src/push/google-services.json")
+tasks.matching { it.name.matches(Regex("compilePush(Debug|Release)Kotlin")) }.configureEach {
+    doFirst {
+        if (!pushFirebaseConfig.asFile.exists()) {
+            throw GradleException(
+                "自分用の版（push）には Firebase の設定ファイルが要ります。Firebase のコンソールから google-services.json を落として " +
+                    "${pushFirebaseConfig.asFile} に置いてください（specs/011-push-notifications/quickstart.md）",
+            )
+        }
+    }
+}

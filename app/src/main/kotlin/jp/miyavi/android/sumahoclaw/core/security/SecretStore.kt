@@ -40,6 +40,9 @@ interface SecretStore {
     suspend fun clearConnection()
     suspend fun loadDeviceIdentity(): StoredDeviceIdentity?
     suspend fun saveDeviceIdentity(identity: StoredDeviceIdentity)
+    /** 即時通知の本文の鍵（spec 011 FR-026。自分用ビルドだけが使う）。接続情報を消すと一緒に消える。 */
+    suspend fun loadPushKey(): String? = null
+    suspend fun savePushKey(key: String) = Unit
 }
 
 private val Context.vaultDataStore: DataStore<Preferences> by preferencesDataStore(name = "vault")
@@ -69,7 +72,10 @@ class TinkSecretStore(context: Context) : SecretStore {
         write(CONNECTION, json.encodeToString(connection))
 
     override suspend fun clearConnection() {
-        store.edit { it.remove(CONNECTION) }
+        store.edit {
+            it.remove(CONNECTION)
+            it.remove(PUSH_KEY)
+        }
     }
 
     override suspend fun loadDeviceIdentity(): StoredDeviceIdentity? =
@@ -77,6 +83,10 @@ class TinkSecretStore(context: Context) : SecretStore {
 
     override suspend fun saveDeviceIdentity(identity: StoredDeviceIdentity) =
         write(IDENTITY, json.encodeToString(identity))
+
+    override suspend fun loadPushKey(): String? = read(PUSH_KEY)
+
+    override suspend fun savePushKey(key: String) = write(PUSH_KEY, key)
 
     private suspend fun read(key: Preferences.Key<String>): String? {
         val sealed = store.data.first()[key] ?: return null
@@ -97,5 +107,6 @@ class TinkSecretStore(context: Context) : SecretStore {
         const val MASTER_KEY_URI = "android-keystore://sumahoclaw_vault_master_key"
         val CONNECTION = stringPreferencesKey("connection")
         val IDENTITY = stringPreferencesKey("device_identity")
+        val PUSH_KEY = stringPreferencesKey("push_content_key")
     }
 }

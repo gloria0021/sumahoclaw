@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -48,7 +49,11 @@ internal class Notifier(
     val foreground: ForegroundState,
     private val scope: CoroutineScope,
     private val avatars: AgentAvatarBitmaps,
+    /** 自分用ビルド（即時通知あり）。常時接続の設定を無視し、常駐もしない（FCM で届くため。spec 011。マスター指定 2026-12-06）。 */
+    private val pushBuild: Boolean = false,
 ) {
+    private val alwaysOn = settings.notifications.map { it.enabled && it.backgroundConnection && !pushBuild }
+
     val center = NotificationCenter(context)
     private val notified = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     @Volatile private var config = NotificationSettings()
@@ -61,6 +66,9 @@ internal class Notifier(
     @Volatile private var wantService = false
     /** 常駐が要るか（通知と裏での接続がオンで、接続情報がある）。端末の起動で待つのに使う。 */
     private val serviceWanted = kotlinx.coroutines.flow.MutableStateFlow(false)
+
+    /** 一時的に接続を保つ借り（即時通知を受けたとき・通知のボタンで決定を送るとき。spec 011 research R9）。 */
+    private val leases = kotlinx.coroutines.flow.MutableStateFlow(0)
 
     /** 休んでいた接続を前に戻ってつなぎ直した。このつなぎ直しでは、裏にいたあいだに終わった応答を通知しない（未読の点で分かる）。 */
     @Volatile private var quietCatchUp = false
@@ -94,10 +102,11 @@ internal class Notifier(
         scope.launch {
             val keep = combine(
                 foreground.inForeground,
-                settings.notifications.map { it.enabled && it.backgroundConnection },
+                alwaysOn,
                 approvals.requests.map { it.isNotEmpty() },
                 busy,
-            ) { fg, always, approving, working -> (fg || always || approving || working) to fg }
+                leases.map { it > 0 },
+            ) { fg, always, approving, working, leased -> (fg || always || approving || working || leased) to fg }
             // 待つのは前から裏へ移ったときだけ。承認やダウンロードが裏で片付いたときは、すぐ休む（CJ レビュー 2026-11-26）
             // 最後に前から裏へ移った時刻（単調な時計）。途中で別の条件が変わっても、猶予はそこから数える
             var wasForeground = false
@@ -132,7 +141,7 @@ internal class Notifier(
         }
         // 常駐: オンで、接続情報があるあいだ（FR-001・003）
         scope.launch {
-            combine(settings.notifications.map { it.enabled && it.backgroundConnection }, gateway.state.map { it !is ConnectionState.NotConfigured && it !is ConnectionState.Disconnected }) { on, configured -> on && configured }
+            combine(alwaysOn, gateway.state.map { it !is ConnectionState.NotConfigured && it !is ConnectionState.Disconnected }) { on, configured -> on && configured }
                 .distinctUntilChanged()
                 .collect { want ->
                     wantService = want
@@ -140,6 +149,76 @@ internal class Notifier(
                     if (want) startService() else context.stopService(Intent(context, ConnectionService::class.java))
                 }
         }
+    }
+
+    /**
+     * 接続を借りて [block] を行う（休んでいればつなぎ直す）。[timeoutMs] までにつながらなければ、[block] を行わず null。
+     * 借りは [block] が終わるまで保ち、終われば返す（ほかの条件が無ければ 006 の方針どおり接続を休む）。
+     */
+    suspend fun <T> withConnection(timeoutMs: Long, block: suspend () -> T): T? {
+        leases.update { it + 1 }
+        try {
+            kotlinx.coroutines.withTimeoutOrNull(timeoutMs) { gateway.state.first { it is ConnectionState.Connected } } ?: return null
+            return block()
+        } finally {
+            leases.update { it - 1 }
+        }
+    }
+
+    // ---- 即時通知（spec 011）。種類ごとのオン・オフと開いている会話の判定は 006 と同じ ----
+
+    /** 本文を解いた応答の通知。同じ応答は重ねて出さない（006 と同じ印）。 */
+    fun showPushReply(agentId: String?, sessionKey: String, content: jp.miyavi.android.sumahoclaw.core.push.ReplyContent) {
+        if (!config.enabled || !config.notifyReplies || foreground.isViewing(sessionKey)) return
+        if (content.replyId != null) {
+            if (notified.getString(sessionKey, null) == content.replyId) return
+            notified.edit().putString(sessionKey, content.replyId).apply()
+        }
+        val id = agentId ?: return showPushPlaceholder(jp.miyavi.android.sumahoclaw.core.push.PushKind.REPLY, sessionKey, null)
+        val agentName = content.agentName ?: sessions.agents.value.agents.firstOrNull { it.id == id }?.name ?: context.getString(R.string.notify_agent_fallback)
+        val text = if (content.imageOnly) context.getString(R.string.notify_reply_image) else content.text
+        scope.launch(Dispatchers.Main.immediate) {
+            center.showReply(id, agentName, sessionKey, content.sessionTitle ?: context.getString(R.string.session_untitled), text, avatar(id))
+        }
+    }
+
+    /** 本文を解いた承認の通知（ボタン付き）。押したときにつながっていなければ、ボタンの受け手がつないでから送る。 */
+    fun showPushApproval(content: jp.miyavi.android.sumahoclaw.core.push.ApprovalContent) {
+        if (!config.enabled || !config.notifyApprovals || foreground.inForeground.value) return
+        if (content.approval.expiresAt <= System.currentTimeMillis()) return
+        val item = content.approval
+        scope.launch(Dispatchers.Main.immediate) {
+            center.showApproval(item, content.agentName, content.sessionTitle, item.agentId?.let { avatar(it) })
+        }
+    }
+
+    fun showPushAutomationFailure(failure: AutomationFailure) = onAutomationFailure(failure)
+
+    /** 本文を解けず、Gateway からも取れなかったときの題だけの通知（spec 011 FR-022）。 */
+    fun showPushPlaceholder(kind: jp.miyavi.android.sumahoclaw.core.push.PushKind, ref: String, agentId: String?) {
+        if (!config.enabled) return
+        when (kind) {
+            jp.miyavi.android.sumahoclaw.core.push.PushKind.REPLY -> if (config.notifyReplies && !foreground.isViewing(ref)) center.showPlaceholder(kind, ref, agentId)
+            jp.miyavi.android.sumahoclaw.core.push.PushKind.APPROVAL -> if (config.notifyApprovals && !foreground.inForeground.value) center.showPlaceholder(kind, ref, agentId)
+            jp.miyavi.android.sumahoclaw.core.push.PushKind.AUTOMATION_FAILURE -> if (config.notifyAutomationFailures && !foreground.inForeground.value) center.showPlaceholder(kind, ref, agentId)
+            else -> Unit
+        }
+    }
+
+    /** 本文を解けなかった応答を、Gateway から取って 006 と同じ道で通知する（つながっているときに呼ぶ）。 */
+    suspend fun notifyReplyFromGateway(sessionKey: String): Boolean {
+        val rows = runCatching {
+            gateway.request("sessions.list", buildJsonObject { put("limit", CATCH_UP_LIMIT) }).asObject()?.array("sessions").orEmpty()
+        }.getOrNull() ?: return false
+        val session = rows.mapNotNull { (it as? JsonObject)?.let(Parse::session) }.firstOrNull { it.key == sessionKey } ?: return false
+        notifyReply(session)
+        return true
+    }
+
+    fun showPushTest() {
+        val state = sessions.agents.value
+        val agent = state.agents.firstOrNull { it.id == state.defaultId } ?: state.agents.firstOrNull()
+        scope.launch(Dispatchers.Main.immediate) { center.showTest(agent?.id, agent?.name, agent?.let { avatar(it.id) }, push = true) }
     }
 
     /** アプリが前に来た・端末が起動した（裏からは常駐を始められないので、ここで始め直す）。 */
@@ -238,8 +317,11 @@ internal class Notifier(
     }
 
     /** エージェントの顔を丸く切った画像（通知の大きなアイコン）。読めなければ null（通知は顔なしで出す）。 */
-    private suspend fun avatar(agentId: String): android.graphics.Bitmap? =
-        avatars.load(sessions.agents.value.agents.firstOrNull { it.id == agentId }, AVATAR_PX, circle = true)
+    private suspend fun avatar(agentId: String): android.graphics.Bitmap? {
+        // 即時通知で裏から起きた直後は、手元の控えの一覧をまだ読んでいない（読み終えるまで待つ。spec 011）
+        sessions.awaitRosterCache()
+        return avatars.load(sessions.agents.value.agents.firstOrNull { it.id == agentId }, AVATAR_PX, circle = true)
+    }
 
     private fun onAutomationFailure(failure: AutomationFailure) {
         if (!config.enabled || !config.notifyAutomationFailures || foreground.inForeground.value) return

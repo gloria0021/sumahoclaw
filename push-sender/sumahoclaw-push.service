@@ -1,0 +1,20 @@
+# SumahoClaw の即時通知の送り手（spec 011）。systemd のユーザーサービス。
+#   cp push-sender/sumahoclaw-push.service ~/.config/systemd/user/
+#   systemctl --user daemon-reload && systemctl --user enable --now sumahoclaw-push
+# ログアウト中も動かすには、一度だけ `loginctl enable-linger $USER`。
+# ExecStart の node とリポジトリの場所は、自分の環境に合わせて書き換える。
+[Unit]
+Description=SumahoClaw push sender (FCM)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/env node %h/Dev/workspace/clawdroid/push-sender/sender.mjs
+Restart=always
+RestartSec=5
+UMask=0077
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target

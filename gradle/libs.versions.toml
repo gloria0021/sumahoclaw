@@ -36,8 +36,16 @@ highlights = "1.2.0"
 soraEditor = "0.24.7"
 # オープンソースのライセンスの一覧を依存関係から作る（spec 003 FR-034）。ビルドのときだけ使い、実行時の依存は足さない
 aboutLibraries = "15.3.0"
+# 自分用ビルド（flavor push）だけの即時通知（spec 011 research R1。FCM を使うことはマスター承認 2026-12-06）。ストア版には入れない
+firebaseBom = "35.2.0"
+googleServices = "4.6.0"
+# Firebase（Play 開発者サービス）が引き込む fragment 1.1.0 を引き上げる（ActivityResult の lint。push だけ）
+fragment = "1.9.1"
 
 [libraries]
+firebase-bom = { module = "com.google.firebase:firebase-bom", version.ref = "firebaseBom" }
+firebase-messaging = { module = "com.google.firebase:firebase-messaging" }
+androidx-fragment = { module = "androidx.fragment:fragment", version.ref = "fragment" }
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
 androidx-browser = { module = "androidx.browser:browser", version.ref = "browser" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activityCompose" }
@@ -98,3 +106,4 @@ kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", versi
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 roborazzi = { id = "io.github.takahirom.roborazzi", version.ref = "roborazzi" }
 aboutlibraries-android = { id = "com.mikepenz.aboutlibraries.plugin.android", version.ref = "aboutLibraries" }
+google-services = { id = "com.google.gms.google-services", version.ref = "googleServices" }

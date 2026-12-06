@@ -430,12 +430,27 @@ private fun MainNavigation(container: AppContainer) {
             entry<NotificationSettingsRoute> {
                 val gate = rememberNavGate(onBack = { backStack.pop() })
                 val notifications by container.settings.notifications.collectAsStateWithLifecycle(null)
+                // 即時通知（spec 011。自分用ビルドだけ）: 状態と送り手の様子。押すと、登録済みならテスト、そうでなければ登録し直す
+                val pushStatus by container.push.status.collectAsStateWithLifecycle()
+                var sender by remember { mutableStateOf<jp.miyavi.android.sumahoclaw.core.push.SenderStatus?>(null) }
+                var testSent by remember { mutableStateOf<Boolean?>(null) }
+                LaunchedEffect(pushStatus) { if (container.push.available) sender = container.push.senderStatus() }
                 notifications?.let { current ->
                     jp.miyavi.android.sumahoclaw.feature.settings.NotificationSettingsScreen(
                         settings = current,
                         onChange = { next -> scope.launch { container.settings.setNotifications(next) } },
                         onTest = { container.notifier.showTest() },
                         onBack = { gate.run { backStack.pop() } },
+                        push = jp.miyavi.android.sumahoclaw.feature.settings.PushRow(pushStatus, sender, testSent),
+                        onPush = {
+                            scope.launch {
+                                if (pushStatus is jp.miyavi.android.sumahoclaw.core.push.PushStatus.Registered) testSent = container.push.sendTest()
+                                else {
+                                    testSent = null
+                                    container.push.registerNow()
+                                }
+                            }
+                        },
                     )
                 }
             }

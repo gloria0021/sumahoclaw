@@ -98,7 +98,26 @@ class AppContainer(app: Application) {
     val foreground = jp.miyavi.android.sumahoclaw.core.notify.ForegroundState()
     /** エージェントの顔の画像（通知・ショートカットのアイコン）。 */
     val avatarBitmaps = jp.miyavi.android.sumahoclaw.core.data.AgentAvatarBitmaps(app)
-    internal val notifier = jp.miyavi.android.sumahoclaw.core.notify.Notifier(app, gateway, sessions, approvals, settings, foreground, appScope, avatarBitmaps)
+    /** 即時通知の口（spec 011）。自分用ビルドだけ使える。使えるなら常時接続は使わない（マスター指定 2026-12-06）。 */
+    private val pushPlatform = jp.miyavi.android.sumahoclaw.core.push.PushPlatforms.create(app)
+    internal val notifier = jp.miyavi.android.sumahoclaw.core.notify.Notifier(
+        app, gateway, sessions, approvals, settings, foreground, appScope, avatarBitmaps, pushBuild = pushPlatform.available,
+    )
+
+    /** 自分用ビルドの即時通知（spec 011）。ストア版では何もしない。 */
+    internal val push = jp.miyavi.android.sumahoclaw.core.push.PushManager(
+        context = app,
+        platform = pushPlatform,
+        gateway = gateway,
+        secrets = secrets,
+        identities = identities,
+        settings = settings,
+        notifier = notifier,
+        approvals = approvals,
+        httpClient = httpClient,
+        scope = appScope,
+        label = Build.MODEL,
+    )
 
     /** ランチャーのショートカット（spec 007）。 */
     val shortcuts = jp.miyavi.android.sumahoclaw.core.shortcut.ShortcutPublisher(app, settings, sessions, gateway, secrets, foreground, avatarBitmaps, appScope)
@@ -131,6 +150,7 @@ class SumahoClawApp : Application() {
         // つなぐかは Notifier が決める（前にある・常時接続・承認待ちやダウンロード中のときだけ）
         container.gateway.startPaused()
         container.notifier.start(busy = container.downloads.tasks.map { it.isNotEmpty() })
+        container.push.start()
         container.shortcuts.start()
         // 前後の切り替え: 裏では文字ごとの流れを止め（spec 006 FR-004）、前に来たら常駐を始め直す（裏からは始められないため）
         androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {

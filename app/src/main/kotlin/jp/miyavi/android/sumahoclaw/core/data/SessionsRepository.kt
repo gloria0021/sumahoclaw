@@ -98,6 +98,9 @@ class SessionsRepository(
         _agents.update { current -> if (current.agents.isNotEmpty()) current else roster }
     }
 
+    /** 手元の控えの一覧を読み終えるまで待つ（即時通知で裏から起きた直後に、顔の画像を探すため。spec 011）。 */
+    suspend fun awaitRosterCache() = cacheLoad.join()
+
     private val _sessions = MutableStateFlow<Map<String, SessionListState>>(emptyMap())
     val sessions: StateFlow<Map<String, SessionListState>> = _sessions.asStateFlow()
 

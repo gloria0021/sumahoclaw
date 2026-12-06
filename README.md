@@ -115,6 +115,19 @@ Create and edit shortcuts to agents and sessions for quick access from your home
   <img src="docs/media/launcher-shortcut-editor.png" width="220" alt="Shortcut editor">
 </p>
 
+## Instant push notifications (build it yourself)
+
+The Play Store and GitHub Release builds (flavor `store`) contain no Firebase code. They receive notifications over a persistent connection to the Gateway.
+
+If you want notifications delivered instantly through Firebase Cloud Messaging without keeping the connection open, build the `push` flavor yourself:
+
+1. Create a Firebase project and register the Android apps `jp.miyavi.android.sumahoclaw` (and `jp.miyavi.android.sumahoclaw.debug` for debug builds).
+2. Download `google-services.json` and place it at `app/src/push/google-services.json` (ignored by Git).
+3. Build and install: `./gradlew installPushRelease` (or `installPushDebug`). The `push` build uses the same application ID, so it replaces the `store` build when signed with the same key.
+4. Run the sender on the Gateway host: see [`push-sender/README.md`](push-sender/README.md). It connects to the Gateway as an operator, needs no OpenClaw changes, and encrypts notification bodies with a per-device key so Google cannot read them.
+
+Design: [`specs/011-push-notifications/`](specs/011-push-notifications/spec.md).
+
 ## Privacy Policy
 
 [Privacy Policy](docs/privacy-policy.md) (Japanese / English)

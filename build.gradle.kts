@@ -5,4 +5,5 @@ plugins {
     alias(libs.plugins.ksp) apply false
     alias(libs.plugins.roborazzi) apply false
     alias(libs.plugins.aboutlibraries.android) apply false
+    alias(libs.plugins.google.services) apply false
 }

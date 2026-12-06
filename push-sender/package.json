@@ -1,0 +1,14 @@
+{
+  "name": "sumahoclaw-push-sender",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SumahoClaw の自分用ビルド（flavor push）に、OpenClaw Gateway の出来事を FCM で届ける送り手（spec 011）",
+  "type": "module",
+  "license": "MIT",
+  "engines": { "node": ">=22" },
+  "bin": { "sumahoclaw-push": "./sender.mjs" },
+  "scripts": {
+    "start": "node sender.mjs",
+    "test": "node --test test/*.test.mjs"
+  }
+}

@@ -98,6 +98,15 @@ class SettingsStore(context: Context) {
         )
     }.distinctUntilChanged()
 
+    /** 即時通知の送り手の URL（spec 011。null なら Gateway の URL から決める。自分用ビルドだけが使う）。 */
+    val pushSenderUrl: Flow<String?> = store.data.map { it[PUSH_SENDER_URL] }.distinctUntilChanged()
+
+    suspend fun setPushSenderUrl(v: String?) {
+        store.edit {
+            if (v.isNullOrBlank()) it.remove(PUSH_SENDER_URL) else it[PUSH_SENDER_URL] = v.trim()
+        }
+    }
+
     val notifications: Flow<NotificationSettings> = store.data.map { p ->
         NotificationSettings(
             enabled = p[NOTIFICATIONS_ENABLED] ?: true,
@@ -259,6 +268,7 @@ class SettingsStore(context: Context) {
 
     private companion object {
         val APPEARANCE = stringPreferencesKey("appearance")
+        val PUSH_SENDER_URL = stringPreferencesKey("push_sender_url")
         val THEME = stringPreferencesKey("theme")
         val FONT = stringPreferencesKey("font")
         val FONT_SIZE = intPreferencesKey("font_size_sp")

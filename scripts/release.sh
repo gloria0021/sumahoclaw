@@ -42,7 +42,7 @@ SDK=$(sed -n 's/^sdk\.dir=//p' local.properties 2>/dev/null)
 APKSIGNER=$(ls -d "$SDK"/build-tools/*/ 2>/dev/null | sort -V | tail -1)apksigner
 [ -x "$APKSIGNER" ] || fail "APK の署名を確かめる apksigner がありません（local.properties の sdk.dir を確かめてください）"
 # Release のビルドを重ねると出力を取り合うので、ほかに動いていたら始めない
-pgrep -f '^java .*gradle-wrapper\.jar .*(assemble|bundle)Release' >/dev/null && fail "ほかの Release ビルドが動いています"
+pgrep -f '^java .*gradle-wrapper\.jar .*(assemble|bundle)(Store|Push)?Release' >/dev/null && fail "ほかの Release ビルドが動いています"
 
 step "訳を確かめる（足りなければ作る）"
 if ! scripts/translate-strings.py --check >/dev/null; then
@@ -62,8 +62,8 @@ sed -i "s/versionCode = $CODE/versionCode = $((CODE + 1))/; s/versionName = \"[^
 grep -E 'versionCode|versionName' "$GRADLE_FILE"
 
 step "確認一式（Release の lint・テスト）"
-# Release の lint は訳の漏れ（MissingTranslation）と複数形の不足（MissingQuantity）も見る
-./gradlew :app:lintRelease :app:testDebugUnitTest -q \
+# Release の lint は訳の漏れ（MissingTranslation）と複数形の不足（MissingQuantity）も見る。出すのはストア版（flavor store）だけ（spec 011）
+./gradlew :app:lintStoreRelease :app:testStoreDebugUnitTest -q \
   || { git checkout -- "$GRADLE_FILE"; fail "確認一式が通りませんでした（版は元に戻しました）"; }
 
 step "コミットとタグ v$VERSION"
@@ -71,15 +71,20 @@ git commit -q -am "Release $VERSION"
 git tag "v$VERSION"
 
 step "署名した APK と App Bundle を作る"
-# 同じビルドで両方を作る（難読化の対応表も共通）
-./gradlew :app:assembleRelease :app:bundleRelease -q
+# 同じビルドで両方を作る（難読化の対応表も共通）。自分用の版（flavor push。FCM 入り）は作らない（spec 011 FR-002）
+./gradlew :app:assembleStoreRelease :app:bundleStoreRelease -q
 mkdir -p "$OUT"
 APK=$OUT/sumahoclaw-$VERSION.apk
 AAB=$OUT/sumahoclaw-$VERSION.aab
-cp app/build/outputs/apk/release/app-release.apk "$APK"
-cp app/build/outputs/bundle/release/app-release.aab "$AAB"
+cp app/build/outputs/apk/store/release/app-store-release.apk "$APK"
+cp app/build/outputs/bundle/storeRelease/app-store-release.aab "$AAB"
 # 難読化の対応表は Play Console に登録する（異常終了の解析用）
-cp app/build/outputs/mapping/release/mapping.txt "$OUT/mapping-$VERSION.txt"
+cp app/build/outputs/mapping/storeRelease/mapping.txt "$OUT/mapping-$VERSION.txt"
+# ストア版に Firebase が混ざっていない（spec 011 SC-004）。依存の一覧と、できた AAB の dex・資源の両方で見る
+# grep -q は途中で読むのをやめ、pipefail で見落とすので、数を数えて比べる
+[ "$(./gradlew :app:dependencies --configuration storeReleaseRuntimeClasspath -q | grep -c 'com\.google\.firebase')" = 0 ] || fail "ストア版の依存に Firebase が入っています"
+[ "$(unzip -p "$AAB" 'base/dex/*' | grep -ac 'com/google/firebase')" = 0 ] || fail "ストア版の AAB に Firebase のコードが入っています"
+[ "$(unzip -p "$AAB" base/resources.pb | grep -ac 'google_app_id')" = 0 ] || fail "ストア版の AAB に Firebase の設定が入っています"
 "$APKSIGNER" verify "$APK" || fail "APK が署名されていません"
 keytool -J-Duser.language=en -J-Duser.country=US -printcert -jarfile "$AAB" | grep -m1 'Owner:' || fail "AAB が署名されていません"
 echo "APK（GitHub Release 用）: $APK"

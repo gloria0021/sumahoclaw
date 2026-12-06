@@ -27,6 +27,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import jp.miyavi.android.sumahoclaw.R
+import jp.miyavi.android.sumahoclaw.core.push.PushFailure
+import jp.miyavi.android.sumahoclaw.core.push.PushStatus
+import jp.miyavi.android.sumahoclaw.core.push.SenderStatus
 import jp.miyavi.android.sumahoclaw.core.settings.NotificationSettings
 
 /**
@@ -35,7 +38,14 @@ import jp.miyavi.android.sumahoclaw.core.settings.NotificationSettings
  */
 /** 通知の詳しい設定（設定 → 通知。1 段だけ深い画面）。 */
 @Composable
-internal fun NotificationSettingsScreen(settings: NotificationSettings, onChange: (NotificationSettings) -> Unit, onTest: () -> Unit, onBack: () -> Unit) {
+internal fun NotificationSettingsScreen(
+    settings: NotificationSettings,
+    onChange: (NotificationSettings) -> Unit,
+    onTest: () -> Unit,
+    onBack: () -> Unit,
+    push: PushRow? = null,
+    onPush: () -> Unit = {},
+) {
     val hazeState = dev.chrisbanes.haze.rememberHazeState()
     jp.miyavi.android.sumahoclaw.core.designsystem.ProvideScreenHaze(hazeState) {
         androidx.compose.material3.Scaffold(
@@ -65,7 +75,7 @@ internal fun NotificationSettingsScreen(settings: NotificationSettings, onChange
                 item(key = "items") {
                     androidx.compose.foundation.layout.Column(
                         Modifier.widthIn(max = jp.miyavi.android.sumahoclaw.core.designsystem.Dimens.maxReadingWidth).fillMaxWidth(),
-                    ) { NotificationSection(settings, onChange, onTest) }
+                    ) { NotificationSection(settings, onChange, onTest, push, onPush) }
                 }
             }
         }
@@ -73,7 +83,13 @@ internal fun NotificationSettingsScreen(settings: NotificationSettings, onChange
 }
 
 @Composable
-private fun NotificationSection(settings: NotificationSettings, onChange: (NotificationSettings) -> Unit, onTest: () -> Unit) {
+private fun NotificationSection(
+    settings: NotificationSettings,
+    onChange: (NotificationSettings) -> Unit,
+    onTest: () -> Unit,
+    push: PushRow?,
+    onPush: () -> Unit,
+) {
     val context = LocalContext.current
     var refresh by remember { mutableIntStateOf(0) }
     LifecycleResumeEffect(Unit) {
@@ -88,6 +104,25 @@ private fun NotificationSection(settings: NotificationSettings, onChange: (Notif
         context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
     }
     // 通知の許可は、設定の画面の「通知設定」のスイッチで求める（ここに同じ役目の行を置かない。マスター指定 2026-11-27）
+    // 自分用ビルド（即時通知あり）は FCM で届くので、常時接続と電池の最適化の行を出さない（spec 011。マスター指定 2026-12-06）
+    val pushBuild = push != null && push.status !is PushStatus.Unavailable
+    if (!pushBuild) BackgroundItems(settings, onChange, optimized)
+    SwitchItem(R.drawable.ic_huge_ai_chat, R.string.settings_notify_replies, null, settings.notifyReplies) { onChange(settings.copy(notifyReplies = it)) }
+    SwitchItem(R.drawable.ic_huge_check_circle, R.string.settings_notify_approvals, null, settings.notifyApprovals) { onChange(settings.copy(notifyApprovals = it)) }
+    SwitchItem(R.drawable.ic_huge_automation, R.string.settings_notify_automation, null, settings.notifyAutomationFailures) {
+        onChange(settings.copy(notifyAutomationFailures = it))
+    }
+    // ロック画面での内容の出し方は端末の設定に任せる（アプリの項目は置かない。マスター指定 2026-11-26）
+    StatusItem(R.drawable.ic_huge_settings, R.string.settings_notify_channels, R.string.settings_notify_channels_desc, warn = false, onClick = appNotificationSettings)
+    StatusItem(R.drawable.ic_huge_send, R.string.settings_notify_test, null, warn = false, onClick = if (permitted) onTest else null)
+    // 自分用ビルドだけ（spec 011 FR-025）。オン・オフのスイッチは置かず、「通知設定」に連動する（マスター指定 2026-12-06）
+    if (push != null && push.status !is PushStatus.Unavailable) PushItem(push, onClick = onPush)
+}
+
+/** 常時接続と、その子の電池の最適化の行（ストア版だけ）。 */
+@Composable
+private fun BackgroundItems(settings: NotificationSettings, onChange: (NotificationSettings) -> Unit, optimized: Boolean) {
+    val context = LocalContext.current
     SwitchItem(R.drawable.ic_huge_connection, R.string.settings_notify_background, R.string.settings_notify_background_desc, settings.backgroundConnection) {
         onChange(settings.copy(backgroundConnection = it))
     }
@@ -110,14 +145,55 @@ private fun NotificationSection(settings: NotificationSettings, onChange: (Notif
                 .onFailure { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg)) }
         }),
     )
-    SwitchItem(R.drawable.ic_huge_ai_chat, R.string.settings_notify_replies, null, settings.notifyReplies) { onChange(settings.copy(notifyReplies = it)) }
-    SwitchItem(R.drawable.ic_huge_check_circle, R.string.settings_notify_approvals, null, settings.notifyApprovals) { onChange(settings.copy(notifyApprovals = it)) }
-    SwitchItem(R.drawable.ic_huge_automation, R.string.settings_notify_automation, null, settings.notifyAutomationFailures) {
-        onChange(settings.copy(notifyAutomationFailures = it))
+}
+
+/** 即時通知の行に出すもの。[testSent] は直前のテストの結果（無ければ null）。 */
+internal data class PushRow(val status: PushStatus, val sender: SenderStatus?, val testSent: Boolean?)
+
+@Composable
+private fun PushItem(row: PushRow, onClick: () -> Unit) {
+    val status = when (val s = row.status) {
+        PushStatus.Off -> R.string.settings_push_off
+        PushStatus.Waiting -> R.string.settings_push_waiting
+        PushStatus.Registering -> R.string.settings_push_registering
+        is PushStatus.Registered -> when (row.testSent) {
+            true -> R.string.settings_push_test_sent
+            false -> R.string.settings_push_test_failed
+            null -> R.string.settings_push_registered
+        }
+        is PushStatus.Failed -> when (s.reason) {
+            PushFailure.SENDER_UNREACHABLE -> R.string.settings_push_failed_unreachable
+            PushFailure.FORBIDDEN -> R.string.settings_push_failed_forbidden
+            PushFailure.GATEWAY_UNAVAILABLE -> R.string.settings_push_failed_gateway
+            PushFailure.NO_TOKEN -> R.string.settings_push_failed_token
+            PushFailure.NO_SENDER_URL -> R.string.settings_push_failed_url
+        }
+        PushStatus.Unavailable -> return
     }
-    // ロック画面での内容の出し方は端末の設定に任せる（アプリの項目は置かない。マスター指定 2026-11-26）
-    StatusItem(R.drawable.ic_huge_settings, R.string.settings_notify_channels, R.string.settings_notify_channels_desc, warn = false, onClick = appNotificationSettings)
-    StatusItem(R.drawable.ic_huge_send, R.string.settings_notify_test, null, warn = false, onClick = if (permitted) onTest else null)
+    val warn = row.status is PushStatus.Failed || row.testSent == false || row.sender?.reachable == true && row.sender.gateway != "connected"
+    val sender = row.sender?.takeIf { it.reachable }?.let { s ->
+        when {
+            s.gateway != "connected" -> stringResource(R.string.settings_push_sender_down)
+            s.lastEventAt != null -> stringResource(
+                R.string.settings_push_sender_connected,
+                android.text.format.DateUtils.getRelativeTimeSpanString(s.lastEventAt, System.currentTimeMillis(), android.text.format.DateUtils.MINUTE_IN_MILLIS).toString(),
+            )
+            else -> stringResource(R.string.settings_push_sender_idle)
+        }
+    }
+    val enabled = row.status !is PushStatus.Off && row.status !is PushStatus.Registering
+    ListItem(
+        leadingContent = {
+            Icon(painterResource(R.drawable.ic_huge_flash), contentDescription = null, tint = if (warn) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+        },
+        headlineContent = { Text(stringResource(R.string.settings_push_title)) },
+        supportingContent = {
+            val color = if (warn) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+            Text(listOfNotNull(stringResource(status), sender).joinToString("\n"), color = color)
+        },
+        colors = transparentItem(),
+        modifier = if (enabled) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier,
+    )
 }
 
 @Composable

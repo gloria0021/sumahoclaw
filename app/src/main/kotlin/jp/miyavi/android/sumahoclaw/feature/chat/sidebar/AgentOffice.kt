@@ -64,11 +64,17 @@ fun officeAvatarOf(agentId: String, chosen: Map<String, Int>): Int {
  */
 internal data class OfficeAgent(val id: String, val name: String, val running: Boolean, val updatedAt: Long?)
 
-internal fun officeAgents(agents: List<Agent>, sessionsByAgent: Map<String, SessionListState>): List<OfficeAgent> =
+internal fun officeAgents(
+    agents: List<Agent>,
+    sessionsByAgent: Map<String, SessionListState>,
+    automationBusy: Set<String> = emptySet(),
+): List<OfficeAgent> =
     agents.map { agent ->
         val list = sessionsByAgent[agent.id]
         val all = listOfNotNull(list?.home) + list?.sessions.orEmpty()
-        OfficeAgent(agent.id, agent.name, running = all.any { it.running }, updatedAt = all.mapNotNull { it.updatedAt }.maxOrNull())
+        // 自動化の実行中も作業中（デスクで仕事）にする（マスター指定 2026-12-06）
+        val running = all.any { it.running } || agent.id in automationBusy
+        OfficeAgent(agent.id, agent.name, running = running, updatedAt = all.mapNotNull { it.updatedAt }.maxOrNull())
     }
 
 /**

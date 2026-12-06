@@ -71,6 +71,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.ui.semantics.selected
@@ -250,7 +252,8 @@ fun SidePanel(
                         if (showOffice) {
                             // バーチャルオフィス（実験機能。spec 009）: 顔の代わりに、タブと同じ 4 体が働く・寝るオフィスを枠いっぱいに描く。
                             // タブを切り替えても同じ部屋なので、エージェントの切り替えのフェードはかけない
-                            val office = remember(agents, sessionsByAgent) { officeAgents(agents, sessionsByAgent) }
+                            val automationBusy = LocalAutomationBusy.current
+                            val office = remember(agents, sessionsByAgent, automationBusy) { officeAgents(agents, sessionsByAgent, automationBusy) }
                             AgentOffice(
                                 office,
                                 active = panelVisible,
@@ -422,10 +425,17 @@ fun SidePanel(
                 }
                 // 下部に浮くエージェントのピル型タブ（AGENTS.md 2.7: 画面下部に浮くガラス風のピル型タブ）
                 if (agents.size > 1) {
-                    // 稼働中（ホームかどれかのセッションが実行中）のエージェントは、タブの顔をアメーバで囲む（マスター指定 2026-11-26）
-                    val busyAgents = remember(sessionsByAgent) {
-                        sessionsByAgent.filterValues { list -> list.home?.running == true || list.sessions.any { it.running } }.keys
+                    // 稼働中（ホームかどれかのセッション、または自動化が実行中）のエージェントは、タブの顔をアメーバで囲む
+                    // （マスター指定 2026-11-26。自動化は 2026-12-06）
+                    val automationBusy = LocalAutomationBusy.current
+                    val busyAgents = remember(sessionsByAgent, automationBusy) {
+                        sessionsByAgent.filterValues { list -> list.home?.running == true || list.sessions.any { it.running } }.keys + automationBusy
                     }
+                    // 未読のあるエージェント。選んでいないタブに点を付け、切り替えなくても気づけるようにする（マスター指定 2026-12-06）
+                    val unreadAgents = remember(sessionsByAgent) {
+                        sessionsByAgent.filterValues { list -> list.home?.unread == true || list.sessions.any { it.unread } }.keys
+                    }
+                    val unreadCd = stringResource(R.string.agent_unread_cd)
                     GlassPill(
                         hazeState = hazeState,
                         modifier = Modifier
@@ -444,13 +454,25 @@ fun SidePanel(
                                 showIndicator = false,
                             ) { id ->
                                 // サイドパネルのタブのアイコンは大きめ（ふつうのアイコンの 2 倍）
-                                AgentAvatar(
-                                    agentsById.getValue(id),
-                                    size = Dimens.avatarLarge,
-                                    busy = id in busyAgents,
-                                    ringOutside = true,
-                                    dimmed = id != (currentAgent?.id ?: agents.first().id),
-                                )
+                                val selectedTab = id == (currentAgent?.id ?: agents.first().id)
+                                BadgedBox(
+                                    badge = {
+                                        if (!selectedTab && id in unreadAgents) {
+                                            Badge(
+                                                containerColor = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.semantics { contentDescription = unreadCd },
+                                            )
+                                        }
+                                    },
+                                ) {
+                                    AgentAvatar(
+                                        agentsById.getValue(id),
+                                        size = Dimens.avatarLarge,
+                                        busy = id in busyAgents,
+                                        ringOutside = true,
+                                        dimmed = !selectedTab,
+                                    )
+                                }
                             }
                         }
                     }
@@ -980,6 +1002,9 @@ val LocalDiffLoader = androidx.compose.runtime.staticCompositionLocalOf<suspend 
 
 /** 作業フォルダごとの未コミットの変更量（会話の画面が渡す）。 */
 val LocalFolderDiffs = androidx.compose.runtime.compositionLocalOf<Map<String, jp.miyavi.android.sumahoclaw.core.data.DiffTotals>> { emptyMap() }
+
+/** 自動化を実行中のエージェント（会話の画面が渡す。一覧には出さず、作業中の印にだけ使う）。 */
+val LocalAutomationBusy = androidx.compose.runtime.compositionLocalOf<Set<String>> { emptySet() }
 
 /** エージェントごとの自動化の件数（会話の画面が渡す）。 */
 val LocalAutomationCounts = androidx.compose.runtime.compositionLocalOf<Map<String, Int>> { emptyMap() }

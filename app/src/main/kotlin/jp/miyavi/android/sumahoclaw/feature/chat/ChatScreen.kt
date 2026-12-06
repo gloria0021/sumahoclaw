@@ -238,7 +238,9 @@ internal fun ChatScreen(
     val headBranches by viewModel.headBranches.collectAsStateWithLifecycle()
     val folderDiffs by viewModel.folderDiffs.collectAsStateWithLifecycle()
     val automationCounts by viewModel.automationCounts.collectAsStateWithLifecycle()
+    val automationBusy by viewModel.automationBusy.collectAsStateWithLifecycle()
     CompositionLocalProvider(
+        jp.miyavi.android.sumahoclaw.feature.chat.sidebar.LocalAutomationBusy provides automationBusy,
         jp.miyavi.android.sumahoclaw.feature.chat.sidebar.LocalAutomationCounts provides automationCounts,
         jp.miyavi.android.sumahoclaw.feature.chat.sidebar.LocalAutomationCountLoader provides viewModel::refreshAutomationCount,
         jp.miyavi.android.sumahoclaw.feature.chat.sidebar.LocalHeadBranches provides headBranches,

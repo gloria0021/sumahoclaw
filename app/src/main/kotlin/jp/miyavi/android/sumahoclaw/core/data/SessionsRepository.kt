@@ -27,6 +27,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -117,6 +120,15 @@ class SessionsRepository(
     /** 最後に問い合わせた時刻（Git でないフォルダも含む。間を空けて問い直す）。 */
     private val branchCheckedAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
 
+    /**
+     * 自動化を実行中のエージェント（オフィスのデスク・タブのアメーバに使う。一覧には出さない。マスター指定 2026-12-06）。
+     * 自動化の会話の行の実行中と、`cron` の出来事の始まり・終わりの両方から数える。
+     */
+    private val automationRuns = MutableStateFlow<Map<String, Set<String>>>(emptyMap())
+    val automationBusy: StateFlow<Set<String>> = automationRuns
+        .map { runs -> runs.filterValues { it.isNotEmpty() }.keys }
+        .stateIn(scope, SharingStarted.Eagerly, emptySet())
+
     init {
         // 接続（再接続を含む）のたびに取り直す
         scope.launch {
@@ -124,6 +136,8 @@ class SessionsRepository(
             gateway.state.collect { state ->
                 val connected = state is ConnectionState.Connected
                 if (connected && !wasConnected) onConnected()
+                // 切れたら、実行中の自動化の記録は捨てる（切れているあいだの終わりを受け取れないため）
+                if (!connected) automationRuns.value = emptyMap()
                 wasConnected = connected
             }
         }
@@ -131,6 +145,7 @@ class SessionsRepository(
             gateway.events.collect { event ->
                 when (event.name) {
                     "sessions.changed" -> onSessionsChanged(event.payload.asObject())
+                    "cron" -> onCron(event.payload.asObject())
                     "config.changed" -> refreshAgents()
                 }
             }
@@ -273,7 +288,8 @@ class SessionsRepository(
             return
         }
         val agentId = row.agentId ?: payload?.string("agentId") ?: return
-        if (row.isAutomation) return
+        // 自動化の会話は一覧に混ぜない（FR-117）。実行中かだけを、エージェントの作業中の印に使う
+        if (row.isAutomation) return markAutomationRun(agentId, "session:${row.key}", row.running)
         refreshHeadBranches(listOf(row))
         _sessions.update { all ->
             val current = all[agentId] ?: return@update all
@@ -286,6 +302,27 @@ class SessionsRepository(
                 current.copy(sessions = (listOf(row) + active).sortedByDescending { it.updatedAt ?: 0 }, archived = archived)
             }
             all + (agentId to next)
+        }
+    }
+
+
+    private fun markAutomationRun(agentId: String, id: String, running: Boolean) {
+        automationRuns.update { all ->
+            val current = all[agentId].orEmpty()
+            val next = if (running) current + id else current - id
+            if (next == current) all else all + (agentId to next)
+        }
+    }
+
+    private fun onCron(payload: JsonObject?) {
+        payload ?: return
+        val job = payload.obj("job")
+        val agentId = job?.string("agentId") ?: payload.string("agentId") ?: return
+        val jobId = payload.string("jobId") ?: job?.string("id") ?: return
+        when (payload.string("action")) {
+            "started" -> markAutomationRun(agentId, "cron:$jobId", true)
+            "finished" -> markAutomationRun(agentId, "cron:$jobId", false)
+            else -> job?.obj("state")?.let { state -> markAutomationRun(agentId, "cron:$jobId", state.long("runningAtMs") != null) }
         }
     }
 

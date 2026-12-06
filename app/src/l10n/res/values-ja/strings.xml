@@ -80,6 +80,7 @@
     <string name="agent_settings_tab_persona">人格</string>
     <string name="agent_settings_tab_skills">スキル</string>
     <string name="agent_settings_unsupported">この Gateway では使えません</string>
+    <string name="agent_unread_cd">未読の会話があります</string>
     <string name="approval_always">常に許可</string>
     <string name="approval_always_warning">今後も同じ操作を承認なしで許可します。</string>
     <string name="approval_approve">承認</string>

@@ -80,6 +80,7 @@
     <string name="agent_settings_tab_persona">Persona</string>
     <string name="agent_settings_tab_skills">Skills</string>
     <string name="agent_settings_unsupported">Não disponível neste Gateway</string>
+    <string name="agent_unread_cd">Há conversa não lida</string>
     <string name="approval_always">Sempre permitir</string>
     <string name="approval_always_warning">Operações iguais no futuro serão permitidas sem pedir aprovação.</string>
     <string name="approval_approve">Aprovar</string>

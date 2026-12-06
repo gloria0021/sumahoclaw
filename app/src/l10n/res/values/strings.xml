@@ -80,6 +80,7 @@
     <string name="agent_settings_tab_persona">Persona</string>
     <string name="agent_settings_tab_skills">Skills</string>
     <string name="agent_settings_unsupported">Not available on this Gateway</string>
+    <string name="agent_unread_cd">Unread conversation</string>
     <string name="approval_always">Always allow</string>
     <string name="approval_always_warning">Future matching operations will be allowed without asking.</string>
     <string name="approval_approve">Approve</string>

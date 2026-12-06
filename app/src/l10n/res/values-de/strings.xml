@@ -80,6 +80,7 @@
     <string name="agent_settings_tab_persona">Persona</string>
     <string name="agent_settings_tab_skills">Skills</string>
     <string name="agent_settings_unsupported">Auf diesem Gateway nicht verfügbar</string>
+    <string name="agent_unread_cd">Ungelesene Unterhaltung</string>
     <string name="approval_always">Immer zulassen</string>
     <string name="approval_always_warning">Gleiche Vorgänge werden künftig ohne Nachfrage zugelassen.</string>
     <string name="approval_approve">Genehmigen</string>

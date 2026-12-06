@@ -80,6 +80,7 @@
     <string name="agent_settings_tab_persona">人格</string>
     <string name="agent_settings_tab_skills">技能</string>
     <string name="agent_settings_unsupported">此 Gateway 無法使用</string>
+    <string name="agent_unread_cd">有未讀的對話</string>
     <string name="approval_always">一律允許</string>
     <string name="approval_always_warning">日後相同的操作將不再詢問，直接允許。</string>
     <string name="approval_approve">核准</string>

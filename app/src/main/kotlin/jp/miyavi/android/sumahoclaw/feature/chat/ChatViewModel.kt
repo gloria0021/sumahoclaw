@@ -263,6 +263,9 @@ class ChatViewModel(
     /** エージェントごとの有効な自動化の件数（サイドパネルの「自動化」の行に「有効 9 件」と出す。マスター指定 2026-12-05）。 */
     private val _automationCounts = MutableStateFlow<Map<String, Int>>(emptyMap())
     val automationCounts: kotlinx.coroutines.flow.StateFlow<Map<String, Int>> get() = _automationCounts
+
+    /** 自動化を実行中のエージェント（オフィス・タブのアメーバ。マスター指定 2026-12-06）。 */
+    val automationBusy: kotlinx.coroutines.flow.StateFlow<Set<String>> get() = sessions.automationBusy
     private val automationCountJobs = mutableMapOf<String, kotlinx.coroutines.Job>()
 
     /** パネルを開いたときに、そのエージェントの自動化の件数を数え直す（読めなければ前の値のまま。重ねて頼まない）。 */

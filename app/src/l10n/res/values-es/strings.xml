@@ -842,7 +842,7 @@
     <string name="settings_push_failed_unreachable">No se puede contactar con el remitente. Toca para registrar de nuevo</string>
     <string name="settings_push_failed_url">Se desconoce la dirección del remitente</string>
     <string name="settings_push_off">Se usa cuando las notificaciones están activadas</string>
-    <string name="settings_push_registered">Registrado. Toca para enviar una notificación de prueba desde el remitente</string>
+    <string name="settings_push_registered">Registrado. Usa \"Enviar notificación de prueba\" para comprobar que el remitente te llega.</string>
     <string name="settings_push_registering">Registrando…</string>
     <string name="settings_push_sender_connected">Remitente: conectado al Gateway. Último evento: %1$s</string>
     <string name="settings_push_sender_down">Remitente: no conectado al Gateway</string>

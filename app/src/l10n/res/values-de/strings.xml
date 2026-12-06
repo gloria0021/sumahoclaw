@@ -838,7 +838,7 @@
     <string name="settings_push_failed_unreachable">Der Sender ist nicht erreichbar. Tippen, um dich erneut zu registrieren</string>
     <string name="settings_push_failed_url">Die Adresse des Senders ist unbekannt</string>
     <string name="settings_push_off">Wird verwendet, wenn Benachrichtigungen aktiviert sind</string>
-    <string name="settings_push_registered">Registriert. Tippen, um eine Testbenachrichtigung vom Sender zu senden</string>
+    <string name="settings_push_registered">Registriert. Mit „Testbenachrichtigung senden“ kannst du prüfen, ob die Benachrichtigung vom Sender bei dir ankommt.</string>
     <string name="settings_push_registering">Registrierung läuft…</string>
     <string name="settings_push_sender_connected">Sender: mit dem Gateway verbunden. Letztes Ereignis: %1$s</string>
     <string name="settings_push_sender_down">Sender: nicht mit dem Gateway verbunden</string>

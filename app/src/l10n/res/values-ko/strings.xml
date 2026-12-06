@@ -834,7 +834,7 @@
     <string name="settings_push_failed_unreachable">발신 측에 연결할 수 없어요. 누르면 다시 등록해요</string>
     <string name="settings_push_failed_url">발신 측 주소를 알 수 없어요</string>
     <string name="settings_push_off">알림 설정이 켜져 있을 때 사용해요</string>
-    <string name="settings_push_registered">등록됨. 누르면 발신 측에서 테스트 알림을 보내요</string>
+    <string name="settings_push_registered">등록됨. \"테스트 알림 보내기\"로 발신 측에서 알림이 도착하는지 확인할 수 있습니다</string>
     <string name="settings_push_registering">등록하는 중…</string>
     <string name="settings_push_sender_connected">발신 측: Gateway에 연결되어 있어요. 마지막 이벤트 %1$s</string>
     <string name="settings_push_sender_down">발신 측: Gateway에 연결되어 있지 않아요</string>

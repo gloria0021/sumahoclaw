@@ -430,7 +430,8 @@ private fun MainNavigation(container: AppContainer) {
             entry<NotificationSettingsRoute> {
                 val gate = rememberNavGate(onBack = { backStack.pop() })
                 val notifications by container.settings.notifications.collectAsStateWithLifecycle(null)
-                // 即時通知（spec 011。自分用ビルドだけ）: 状態と送り手の様子。押すと、登録済みならテスト、そうでなければ登録し直す
+                // 即時通知（spec 011。自分用ビルドだけ）: 状態と送り手の様子。行を押すと登録し直す。
+                // テストは「テスト通知を送る」にまとめ、自分用ビルドでは即時通知の道（送り手 → FCM）で送る（マスター指定 2026-12-06）
                 val pushStatus by container.push.status.collectAsStateWithLifecycle()
                 var sender by remember { mutableStateOf<jp.miyavi.android.sumahoclaw.core.push.SenderStatus?>(null) }
                 var testSent by remember { mutableStateOf<Boolean?>(null) }
@@ -443,16 +444,20 @@ private fun MainNavigation(container: AppContainer) {
                     jp.miyavi.android.sumahoclaw.feature.settings.NotificationSettingsScreen(
                         settings = current,
                         onChange = { next -> scope.launch { container.settings.setNotifications(next) } },
-                        onTest = { container.notifier.showTest() },
+                        onTest = {
+                            if (!container.push.available) container.notifier.showTest()
+                            else scope.launch {
+                                testSent = null
+                                if (container.push.status.value !is jp.miyavi.android.sumahoclaw.core.push.PushStatus.Registered) container.push.registerNow()
+                                if (container.push.status.value is jp.miyavi.android.sumahoclaw.core.push.PushStatus.Registered) testSent = container.push.sendTest()
+                            }
+                        },
                         onBack = { gate.run { backStack.pop() } },
                         push = jp.miyavi.android.sumahoclaw.feature.settings.PushRow(pushStatus, sender, testSent),
                         onPush = {
                             scope.launch {
-                                if (pushStatus is jp.miyavi.android.sumahoclaw.core.push.PushStatus.Registered) testSent = container.push.sendTest()
-                                else {
-                                    testSent = null
-                                    container.push.registerNow()
-                                }
+                                testSent = null
+                                container.push.registerNow()
                             }
                         },
                     )

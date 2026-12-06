@@ -834,7 +834,7 @@
     <string name="settings_push_failed_unreachable">无法连接发送端。点按可重新注册</string>
     <string name="settings_push_failed_url">无法确定发送端的地址</string>
     <string name="settings_push_off">通知设置开启时使用</string>
-    <string name="settings_push_registered">已注册。点按后由发送端发送测试通知</string>
+    <string name="settings_push_registered">已注册。点击“发送测试通知”,即可确认发送端能否送达你的设备</string>
     <string name="settings_push_registering">正在注册…</string>
     <string name="settings_push_sender_connected">发送端:已连接到 Gateway。最近事件:%1$s</string>
     <string name="settings_push_sender_down">发送端:未连接到 Gateway</string>

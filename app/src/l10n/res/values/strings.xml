@@ -838,7 +838,7 @@
     <string name="settings_push_failed_unreachable">Can\'t reach the sender. Tap to register again</string>
     <string name="settings_push_failed_url">The sender\'s address is unknown</string>
     <string name="settings_push_off">Used when notifications are turned on</string>
-    <string name="settings_push_registered">Registered. Tap to send a test notification from the sender</string>
+    <string name="settings_push_registered">Registered. Use \"Send test notification\" to check that the sender reaches you.</string>
     <string name="settings_push_registering">Registering…</string>
     <string name="settings_push_sender_connected">Sender: connected to the Gateway. Last event %1$s</string>
     <string name="settings_push_sender_down">Sender: not connected to the Gateway</string>

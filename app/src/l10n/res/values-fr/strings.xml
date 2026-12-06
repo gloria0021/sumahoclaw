@@ -842,7 +842,7 @@
     <string name="settings_push_failed_unreachable">Expéditeur injoignable. Touchez pour vous réinscrire</string>
     <string name="settings_push_failed_url">L\'adresse de l\'expéditeur est inconnue</string>
     <string name="settings_push_off">Utilisé lorsque les notifications sont activées</string>
-    <string name="settings_push_registered">Enregistré. Touchez pour envoyer une notification de test depuis l\'expéditeur</string>
+    <string name="settings_push_registered">Enregistré. Utilisez « Envoyer une notification de test » pour vérifier que l\'expéditeur vous joint.</string>
     <string name="settings_push_registering">Enregistrement…</string>
     <string name="settings_push_sender_connected">Expéditeur : connecté au Gateway. Dernier événement %1$s</string>
     <string name="settings_push_sender_down">Expéditeur : non connecté au Gateway</string>

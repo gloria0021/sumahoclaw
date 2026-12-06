@@ -184,7 +184,8 @@ private fun PushItem(row: PushRow, onClick: () -> Unit) {
             else -> stringResource(R.string.settings_push_sender_idle)
         }
     }
-    val enabled = row.status !is PushStatus.Off && row.status !is PushStatus.Registering
+    // 押せるのは登録できていないときだけ（登録し直す）。テストは「テスト通知を送る」の行で行う
+    val enabled = row.status is PushStatus.Failed || row.status is PushStatus.Waiting
     ListItem(
         leadingContent = {
             Icon(painterResource(R.drawable.ic_huge_flash), contentDescription = null, tint = if (warn) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)

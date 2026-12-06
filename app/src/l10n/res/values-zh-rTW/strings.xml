@@ -834,7 +834,7 @@
     <string name="settings_push_failed_unreachable">無法連線到傳送端。點一下即可重新註冊</string>
     <string name="settings_push_failed_url">找不到傳送端的位址</string>
     <string name="settings_push_off">開啟通知設定時使用</string>
-    <string name="settings_push_registered">已註冊。點一下即可從傳送端發送測試通知</string>
+    <string name="settings_push_registered">已註冊。可使用「傳送測試通知」確認是否能收到傳送端的通知</string>
     <string name="settings_push_registering">正在註冊…</string>
     <string name="settings_push_sender_connected">傳送端:已連線到 Gateway。最近一次事件:%1$s</string>
     <string name="settings_push_sender_down">傳送端:未連線到 Gateway</string>

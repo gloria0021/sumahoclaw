@@ -834,7 +834,7 @@
     <string name="settings_push_failed_unreachable">送り手に届きません。押すともう一度登録します</string>
     <string name="settings_push_failed_url">送り手の場所が分かりません</string>
     <string name="settings_push_off">通知設定がオンのときに使います</string>
-    <string name="settings_push_registered">登録済み。押すと送り手からテストの通知を送ります</string>
+    <string name="settings_push_registered">登録済み。「テスト通知を送る」で、送り手から届くかを確かめられます</string>
     <string name="settings_push_registering">登録しています…</string>
     <string name="settings_push_sender_connected">送り手: Gateway につながっています。最後の出来事 %1$s</string>
     <string name="settings_push_sender_down">送り手: Gateway につながっていません</string>

@@ -93,4 +93,27 @@ class AutomationsTest {
         assertFalse(draft.copy(everyAmount = "0").valid)
         assertNull(ScheduleDraft.of(CronSchedule.Other("event")).toSchedule())
     }
+
+    @Test fun sortedForList_enabledFirstThenLatestActivity() {
+        fun job(id: String, enabled: Boolean, lastRun: Long?, updated: Long?, name: String = id) =
+            parseAutomation(sample)!!.copy(id = id, name = name, enabled = enabled, lastRunAtMs = lastRun, updatedAtMs = updated)
+        val list = listOf(
+            job("offRecent", enabled = false, lastRun = 9_000, updated = null),
+            job("onOld", enabled = true, lastRun = 1_000, updated = 500),
+            job("onNever", enabled = true, lastRun = null, updated = null),
+            job("onEdited", enabled = true, lastRun = 2_000, updated = 8_000),
+            job("onRan", enabled = true, lastRun = 5_000, updated = 100),
+            job("offOld", enabled = false, lastRun = 3_000, updated = null),
+        )
+        assertEquals(
+            listOf("onEdited", "onRan", "onOld", "onNever", "offRecent", "offOld"),
+            list.sortedForList().map { it.id },
+        )
+    }
+
+    @Test fun parse_readsUpdatedAt() {
+        val job = parseAutomation(Json.parseToJsonElement("""{"id":"j","updatedAtMs":42}""").jsonObject)!!
+        assertEquals(42L, job.updatedAtMs)
+        assertEquals(42L, job.lastActivityAtMs)
+    }
 }

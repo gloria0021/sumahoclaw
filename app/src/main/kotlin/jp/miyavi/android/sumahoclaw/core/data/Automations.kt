@@ -59,8 +59,23 @@ data class Automation(
     val lastRunStatus: CronRunStatus?,
     val lastError: String?,
     val runningAtMs: Long?,
+    /** 定義を最後に変えた時刻（`updatedAtMs`）。一覧の並びに使う。 */
+    val updatedAtMs: Long? = null,
     /** 定義の版。更新・削除のときに渡し、ほかで書き換えられていたら Gateway に断らせる。 */
     val configRevision: String?,
+)
+
+/** 最後に動いた・変わった時刻（前回の実行と定義の変更の新しい方）。どちらも無ければ null。 */
+val Automation.lastActivityAtMs: Long? get() = listOfNotNull(lastRunAtMs, updatedAtMs).maxOrNull()
+
+/**
+ * 一覧の並び: 有効なものを先に、その中は最後に動いた・変わった順（新しいものが上）。時刻が無いものは下、同じなら名前順。
+ * 有効・無効の切り替えや実行のたびに並べ直す（マスター指定 2026-12-06）。
+ */
+fun List<Automation>.sortedForList(): List<Automation> = sortedWith(
+    compareByDescending<Automation> { it.enabled }
+        .thenByDescending { it.lastActivityAtMs ?: Long.MIN_VALUE }
+        .thenBy(String.CASE_INSENSITIVE_ORDER) { it.name },
 )
 
 /** 実行履歴の 1 行（`cron.ts` の CronRunLogEntry）。 */
@@ -190,6 +205,7 @@ internal fun parseAutomation(job: JsonObject): Automation? {
         lastRunStatus = CronRunStatus.of(state?.string("lastRunStatus") ?: job.string("lastRunStatus") ?: state?.string("lastStatus")),
         lastError = state?.string("lastError") ?: job.string("lastRunError"),
         runningAtMs = state?.long("runningAtMs"),
+        updatedAtMs = job.long("updatedAtMs"),
         configRevision = job.string("configRevision"),
     )
 }

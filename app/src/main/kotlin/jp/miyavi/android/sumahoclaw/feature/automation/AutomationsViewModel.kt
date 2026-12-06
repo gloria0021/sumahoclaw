@@ -7,6 +7,7 @@ import jp.miyavi.android.sumahoclaw.core.data.AutomationDraft
 import jp.miyavi.android.sumahoclaw.core.data.AutomationRun
 import jp.miyavi.android.sumahoclaw.core.data.AutomationSource
 import jp.miyavi.android.sumahoclaw.core.data.buildAutomationPatch
+import jp.miyavi.android.sumahoclaw.core.data.sortedForList
 import jp.miyavi.android.sumahoclaw.core.gateway.GatewayRpcException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -62,7 +63,7 @@ class AutomationsViewModel(private val source: AutomationSource, private val age
                 null
             }
             _state.update {
-                if (jobs != null) AutomationListUi(loading = false, failed = false, jobs = jobs)
+                if (jobs != null) AutomationListUi(loading = false, failed = false, jobs = jobs.sortedForList())
                 else it.copy(loading = false, failed = it.jobs.isEmpty())
             }
         }
@@ -83,7 +84,7 @@ class AutomationsViewModel(private val source: AutomationSource, private val age
         }
     }
 
-    private fun replace(job: Automation) = _state.update { s -> s.copy(jobs = s.jobs.map { if (it.id == job.id) job else it }) }
+    private fun replace(job: Automation) = _state.update { s -> s.copy(jobs = s.jobs.map { if (it.id == job.id) job else it }.sortedForList()) }
 }
 
 // ---- 詳細 ----

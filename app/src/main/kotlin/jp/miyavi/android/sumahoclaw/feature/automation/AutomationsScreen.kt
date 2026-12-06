@@ -20,6 +20,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import jp.miyavi.android.sumahoclaw.core.designsystem.motionItem
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -108,8 +109,9 @@ internal fun AutomationsContent(
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         items(state.jobs, key = { it.id }) { job ->
+                            // 有効・無効を切り替えると並びが変わるので、行は今の位置から新しい位置へ動かす
                             AutomationRow(job, onOpen = { onOpen(job) }, onToggle = { onToggle(job, it) },
-                                modifier = Modifier.widthIn(max = Dimens.maxReadingWidth).fillMaxWidth())
+                                modifier = motionItem().widthIn(max = Dimens.maxReadingWidth).fillMaxWidth())
                         }
                     }
                 }

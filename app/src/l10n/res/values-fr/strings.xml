@@ -641,6 +641,9 @@
     <string name="notify_connection_connected">Connecté au Gateway</string>
     <string name="notify_connection_reconnecting">Reconnexion au Gateway</string>
     <string name="notify_group_replies">Réponses</string>
+    <string name="notify_push_approval_placeholder">En attente de votre approbation</string>
+    <string name="notify_push_reply_placeholder">Une réponse est arrivée</string>
+    <string name="notify_push_test_title">Test de notification instantanée</string>
     <string name="notify_reply_attachment">Pièce jointe</string>
     <string name="notify_reply_hidden">Nouvelle réponse</string>
     <string name="notify_reply_image">Image</string>
@@ -678,6 +681,11 @@
     <string name="offline_desc">Les conversations et les sessions sont indisponibles tant que la connexion n\'est pas établie</string>
     <string name="offline_unreachable">Non connecté au Gateway</string>
     <string name="panel_archived">Archivées</string>
+    <plurals name="panel_automations_enabled">
+        <item quantity="one">%1$d activée</item>
+        <item quantity="many">%1$d activées</item>
+        <item quantity="other">%1$d activées</item>
+    </plurals>
     <string name="panel_close_cd">Fermer le panneau</string>
     <string name="panel_folder_collapse">Réduire</string>
     <string name="panel_folder_expand">Développer</string>
@@ -688,8 +696,7 @@
     <string name="panel_home">Accueil</string>
     <string name="panel_loading_agents">Chargement des agents</string>
     <string name="panel_new_session">Nouvelle session</string>
-    <string name="panel_search_cd">Rechercher dans les conversations</string>
-    <string name="panel_sessions">Sessions</string>
+    <string name="panel_search">Rechercher dans les conversations</string>
     <string name="preset_daily">Tous les jours</string>
     <string name="preset_hourly">Toutes les heures</string>
     <string name="preset_weekdays">En semaine</string>
@@ -770,6 +777,7 @@
     <string name="session_menu_worktree">Démarrer le développement parallèle</string>
     <string name="session_more_cd">Plus d\'options</string>
     <string name="session_no_title">Session sans titre</string>
+    <string name="session_pinned_cd">Épinglé</string>
     <string name="session_rename_title">Nom de la session</string>
     <string name="session_running_cd">En cours</string>
     <string name="session_unread_cd">Non lu</string>
@@ -827,6 +835,21 @@
     <string name="settings_provider_usage">Afficher les limites d\'utilisation des fournisseurs</string>
     <string name="settings_provider_usage_details">Choisissez les fournisseurs dont les limites d\'utilisation s\'affichent dans la feuille de session. Les fournisseurs désactivés ne seront pas interrogés pour leur consommation.</string>
     <string name="settings_provider_usage_value">%1$d sur %2$d affichés</string>
+    <string name="settings_push_failed_forbidden">L\'expéditeur a refusé. Touchez pour vous réinscrire</string>
+    <string name="settings_push_failed_gateway">L\'expéditeur n\'est pas connecté au Gateway</string>
+    <string name="settings_push_failed_token">Impossible d\'obtenir le jeton FCM. Vérifiez les services Google Play</string>
+    <string name="settings_push_failed_unreachable">Expéditeur injoignable. Touchez pour vous réinscrire</string>
+    <string name="settings_push_failed_url">L\'adresse de l\'expéditeur est inconnue</string>
+    <string name="settings_push_off">Utilisé lorsque les notifications sont activées</string>
+    <string name="settings_push_registered">Enregistré. Touchez pour envoyer une notification de test depuis l\'expéditeur</string>
+    <string name="settings_push_registering">Enregistrement…</string>
+    <string name="settings_push_sender_connected">Expéditeur : connecté au Gateway. Dernier événement %1$s</string>
+    <string name="settings_push_sender_down">Expéditeur : non connecté au Gateway</string>
+    <string name="settings_push_sender_idle">Expéditeur : connecté au Gateway</string>
+    <string name="settings_push_test_failed">Impossible d\'envoyer la notification de test</string>
+    <string name="settings_push_test_sent">Notification de test demandée</string>
+    <string name="settings_push_title">Notifications instantanées</string>
+    <string name="settings_push_waiting">L\'enregistrement se fera une fois connecté au Gateway</string>
     <string name="settings_reconnect">Se reconnecter</string>
     <string name="settings_restart">Redémarrer</string>
     <string name="settings_restart_desc">Redémarre une fois que le travail en cours a atteint un point d\'arrêt sûr</string>

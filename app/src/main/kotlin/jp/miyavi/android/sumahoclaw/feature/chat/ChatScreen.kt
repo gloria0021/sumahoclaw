@@ -1,6 +1,7 @@
 package jp.miyavi.android.sumahoclaw.feature.chat
 
 import jp.miyavi.android.sumahoclaw.core.designsystem.GlassPill
+import jp.miyavi.android.sumahoclaw.core.designsystem.fadeEndOnOverflow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.heightIn
@@ -236,7 +237,10 @@ internal fun ChatScreen(
     // 作業フォルダごとの今のブランチ（サイドパネルの行に出す）
     val headBranches by viewModel.headBranches.collectAsStateWithLifecycle()
     val folderDiffs by viewModel.folderDiffs.collectAsStateWithLifecycle()
+    val automationCounts by viewModel.automationCounts.collectAsStateWithLifecycle()
     CompositionLocalProvider(
+        jp.miyavi.android.sumahoclaw.feature.chat.sidebar.LocalAutomationCounts provides automationCounts,
+        jp.miyavi.android.sumahoclaw.feature.chat.sidebar.LocalAutomationCountLoader provides viewModel::refreshAutomationCount,
         jp.miyavi.android.sumahoclaw.feature.chat.sidebar.LocalHeadBranches provides headBranches,
         jp.miyavi.android.sumahoclaw.feature.chat.sidebar.LocalFolderDiffs provides folderDiffs,
         jp.miyavi.android.sumahoclaw.feature.chat.sidebar.LocalDiffLoader provides viewModel::diffSummary,
@@ -667,7 +671,7 @@ fun ChatContent(
                     onOpenAgentSettings = { agent -> scope.launch { drawerState.close() }; navigation.openAgentSettings(agent.id) },
                     groupingByAgent = grouping,
                     onGroupingChange = actions.setGrouping,
-                    onUnpin = { actions.setPinned(it, false) },
+                    onTogglePin = { actions.setPinned(it, !it.pinned) },
                     loadBranches = actions.loadBranches,
                     onCreateWorktree = { session, name, base, fork ->
                         scope.launch { drawerState.close() }
@@ -1152,23 +1156,7 @@ private fun FadingLine(text: String) {
         softWrap = false,
         overflow = androidx.compose.ui.text.style.TextOverflow.Clip,
         onTextLayout = { overflow = it.hasVisualOverflow },
-        modifier = Modifier
-            .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
-            .drawWithContent {
-                drawContent()
-                if (overflow) {
-                    val fade = PILL_TITLE_FADE.toPx().coerceAtMost(size.width)
-                    drawRect(
-                        brush = androidx.compose.ui.graphics.Brush.horizontalGradient(
-                            0f to Color.Black,
-                            1f to Color.Transparent,
-                            startX = size.width - fade,
-                            endX = size.width,
-                        ),
-                        blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
-                    )
-                }
-            },
+        modifier = Modifier.fadeEndOnOverflow({ overflow }, PILL_TITLE_FADE),
     )
 }
 

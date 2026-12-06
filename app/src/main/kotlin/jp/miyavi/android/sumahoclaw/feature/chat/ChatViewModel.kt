@@ -260,6 +260,26 @@ class ChatViewModel(
     /** 作業フォルダごとの未コミットの変更量（サイドパネルに出す）。 */
     val folderDiffs: kotlinx.coroutines.flow.StateFlow<Map<String, jp.miyavi.android.sumahoclaw.core.data.DiffTotals>> get() = sessions.folderDiffs
 
+    /** エージェントごとの有効な自動化の件数（サイドパネルの「自動化」の行に「有効 9 件」と出す。マスター指定 2026-12-05）。 */
+    private val _automationCounts = MutableStateFlow<Map<String, Int>>(emptyMap())
+    val automationCounts: kotlinx.coroutines.flow.StateFlow<Map<String, Int>> get() = _automationCounts
+    private val automationCountJobs = mutableMapOf<String, kotlinx.coroutines.Job>()
+
+    /** パネルを開いたときに、そのエージェントの自動化の件数を数え直す（読めなければ前の値のまま。重ねて頼まない）。 */
+    fun refreshAutomationCount(agentId: String) {
+        if (automationCountJobs[agentId]?.isActive == true) return
+        automationCountJobs[agentId] = viewModelScope.launch {
+            val count = try {
+                jp.miyavi.android.sumahoclaw.core.data.listAutomations(agentId) { gateway.request("cron.list", it) }.count { it.enabled }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                null
+            }
+            if (count != null) _automationCounts.update { it + (agentId to count) }
+        }
+    }
+
     private val selectedAgentId = MutableStateFlow<String?>(null)
     private val selectedSessionKey = MutableStateFlow<String?>(null)
     private val currentChat = MutableStateFlow<ChatSession?>(null)

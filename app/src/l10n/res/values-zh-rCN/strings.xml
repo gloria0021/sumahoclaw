@@ -635,6 +635,9 @@
     <string name="notify_connection_connected">已连接到 Gateway</string>
     <string name="notify_connection_reconnecting">正在重新连接 Gateway</string>
     <string name="notify_group_replies">回复</string>
+    <string name="notify_push_approval_placeholder">正在等待你的批准</string>
+    <string name="notify_push_reply_placeholder">收到了回复</string>
+    <string name="notify_push_test_title">即时通知测试</string>
     <string name="notify_reply_attachment">附件</string>
     <string name="notify_reply_hidden">新回复</string>
     <string name="notify_reply_image">图片</string>
@@ -672,6 +675,9 @@
     <string name="offline_desc">连接成功前，无法使用对话和会话</string>
     <string name="offline_unreachable">未连接到 Gateway</string>
     <string name="panel_archived">已归档</string>
+    <plurals name="panel_automations_enabled">
+        <item quantity="other">已启用 %1$d 个</item>
+    </plurals>
     <string name="panel_close_cd">关闭面板</string>
     <string name="panel_folder_collapse">收起</string>
     <string name="panel_folder_expand">展开</string>
@@ -682,8 +688,7 @@
     <string name="panel_home">主页</string>
     <string name="panel_loading_agents">正在加载智能体</string>
     <string name="panel_new_session">新建会话</string>
-    <string name="panel_search_cd">搜索对话</string>
-    <string name="panel_sessions">会话</string>
+    <string name="panel_search">搜索对话</string>
     <string name="preset_daily">每天</string>
     <string name="preset_hourly">每小时</string>
     <string name="preset_weekdays">工作日</string>
@@ -764,6 +769,7 @@
     <string name="session_menu_worktree">开始并行开发</string>
     <string name="session_more_cd">更多选项</string>
     <string name="session_no_title">无标题</string>
+    <string name="session_pinned_cd">已置顶</string>
     <string name="session_rename_title">会话名称</string>
     <string name="session_running_cd">运行中</string>
     <string name="session_unread_cd">未读</string>
@@ -821,6 +827,21 @@
     <string name="settings_provider_usage">显示提供商用量额度</string>
     <string name="settings_provider_usage_details">选择在会话面板中显示用量额度的提供商。已关闭的提供商不会查询用量。</string>
     <string name="settings_provider_usage_value">显示 %1$d / %2$d 条</string>
+    <string name="settings_push_failed_forbidden">发送端拒绝了请求。点按可重新注册</string>
+    <string name="settings_push_failed_gateway">发送端未连接到 Gateway</string>
+    <string name="settings_push_failed_token">无法获取 FCM 令牌。请检查 Google Play 服务</string>
+    <string name="settings_push_failed_unreachable">无法连接发送端。点按可重新注册</string>
+    <string name="settings_push_failed_url">无法确定发送端的地址</string>
+    <string name="settings_push_off">通知设置开启时使用</string>
+    <string name="settings_push_registered">已注册。点按后由发送端发送测试通知</string>
+    <string name="settings_push_registering">正在注册…</string>
+    <string name="settings_push_sender_connected">发送端:已连接到 Gateway。最近事件:%1$s</string>
+    <string name="settings_push_sender_down">发送端:未连接到 Gateway</string>
+    <string name="settings_push_sender_idle">发送端:已连接到 Gateway</string>
+    <string name="settings_push_test_failed">无法发送测试通知</string>
+    <string name="settings_push_test_sent">已请求发送测试通知</string>
+    <string name="settings_push_title">即时通知</string>
+    <string name="settings_push_waiting">连接到 Gateway 后将自动注册</string>
     <string name="settings_reconnect">重新连接</string>
     <string name="settings_restart">重启</string>
     <string name="settings_restart_desc">等正在运行的任务告一段落后再重启</string>

@@ -204,18 +204,7 @@ internal fun AgentHero(agent: Agent, modifier: Modifier = Modifier) {
     var loaded by remember(url) { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
     Box(
-        modifier
-            .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
-            .drawWithContent {
-                drawContent()
-                drawRect(
-                    brush = androidx.compose.ui.graphics.Brush.verticalGradient(
-                        HERO_FADE_START to Color.Black,
-                        1f to Color.Transparent,
-                    ),
-                    blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
-                )
-            },
+        modifier.heroBottomFade(),
         contentAlignment = Alignment.Center,
     ) {
         if (!loaded) {
@@ -240,3 +229,18 @@ internal fun AgentHero(agent: Agent, modifier: Modifier = Modifier) {
 
 /** 看板の高さのうち、ここから下を消していく。 */
 private const val HERO_FADE_START = 0.35f
+
+/**
+ * 看板の下を背景へ溶かす（色は足さず、透け方だけ。グラデーション禁止の例外。`docs/design/screens.md`）。
+ * [height] を渡すと下端からその高さだけを溶かし（バーチャルオフィス。部屋を広く残す）、無ければ顔の画像と同じく 35% から下を溶かす。
+ */
+internal fun Modifier.heroBottomFade(height: androidx.compose.ui.unit.Dp? = null): Modifier = this
+    .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+    .drawWithContent {
+        drawContent()
+        val start = height?.let { (1f - it.toPx() / size.height).coerceIn(0f, 1f) } ?: HERO_FADE_START
+        drawRect(
+            brush = androidx.compose.ui.graphics.Brush.verticalGradient(start to Color.Black, 1f to Color.Transparent),
+            blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+        )
+    }

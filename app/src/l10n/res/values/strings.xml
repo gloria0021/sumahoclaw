@@ -638,6 +638,9 @@
     <string name="notify_connection_connected">Connected to Gateway</string>
     <string name="notify_connection_reconnecting">Reconnecting to Gateway</string>
     <string name="notify_group_replies">Replies</string>
+    <string name="notify_push_approval_placeholder">Waiting for your approval</string>
+    <string name="notify_push_reply_placeholder">A reply has arrived</string>
+    <string name="notify_push_test_title">Instant notification test</string>
     <string name="notify_reply_attachment">Attachment</string>
     <string name="notify_reply_hidden">New reply</string>
     <string name="notify_reply_image">Image</string>
@@ -675,6 +678,10 @@
     <string name="offline_desc">Chats and sessions are unavailable until connected</string>
     <string name="offline_unreachable">Not connected to Gateway</string>
     <string name="panel_archived">Archived</string>
+    <plurals name="panel_automations_enabled">
+        <item quantity="one">%1$d enabled</item>
+        <item quantity="other">%1$d enabled</item>
+    </plurals>
     <string name="panel_close_cd">Close panel</string>
     <string name="panel_folder_collapse">Collapse</string>
     <string name="panel_folder_expand">Expand</string>
@@ -685,8 +692,7 @@
     <string name="panel_home">Home</string>
     <string name="panel_loading_agents">Loading agents</string>
     <string name="panel_new_session">New session</string>
-    <string name="panel_search_cd">Search conversations</string>
-    <string name="panel_sessions">Sessions</string>
+    <string name="panel_search">Search chats</string>
     <string name="preset_daily">Daily</string>
     <string name="preset_hourly">Hourly</string>
     <string name="preset_weekdays">Weekdays</string>
@@ -767,6 +773,7 @@
     <string name="session_menu_worktree">Start parallel work</string>
     <string name="session_more_cd">More options</string>
     <string name="session_no_title">Untitled session</string>
+    <string name="session_pinned_cd">Pinned</string>
     <string name="session_rename_title">Session name</string>
     <string name="session_running_cd">Running</string>
     <string name="session_unread_cd">Unread</string>
@@ -824,6 +831,21 @@
     <string name="settings_provider_usage">Show provider usage limits</string>
     <string name="settings_provider_usage_details">Choose which providers show usage limits in the session sheet. Providers you turn off won\'t be queried for usage.</string>
     <string name="settings_provider_usage_value">Showing %1$d of %2$d</string>
+    <string name="settings_push_failed_forbidden">The sender refused. Tap to register again</string>
+    <string name="settings_push_failed_gateway">The sender isn\'t connected to the Gateway</string>
+    <string name="settings_push_failed_token">Can\'t get the FCM token. Check Google Play services</string>
+    <string name="settings_push_failed_unreachable">Can\'t reach the sender. Tap to register again</string>
+    <string name="settings_push_failed_url">The sender\'s address is unknown</string>
+    <string name="settings_push_off">Used when notifications are turned on</string>
+    <string name="settings_push_registered">Registered. Tap to send a test notification from the sender</string>
+    <string name="settings_push_registering">Registering…</string>
+    <string name="settings_push_sender_connected">Sender: connected to the Gateway. Last event %1$s</string>
+    <string name="settings_push_sender_down">Sender: not connected to the Gateway</string>
+    <string name="settings_push_sender_idle">Sender: connected to the Gateway</string>
+    <string name="settings_push_test_failed">Couldn\'t send the test notification</string>
+    <string name="settings_push_test_sent">Test notification requested</string>
+    <string name="settings_push_title">Instant notifications</string>
+    <string name="settings_push_waiting">Will register once connected to the Gateway</string>
     <string name="settings_reconnect">Reconnect</string>
     <string name="settings_restart">Restart</string>
     <string name="settings_restart_desc">Restarts after running work reaches a safe point</string>

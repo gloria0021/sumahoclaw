@@ -1,6 +1,8 @@
 package jp.miyavi.android.sumahoclaw.feature.chat.sidebar
 
 import kotlinx.coroutines.launch
+import jp.miyavi.android.sumahoclaw.feature.chat.heroBottomFade
+import jp.miyavi.android.sumahoclaw.core.designsystem.fadeEndOnOverflow
 import jp.miyavi.android.sumahoclaw.core.designsystem.GlassTint
 import jp.miyavi.android.sumahoclaw.core.designsystem.TITLE_BAR_OPACITY
 import jp.miyavi.android.sumahoclaw.core.designsystem.hazeSurface
@@ -41,6 +43,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -48,6 +51,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -125,6 +129,8 @@ import jp.miyavi.android.sumahoclaw.feature.chat.AgentAvatar
 internal const val LauncherForegroundViewportScale = 1.5f
 /** サイドパネルのフェード（エージェントの切り替え・選んだ行の色）の速さ。slowEffects に対する倍率で、約 0.5 秒になる（マスター指定 2026-11-23）。 */
 private const val PanelFadeSpeed = 0.5f
+/** ホーム・自動化を囲む枠の線（outlineVariant）の不透明度。40%（マスター指定 2026-12-06）。 */
+private const val ShortcutBorderAlpha = 0.4f
 
 /** 行の面（ピル）を画面の端からあける幅。M3 のナビゲーションドロワーの項目と同じ 12dp。 */
 private val PanelItemInset = Spacing.m
@@ -174,7 +180,8 @@ fun SidePanel(
     onCreateWorktree: (SessionSummary, String?, String?, Boolean) -> Unit = { _, _, _, _ -> },
     /** 並行開発のシートで、元にするブランチの候補を取る。 */
     loadBranches: suspend (SessionSummary) -> jp.miyavi.android.sumahoclaw.core.data.RepoBranches? = { null },
-    onUnpin: (SessionSummary) -> Unit = {},
+    /** 長押しのメニューの「ピン留め」「ピン留めを外す」（今と逆にする。マスター指定 2026-12-05）。 */
+    onTogglePin: (SessionSummary) -> Unit = {},
     /**
      * パネルの中身を下へずらす量（px。引き出すにつれて 0 へ）。看板も一緒に浮き上がる（マスター指定 2026-11-26）。
      * 描画の中だけで読む。ずらしても上端に隙間が出ないよう、看板の画像は [liftRange] だけ上にはみ出して描く。
@@ -247,7 +254,9 @@ fun SidePanel(
                             AgentOffice(
                                 office,
                                 active = panelVisible,
-                                modifier = Modifier.overhangTop(liftRange).hazeSource(hazeState, zIndex = HERO_HAZE_Z),
+                                // 下端は顔の看板と同じく背景へ溶かす（部屋を残すため下の帯だけ。マスター指定 2026-12-05。以前は溶かさない）
+                                modifier = Modifier.overhangTop(liftRange).hazeSource(hazeState, zIndex = HERO_HAZE_Z)
+                                    .heroBottomFade(Dimens.officeFadeHeight),
                                 // デスクと寝室は、見えている枠（上にはみ出した分を除く）の真ん中に置く（マスター指定 2026-11-28）
                                 topInset = liftRange,
                             )
@@ -260,22 +269,24 @@ fun SidePanel(
                                 },
                             )
                         }
-                        // 右上に閉じるボタンだけ（名前は画像の下、ホームの上。マスター指定 2026-11-23）
+                        // 右上に設定のボタンだけ（マスター指定 2026-12-05。以前は閉じるボタンで、設定は操作の行の右端にあった。
+                        // パネルは横のスワイプ・戻る・会話の側を押して閉じる）
                         Row(
                             Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars)
                                 .padding(start = Spacing.m, end = Spacing.m, top = Spacing.s),
                             horizontalArrangement = Arrangement.End,
                         ) {
-                            FloatingIconButton(hazeState, painterResource(R.drawable.ic_huge_close), stringResource(R.string.panel_close_cd), onClose)
+                            FloatingIconButton(hazeState, painterResource(R.drawable.ic_huge_settings), stringResource(R.string.sidebar_settings), onClick = { commitAgent(); onOpenSettings() })
                         }
                     }
                     Column(
-                        modifier = Modifier.weight(1f).fillMaxWidth().graphicsLayer {
+                        // 名前の行から下を、看板の溶けている下端へ重ねる（マスター指定 2026-12-05）
+                        modifier = Modifier.weight(1f).fillMaxWidth().overlapTop(HeroOverlap).graphicsLayer {
                             alpha = if (revealedAgentId == currentAgent?.id) agentOpacity.value else 0f
                             translationY = contentLift()
                         },
                     ) {
-                        // エージェントの名前（画像の下、ホームの上。titleMedium の 1.5 倍 = headlineSmall。
+                        // エージェントの名前（画像の下、ホームの上。titleLarge（22sp。マスター指定 2026-12-05。以前は titleMedium の 1.5 倍 = headlineSmall の 24sp）。
                         // ガラスは付けない。マスター指定 2026-11-23）
                         if (currentAgent == null) {
                             val trying = connection is ConnectionState.Connecting || connection is ConnectionState.Reconnecting ||
@@ -289,7 +300,7 @@ fun SidePanel(
                                         else -> R.string.offline_unreachable
                                     },
                                 ),
-                                style = MaterialTheme.typography.headlineSmall,
+                                style = MaterialTheme.typography.titleLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
@@ -302,59 +313,90 @@ fun SidePanel(
                                 Modifier.fillMaxWidth().padding(start = PanelTextInset, end = Spacing.s, top = Spacing.s),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Text(
-                                    agent.name,
-                                    style = MaterialTheme.typography.headlineSmall,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f, fill = false).semantics { heading() },
-                                )
-                                IconButton(onClick = { commitAgent(); onOpenAgentSettings(agent) }) {
-                                    Icon(painterResource(R.drawable.ic_huge_edit), contentDescription = stringResource(R.string.agent_settings_open_cd))
+                                // 名前と切り替えは、文字のベースラインでそろえる（箱の真ん中でそろえると、大きい名前に対して切り替えが上に寄って見えた。
+                                // マスター指摘 2026-12-05）
+                                Row(Modifier.weight(1f).alignByBaseline(), verticalAlignment = Alignment.CenterVertically) {
+                                    // 名前は 1 行に固定し、入りきらなければ右端を溶かして切る（マスター指定 2026-12-05。以前は 2 行まで）
+                                    var nameOverflow by remember(agent.name) { mutableStateOf(false) }
+                                    Text(
+                                        agent.name,
+                                        style = MaterialTheme.typography.titleLarge,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Clip,
+                                        onTextLayout = { nameOverflow = it.hasVisualOverflow },
+                                        modifier = Modifier.weight(1f, fill = false).semantics { heading() }
+                                            .fadeEndOnOverflow({ nameOverflow }),
+                                    )
+                                    IconButton(onClick = { commitAgent(); onOpenAgentSettings(agent) }) {
+                                        Icon(painterResource(R.drawable.ic_huge_edit), contentDescription = stringResource(R.string.agent_settings_open_cd), modifier = Modifier.size(Dimens.inlineActionIcon))
+                                    }
                                 }
+                                // チャット・開発の切り替えは、名前の行の右端（マスター指定 2026-12-05）
+                                GroupingToggle(grouping, Modifier.alignByBaseline()) { onGroupingChange(agent.id, it) }
                             }
                         }
-                        // 操作は1行にまとめる（マスター指定 2026-11-23: 3行使うと右側が空く）。
-                        // 左にホーム・自動化（文字付き）、右に設定（アイコンだけ）。
-                        // 新しいセッションは「セッション」の見出しの行へ移した（マスター指定 2026-11-24）
-                        val home = currentAgent?.id?.let { sessionsByAgent[it]?.home }
-                        PanelActionRow(
-                            homeSelected = home != null && home.key == selectedSessionKey,
-                            onHome = home?.let { { commitAgent(); onSelectSession(it) } },
-                            onAutomations = currentAgent?.let { agent -> { commitAgent(); onOpenAutomations(agent) } },
-                            onSettings = { commitAgent(); onOpenSettings() },
-                        )
-                        // ピン留めしたセッション（ホームの下に、ピンのアイコンで）。長押しでピンを外す
-                        val pinned = currentAgent?.id?.let { id -> sessionsByAgent[id]?.sessions?.filter { it.pinned } }.orEmpty()
-                        pinned.forEach { session ->
-                            PinnedAction(
-                                session = session,
-                                selected = session.key == selectedSessionKey,
-                                onClick = { commitAgent(); onSelectSession(session) },
-                                onUnpin = { onUnpin(session) },
-                            )
-                        }
-                        // 「セッション」の見出しと、並べ方の切り替え（更新順 / 作業フォルダ別）
-                        Row(
-                            Modifier.fillMaxWidth().padding(start = PanelTextInset, end = Spacing.s, top = Spacing.s),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                stringResource(R.string.panel_sessions),
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.weight(1f).semantics { heading() },
-                            )
-                            if (currentAgent != null) GroupingToggle(grouping) { onGroupingChange(currentAgent.id, it) }
-                        }
-                        // 見出しのすぐ下に「+ 新規セッション」の行（アイコンのボタンではなく行で。マスター指定 2026-11-24）。
-                        // 一覧の外に置き、空・読み込み中でも出す
-                        // 同じ行の右端に会話の検索（専用の画面を開く。マスター指定 2026-12-02）
+                        // 操作の行: 左半分にホーム（時刻・未読・実行中）、右半分に自動化（件数）。どちらも一覧の行と同じ形
+                        // （マスター指定 2026-12-05）
                         val connected = connection is ConnectionState.Connected
+                        val home = currentAgent?.id?.let { sessionsByAgent[it]?.home }
+                        val loadAutomationCount = LocalAutomationCountLoader.current
+                        // 件数はパネルを開いたとき・エージェントを替えたときに数え直す
+                        LaunchedEffect(currentAgent?.id, panelVisible, connected) {
+                            val id = currentAgent?.id
+                            if (panelVisible && connected && id != null) loadAutomationCount(id)
+                        }
+                        val automationCount = currentAgent?.id?.let { LocalAutomationCounts.current[it] }
+                        Row(Modifier.fillMaxWidth().padding(horizontal = PanelItemInset), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                            if (home != null) {
+                                PanelShortcutItem(
+                                    icon = R.drawable.ic_huge_home,
+                                    label = stringResource(R.string.panel_home),
+                                    // 開いていても選択の面で塗らない（枠で十分に目立つ。マスター指定 2026-12-05）
+                                    selected = false,
+                                    onClick = { commitAgent(); onSelectSession(home) },
+                                    modifier = Modifier.weight(1f),
+                                    menu = { dismiss -> CopySessionInfoItem(home, dismiss) },
+                                ) {
+                                    TrailingTime(home.updatedAt?.let(timeLabel), MaterialTheme.colorScheme.onSurfaceVariant)
+                                    SessionMarks(home)
+                                }
+                            } else Spacer(Modifier.weight(1f))
+                            if (currentAgent != null) {
+                                PanelShortcutItem(
+                                    icon = R.drawable.ic_huge_automation,
+                                    label = stringResource(R.string.sidebar_automations),
+                                    selected = false,
+                                    onClick = { commitAgent(); onOpenAutomations(currentAgent) },
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    // 有効な自動化の件数（「有効 9 件」。数と単位のあいだは時刻の表記と同じく空ける。マスター指定 2026-12-05）
+                                    automationCount?.let {
+                                        Text(
+                                            androidx.compose.ui.res.pluralStringResource(R.plurals.panel_automations_enabled, it, it),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                        )
+                                    }
+                                }
+                            } else Spacer(Modifier.weight(1f))
+                        }
+                        // 操作の行のすぐ下に「+ 新規セッション」の行（アイコンのボタンではなく行で。マスター指定 2026-11-24）。
+                        // 「セッション」の見出しは置かない（マスター指定 2026-12-05）
+                        // 一覧の外に置き、空・読み込み中でも出す
                         NewSessionItem(
                             enabled = connected && currentAgent != null,
                             onClick = { commitAgent(); onNewSession() },
-                            onSearch = onOpenSearch?.takeIf { connected }?.let { open -> { commitAgent(); open() } },
+                            // 右端に会話の検索（アイコンだけ。マスター指定 2026-12-05）
+                            trailing = onOpenSearch?.takeIf { connected }?.let { open ->
+                                {
+                                    IconButton(onClick = { commitAgent(); open() }) {
+                                        // 補助の操作なので一段薄い色（マスター承認 2026-12-05）
+                                        Icon(painterResource(R.drawable.ic_huge_search), contentDescription = stringResource(R.string.panel_search), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                            },
                         )
                         if (currentAgent != null) {
                             Box(Modifier.weight(1f).fillMaxWidth().hazeSource(hazeState)) {
@@ -368,6 +410,7 @@ fun SidePanel(
                                         onRename = onRename,
                                         onArchive = onArchive,
                                         onDelete = onDelete,
+                                        onTogglePin = onTogglePin,
                                         grouping = grouping,
                                         onCreateWorktree = onCreateWorktree,
                                         loadBranches = loadBranches,
@@ -417,74 +460,14 @@ fun SidePanel(
     }
 }
 
-/**
- * パネルの操作の行。左からホーム・自動化（文字付き）、右に設定（アイコンだけ）。
- * ホームは開いているあいだ選択色（マスター指定 2026-11-23）。
- */
-@Composable
-private fun PanelActionRow(
-    homeSelected: Boolean,
-    onHome: (() -> Unit)?,
-    onAutomations: (() -> Unit)?,
-    onSettings: () -> Unit,
-) {
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = Spacing.l, vertical = Spacing.s),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
-    ) {
-        // ホーム・自動化の順（マスター指定 2026-11-24 に戻す）。残りの幅を使い、右のアイコンまでを埋める（重みを空白と分け合わない）。
-        // ホームは文字の幅だけ取り、自動化が残りをすべて使う（両方に重みを付けると半分ずつに切られ、
-        // 英語の「Automations」が空きがあっても省略されていた。マスター指摘 2026-11-26）
-        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            if (onHome != null) {
-                val accent = accentContainer()
-                LabeledAction(
-                    R.drawable.ic_huge_home, R.string.panel_home, onHome,
-                    container = if (homeSelected) accent.container else Color.Transparent,
-                    // 文字とアイコンはふつうの文字色（テーマカラーにしない。マスター指定 2026-11-24）。開いているあいだは選択の面
-                    content = if (homeSelected) accent.content else MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.semantics { selected = homeSelected },
-                )
-            }
-            if (onAutomations != null) {
-                LabeledAction(
-                    R.drawable.ic_huge_automation, R.string.sidebar_automations, onAutomations,
-                    container = Color.Transparent,
-                    content = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-            }
-        }
-        IconButton(onClick = onSettings) {
-            Icon(painterResource(R.drawable.ic_huge_settings), contentDescription = stringResource(R.string.sidebar_settings))
-        }
-    }
-}
-
-/** アイコンと文字のボタン（ホーム・自動化）。色はリストで選んだ行の面と同じ色（マスター指定 2026-11-23）。 */
-@Composable
-private fun LabeledAction(icon: Int, label: Int, onClick: () -> Unit, container: Color, content: Color, modifier: Modifier = Modifier) {
-    TextButton(
-        onClick = onClick,
-        colors = ButtonDefaults.textButtonColors(containerColor = container, contentColor = content),
-        contentPadding = ButtonDefaults.TextButtonWithIconContentPadding,
-        modifier = modifier.heightIn(min = Dimens.minTouchTarget),
-    ) {
-        // アイコンは右の設定と同じ大きさ（M3 のアイコンの標準 24dp）、文字は titleMedium の太字（マスター指定 2026-11-24）
-        Icon(painterResource(icon), contentDescription = null)
-        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-        Text(stringResource(label), style = panelActionLabelStyle(), maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-}
 
 /** ホーム・自動化・並べ方の切り替えの文字の大きさ: labelLarge より 1sp 大きくする（マスター指定 2026-11-23）。 */
 private const val PART_LABEL_EXTRA_SP = 1f
 
-/** ホーム・自動化の文字。titleMedium の太字（マスター指定 2026-11-24）。 */
+/** ホーム・自動化・新規セッションの文字。セッションの行と同じ bodyLarge（16sp）の太字（マスター指定 2026-12-05・12-06）。 */
 @Composable
-private fun panelActionLabelStyle(): TextStyle {
-    val base = MaterialTheme.typography.titleMedium
+private fun panelEntryLabelStyle(): TextStyle {
+    val base = MaterialTheme.typography.bodyLarge
     return remember(base) { base.copy(fontWeight = FontWeight.Bold) }
 }
 
@@ -497,51 +480,12 @@ private fun panelPartLabelStyle(): TextStyle {
     }
 }
 
-/** ピン留めしたセッションの行（ホームと同じ形。長押しでピンを外す）。 */
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun PinnedAction(session: SessionSummary, selected: Boolean, onClick: () -> Unit, onUnpin: () -> Unit) {
-    val highlight = selectionHighlight(selected)
-    var menuOpen by remember { mutableStateOf(false) }
-    Box(Modifier.padding(horizontal = PanelItemInset)) {
-        SelectionPill(highlight)
-        ListItem(
-            headlineContent = {
-                Text(
-                    session.title ?: stringResource(R.string.session_untitled),
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            },
-            leadingContent = { Icon(painterResource(R.drawable.ic_huge_pin), contentDescription = null) },
-            trailingContent = { SessionMarks(session) },
-            colors = ListItemDefaults.colors(containerColor = Color.Transparent, headlineColor = highlight.headline),
-            modifier = Modifier.combinedClickable(
-                interactionSource = highlight.interactions,
-                indication = null,
-                onClick = onClick,
-                onLongClick = { menuOpen = true },
-                onLongClickLabel = stringResource(R.string.session_menu_open_label),
-            ),
-        )
-        GlassDropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-            CopySessionInfoItem(session) { menuOpen = false }
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.session_menu_unpin)) },
-                leadingIcon = { Icon(painterResource(R.drawable.ic_huge_pin_off), contentDescription = null) },
-                onClick = { menuOpen = false; onUnpin() },
-            )
-        }
-    }
-}
-
 /**
  * 「+ 新規セッション」の行。セッションの行（CompactSessionRow）と同じ高さ・余白・文字（マスター指定 2026-11-24）。
- * 右端に会話の検索のボタン（[onSearch] が null なら出さない。マスター指定 2026-12-02）。
+ * 右端に [trailing]（チャット・開発の切り替え）。
  */
 @Composable
-private fun NewSessionItem(enabled: Boolean, onClick: () -> Unit, onSearch: (() -> Unit)? = null) {
+private fun NewSessionItem(enabled: Boolean, onClick: () -> Unit, trailing: (@Composable () -> Unit)? = null) {
     val highlight = selectionHighlight(false)
     Row(Modifier.padding(start = PanelItemInset, end = Spacing.s), verticalAlignment = Alignment.CenterVertically) {
     // 押せないあいだは淡くして、押しても何も起きない（つながっていない・エージェントが無い）
@@ -556,21 +500,18 @@ private fun NewSessionItem(enabled: Boolean, onClick: () -> Unit, onSearch: (() 
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Spacing.s),
         ) {
-            Icon(painterResource(R.drawable.ic_huge_plus), contentDescription = null, modifier = Modifier.size(Dimens.smallIcon))
+            // 文字とアイコンは、チャット・開発の切り替えと同じテーマカラー（マスター指定 2026-12-05）
+            Icon(painterResource(R.drawable.ic_huge_plus), contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(Dimens.smallIcon))
             Text(
                 stringResource(R.string.panel_new_session),
-                style = MaterialTheme.typography.bodyMedium,
-                color = highlight.headline,
+                style = panelEntryLabelStyle(),
+                color = MaterialTheme.colorScheme.primary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
     }
-    onSearch?.let { search ->
-        IconButton(onClick = search) {
-            Icon(painterResource(R.drawable.ic_huge_search), contentDescription = stringResource(R.string.panel_search_cd))
-        }
-    }
+    trailing?.invoke()
     }
 }
 
@@ -582,10 +523,10 @@ private class SelectionHighlight(val container: State<Color>, val headline: Colo
 
 /** 行の後ろに敷くピル型の面。押した反応（ripple）も同じ形に収める。文字は切り取らない。 */
 @Composable
-private fun BoxScope.SelectionPill(highlight: SelectionHighlight) {
+private fun BoxScope.SelectionPill(highlight: SelectionHighlight, shape: androidx.compose.ui.graphics.Shape = CircleShape) {
     Box(
         Modifier.matchParentSize()
-            .clip(CircleShape)
+            .clip(shape)
             // 背景は描画の中で読み、フェードのあいだ行を組み立て直さない
             .drawBehind { drawRect(highlight.container.value) }
             .indication(highlight.interactions, ripple()),
@@ -623,6 +564,7 @@ private fun SessionList(
     onRename: (SessionSummary, String) -> Unit,
     onArchive: (SessionSummary, Boolean) -> Unit,
     onDelete: (SessionSummary) -> Unit,
+    onTogglePin: (SessionSummary) -> Unit = {},
     grouping: SessionGrouping = SessionGrouping.UPDATED,
     onCreateWorktree: (SessionSummary, String?, String?, Boolean) -> Unit = { _, _, _, _ -> },
     loadBranches: suspend (SessionSummary) -> jp.miyavi.android.sumahoclaw.core.data.RepoBranches? = { null },
@@ -631,13 +573,17 @@ private fun SessionList(
     var collapsed by rememberSaveable { mutableStateOf(emptyList<String>()) }
     // アーカイブ済みは、ふだん閉じておく（マスター指定 2026-11-24）
     var archivedOpen by rememberSaveable { mutableStateOf(false) }
-    val (active, archived) = remember(state.sessions, state.archived) {
-        // 更新日時の新しい順。ピン留めしたものはホームの下に出すので、ここには出さない（マスター指定 2026-11-23）。
+    val (pinned, active, archived) = remember(state.sessions, state.archived) {
+        // 更新日時の新しい順。ピン留めしたものは一覧の先頭に固定する（チャット・開発のどちらでも。マスター指定 2026-12-05。
+        // 以前はホームの下に別の行で出していた）。
         // チャット ⇔ 開発 は同じ全件の見え方の切り替え（作業フォルダの有無で絞らない。マスター指定 2026-11-24）
-        val unique = state.sessions.distinctBy { it.key }
+        val unique = state.sessions.distinctBy { it.key }.sortedByDescending { it.updatedAt ?: 0 }
         val activeKeys = unique.mapTo(mutableSetOf()) { it.key }
-        unique.filterNot { it.pinned }.sortedByDescending { it.updatedAt ?: 0 } to
-            state.archived.distinctBy { it.key }.filterNot { it.key in activeKeys }
+        Triple(
+            unique.filter { it.pinned },
+            unique.filterNot { it.pinned },
+            state.archived.distinctBy { it.key }.filterNot { it.key in activeKeys },
+        )
     }
     when {
         state.loading && state.sessions.isEmpty() && state.archived.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -657,6 +603,23 @@ private fun SessionList(
         }
         else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = contentPadding) {
             // ふだんはアクティブなセッションだけを並べ、見出しは付けない。アーカイブ済みは末尾の閉じた見出しの中（マスター指定 2026-11-24）
+            // ピン留めは先頭に固定し、今の見え方（チャット・開発）の行で出す（マスター指定 2026-12-05）
+            items(pinned, key = { "session:${it.key}" }) { session ->
+                SessionItem(
+                    session = session,
+                    selected = session.key == selectedSessionKey,
+                    timeLabel = session.updatedAt?.let(timeLabel),
+                    onClick = { onSelect(session) },
+                    onRename = { onRename(session, it) },
+                    onArchive = { onArchive(session, !session.archived) },
+                    onDelete = { onDelete(session) },
+                    onPin = { onTogglePin(session) },
+                    onCreateWorktree = { name, base, fork -> onCreateWorktree(session, name, base, fork) },
+                    loadBranches = loadBranches,
+                    development = grouping == SessionGrouping.FOLDER,
+                    modifier = motionItem(),
+                )
+            }
             if (grouping == SessionGrouping.FOLDER) {
                 // 開発: ワークツリーの無いプロジェクトは 1 行、ワークツリーがあれば元のセッションの下に枝でぶら下げる
                 // （親子関係を見せる。マスター指定 2026-11-24）。元のセッションが無ければプロジェクトの見出しを親にする
@@ -684,6 +647,7 @@ private fun SessionList(
                                     onRename = { onRename(session, it) },
                                     onArchive = { onArchive(session, !session.archived) },
                                     onDelete = { onDelete(session) },
+                                    onPin = { onTogglePin(session) },
                                     onCreateWorktree = { name, base, fork -> onCreateWorktree(session, name, base, fork) },
                                     loadBranches = loadBranches,
                                     tree = row.tree,
@@ -704,6 +668,7 @@ private fun SessionList(
                         onRename = { onRename(session, it) },
                         onArchive = { onArchive(session, !session.archived) },
                         onDelete = { onDelete(session) },
+                        onPin = { onTogglePin(session) },
                         onCreateWorktree = { name, base, fork -> onCreateWorktree(session, name, base, fork) },
                             loadBranches = loadBranches,
                         modifier = motionItem(),
@@ -730,10 +695,68 @@ private fun SessionList(
                         onRename = { onRename(session, it) },
                         onArchive = { onArchive(session, !session.archived) },
                         onDelete = { onDelete(session) },
+                        onPin = { onTogglePin(session) },
                         modifier = motionItem(),
                     )
                 }
             }
+        }
+    }
+}
+
+/**
+ * 操作の行の半分の幅の行（ホーム・自動化）。アイコン・名前・右に [trailing]（ホームは時刻と印、自動化は件数）を 1 行で。
+ * 高さ・余白・文字はセッションの 1 行の行と同じ。[menu] があれば長押しで出す（ホームは「セッション情報をコピー」だけ。マスター指定 2026-12-05）。
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun PanelShortcutItem(
+    icon: Int,
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    menu: (@Composable (dismiss: () -> Unit) -> Unit)? = null,
+    trailing: @Composable RowScope.() -> Unit = {},
+) {
+    val highlight = selectionHighlight(selected)
+    var menuOpen by remember { mutableStateOf(false) }
+    // 角丸 8dp（shapes.small）の枠で囲み、一覧の行と分ける。中は透かし、縁だけ 1dp の線。
+    // 線は中立の outlineVariant を 40% に薄めたもの（テーマカラーは操作と今いる場所だけに絞る。AGENTS.md 2.2。マスター承認 2026-12-05。以前は primary）
+    val shape = MaterialTheme.shapes.small
+    Box(modifier.border(Dimens.panelEntryBorder, MaterialTheme.colorScheme.outlineVariant.copy(alpha = ShortcutBorderAlpha), shape)) {
+        SelectionPill(highlight, shape)
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = Dimens.minTouchTarget)
+                .combinedClickable(
+                    interactionSource = highlight.interactions,
+                    indication = null,
+                    onClick = onClick,
+                    onLongClick = menu?.let { { menuOpen = true } },
+                    onLongClickLabel = menu?.let { stringResource(R.string.session_menu_open_label) },
+                )
+                .padding(horizontal = Spacing.m, vertical = Spacing.s),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+        ) {
+            Icon(painterResource(icon), contentDescription = null, tint = highlight.headline, modifier = Modifier.size(Dimens.smallIcon))
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+                Text(
+                    label,
+                    // ホーム・自動化・新規セッションは行き先と操作の見出しなので太字（セッションの名前は太字にしない。マスター指定 2026-12-05）
+                    style = panelEntryLabelStyle(),
+                    color = highlight.headline,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+            }
+            trailing()
+        }
+        if (menu != null) {
+            GlassDropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) { menu { menuOpen = false } }
         }
     }
 }
@@ -749,6 +772,7 @@ private fun SessionItem(
     onArchive: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
+    onPin: (() -> Unit)? = null,
     onCreateWorktree: ((String?, String?, Boolean) -> Unit)? = null,
     loadBranches: suspend (SessionSummary) -> jp.miyavi.android.sumahoclaw.core.data.RepoBranches? = { null },
     /** 開発のときの枝の形（null なら通常の行）。 */
@@ -794,7 +818,7 @@ private fun SessionItem(
                 CompactSessionRow(session, development, title, timeLabel, highlight, menuLabel, onClick, child = true) { menuOpen = true }
                 SessionMenu(session, menuOpen, onDismiss = { menuOpen = false }, onRename = { renaming = true },
                     onWorktree = if (onCreateWorktree != null) ({ worktree = true }) else null,
-                    onArchive = onArchive, onDelete = { confirmDelete = true })
+                    onArchive = onArchive, onDelete = { confirmDelete = true }, onPin = onPin)
             }
         }
     } else Box(modifier.padding(horizontal = PanelItemInset)) {
@@ -802,7 +826,7 @@ private fun SessionItem(
         CompactSessionRow(session, development, title, timeLabel, highlight, menuLabel, onClick) { menuOpen = true }
         SessionMenu(session, menuOpen, onDismiss = { menuOpen = false }, onRename = { renaming = true },
             onWorktree = if (onCreateWorktree != null) ({ worktree = true }) else null,
-            onArchive = onArchive, onDelete = { confirmDelete = true })
+            onArchive = onArchive, onDelete = { confirmDelete = true }, onPin = onPin)
     }
     // ワークツリーのセッションは、何が起きるかを説明してから選んでもらう（マスター指定 2026-11-24）
     if (confirmDelete && session.worktreeBranch != null) {
@@ -853,6 +877,8 @@ private fun CompactSessionRow(
     onClick: () -> Unit,
     /** 親（元のセッション）の下にぶら下がる行か。リポジトリは親で分かるので、名前の下に出さない。 */
     child: Boolean = false,
+    /** 時刻の左の印（無ければ、ピン留めならピン）。 */
+    marker: SessionMarker? = if (session.pinned) SessionMarker.PINNED else null,
     onLongClick: () -> Unit,
 ) {
     // 2 行目: ワークツリーはそのブランチ、ほかは作業フォルダの今のブランチ（Git でなければ出さない）。変更量は作業フォルダの未コミットの分
@@ -862,6 +888,8 @@ private fun CompactSessionRow(
     else session.worktreeBranch?.let { it.removePrefix(prefix).ifEmpty { it } } ?: folder?.let { LocalHeadBranches.current[it] }
     val diff = if (!development) null else folder?.let { LocalFolderDiffs.current[it] }
     val twoLines = branch != null || diff != null
+    // 名前の大きさ: チャットは 16sp（bodyLarge）、開発は 2 行目があるので 14sp（bodyMedium）（マスター指定 2026-12-06）
+    val titleStyle = if (development) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge
     Box {
         SelectionPill(highlight)
         Row(
@@ -887,13 +915,18 @@ private fun CompactSessionRow(
                 val selectedColor = highlight.headline.takeIf { it != MaterialTheme.colorScheme.onSurface }
                 val metaColor = selectedColor ?: MaterialTheme.colorScheme.onSurfaceVariant
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                    Text(
-                        title,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = highlight.headline,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    // ピン留めの印は名前の前（マスター指定 2026-12-06）
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                        marker?.let { Icon(painterResource(it.icon), contentDescription = stringResource(it.description), tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(Dimens.smallIcon)) }
+                        Text(
+                            title,
+                            style = titleStyle,
+                            color = highlight.headline,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                    }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                         repo?.let {
                             Text(
@@ -909,25 +942,37 @@ private fun CompactSessionRow(
                         diff?.let { DiffTotalsText(it, selectedColor) }
                     }
                 }
-                timeLabel?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = metaColor, maxLines = 1) }
+                TrailingTime(timeLabel, metaColor)
                 SessionMarks(session)
             } else {
-                // 1 行: 左にセッション名、右に時刻
-                Text(
-                    title,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = highlight.headline,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                timeLabel?.let {
-                    Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                // 1 行: 左にセッション名（前にピン留めの印）、右に時刻と実行中・未読の印（マスター指定 2026-12-06）
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                    marker?.let { Icon(painterResource(it.icon), contentDescription = stringResource(it.description), tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(Dimens.smallIcon)) }
+                    Text(
+                        title,
+                        style = titleStyle,
+                        color = highlight.headline,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
                 }
+                TrailingTime(timeLabel, MaterialTheme.colorScheme.onSurfaceVariant)
                 SessionMarks(session)
             }
         }
     }
+}
+
+/** 行の右の時刻（その右に実行中・未読の印を置く。ピン留めの印は名前の前。マスター指定 2026-12-06）。 */
+@Composable
+private fun TrailingTime(timeLabel: String?, color: Color) {
+    timeLabel?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = color, maxLines = 1) }
+}
+
+/** 行の時刻の左に添える印（ピン留め）。 */
+private enum class SessionMarker(val icon: Int, val description: Int) {
+    PINNED(R.drawable.ic_huge_pin, R.string.session_pinned_cd),
 }
 
 /** セッションの変更量を読む（会話の画面が渡す。ワークツリーの削除の確認で使う）。 */
@@ -935,6 +980,12 @@ val LocalDiffLoader = androidx.compose.runtime.staticCompositionLocalOf<suspend 
 
 /** 作業フォルダごとの未コミットの変更量（会話の画面が渡す）。 */
 val LocalFolderDiffs = androidx.compose.runtime.compositionLocalOf<Map<String, jp.miyavi.android.sumahoclaw.core.data.DiffTotals>> { emptyMap() }
+
+/** エージェントごとの自動化の件数（会話の画面が渡す）。 */
+val LocalAutomationCounts = androidx.compose.runtime.compositionLocalOf<Map<String, Int>> { emptyMap() }
+
+/** 自動化の件数を数え直す（会話の画面が渡す。パネルを開いたとき・エージェントを替えたときに呼ぶ）。 */
+val LocalAutomationCountLoader = androidx.compose.runtime.staticCompositionLocalOf<(String) -> Unit> { {} }
 
 /** 作業フォルダごとの今のブランチ（会話の画面が渡す）。 */
 val LocalHeadBranches = androidx.compose.runtime.compositionLocalOf<Map<String, String>> { emptyMap() }
@@ -975,7 +1026,8 @@ private fun SessionMarks(session: SessionSummary) {
             val cd = stringResource(R.string.session_unread_cd)
             Box(Modifier.size(Dimens.unreadDot).background(MaterialTheme.colorScheme.primary, CircleShape).semantics { contentDescription = cd })
         }
-        else -> Spacer(Modifier.size(Dimens.unreadDot))
+        // 印が無いときは場所を取らず、時刻を右端にそろえる（マスター指定 2026-12-05。以前は点の分を空けていた）
+        else -> Unit
     }
 }
 
@@ -1031,12 +1083,12 @@ internal fun groupByFolder(sessions: List<SessionSummary>): List<Pair<String?, L
 
 /** 履歴の見え方の切り替え（チャット = 更新日時の順の一覧、開発 = プロジェクトごと。押すたびに入れ替わる小さなボタン）。 */
 @Composable
-private fun GroupingToggle(grouping: SessionGrouping, onChange: (SessionGrouping) -> Unit) {
+private fun GroupingToggle(grouping: SessionGrouping, modifier: Modifier = Modifier, onChange: (SessionGrouping) -> Unit) {
     TextButton(
         onClick = { onChange(if (grouping == SessionGrouping.UPDATED) SessionGrouping.FOLDER else SessionGrouping.UPDATED) },
         // 会話の送信ボタン（FilledIconButton の面）と同じ濃いテーマカラー（マスター指定 2026-11-24。以前は選んだ行の面の色で薄かった）
         colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.primary),
-        modifier = Modifier.heightIn(min = Dimens.compactTouchTarget),
+        modifier = modifier.heightIn(min = Dimens.compactTouchTarget),
     ) {
         Icon(
             painterResource(if (grouping == SessionGrouping.FOLDER) R.drawable.ic_huge_source_code else R.drawable.ic_huge_ai_chat),
@@ -1166,7 +1218,7 @@ private fun CopySessionInfoItem(session: SessionSummary, onDismiss: () -> Unit) 
     )
 }
 
-/** セッションの長押しメニュー（情報をコピー・名前を変更・ワークツリーで分岐・アーカイブ・削除）。 */
+/** セッションの長押しメニュー（ピン留め・情報をコピー・名前を変更・ワークツリーで分岐・アーカイブ・削除）。 */
 @Composable
 private fun SessionMenu(
     session: SessionSummary,
@@ -1176,8 +1228,17 @@ private fun SessionMenu(
     onWorktree: (() -> Unit)?,
     onArchive: () -> Unit,
     onDelete: () -> Unit,
+    onPin: (() -> Unit)? = null,
 ) {
     GlassDropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        // 先頭にピン留め・ピン留めを外す（アーカイブ済みには出さない。マスター指定 2026-12-05）
+        if (onPin != null && !session.archived) {
+            DropdownMenuItem(
+                text = { Text(stringResource(if (session.pinned) R.string.session_menu_unpin else R.string.session_menu_pin)) },
+                leadingIcon = { Icon(painterResource(if (session.pinned) R.drawable.ic_huge_pin_off else R.drawable.ic_huge_pin), contentDescription = null) },
+                onClick = { onDismiss(); onPin() },
+            )
+        }
         CopySessionInfoItem(session, onDismiss)
         DropdownMenuItem(
             text = { Text(stringResource(R.string.session_menu_rename)) },
@@ -1207,6 +1268,24 @@ private fun SessionMenu(
 
 /** 看板の画像を、画面の透かす元に重ねる順（ガラスのボタンが画像を透かすように）。 */
 private const val HERO_HAZE_Z = 1f
+
+/**
+ * 名前の行から下を、看板の下端へ向けて上にずらす量（看板の溶けている所に名前を載せる。ずらした分だけ看板に重なる）。
+ * マスター指定（2026-12-05。32dp・26dp・12dp では上がりすぎた）。
+ */
+private val HeroOverlap = Spacing.s
+
+/** 上へ [overlap] だけずらして置き、その分だけ高く測る（下の端は親のまま。前の部品の下端に重ねる）。 */
+private fun Modifier.overlapTop(overlap: androidx.compose.ui.unit.Dp): Modifier = layout { measurable, constraints ->
+    val extra = overlap.roundToPx()
+    val placeable = measurable.measure(
+        constraints.copy(
+            minHeight = (constraints.minHeight + extra).coerceAtMost(androidx.compose.ui.unit.Constraints.Infinity),
+            maxHeight = if (constraints.hasBoundedHeight) constraints.maxHeight + extra else constraints.maxHeight,
+        ),
+    )
+    layout(placeable.width, (placeable.height - extra).coerceAtLeast(0)) { placeable.place(0, -extra) }
+}
 
 /** 親の大きさに合わせたうえで、上へ [overhang] だけはみ出して描く（大きさは親のまま）。 */
 private fun Modifier.overhangTop(overhang: androidx.compose.ui.unit.Dp): Modifier = layout { measurable, constraints ->

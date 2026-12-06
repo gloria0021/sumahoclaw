@@ -49,6 +49,10 @@ object Dimens {
     val listLeading = 40.dp
     /** 応答の下の操作（返信・コピー）の小さめのアイコン。 */
     val smallIcon = 18.dp
+    /** 見出しの横の小さな操作のアイコン（サイドパネルのエージェント名の横の編集。標準の 24dp より一回り小さい）。 */
+    val inlineActionIcon = 20.dp
+    /** サイドパネルのホーム・自動化の枠の線の太さ。 */
+    val panelEntryBorder = 1.dp
     /** 設定のメニューの最大幅。 */
     val settingMenuMaxWidth = 320.dp
     /** 設定のメニューの最大の高さ（超えるとメニューの中でスクロール）。 */
@@ -107,6 +111,8 @@ object Dimens {
     val imageChoiceHeight = 72.dp
     /** サイドパネルの頭の看板の高さ（ステータスバーの下から）。 */
     val agentHeroHeight = 180.dp
+    /** バーチャルオフィスの看板の下端を背景へ溶かす高さ（部屋を広く残すため、顔の看板より短い）。 */
+    val officeFadeHeight = 64.dp
     /** Gateway につながっていないときに会話の画面の真ん中に出すマスコットの大きさ。 */
     val offlineMascot = 96.dp
     /** Git の履歴のグラフの 1 列の幅・コミットの点の半径・線の太さ。 */

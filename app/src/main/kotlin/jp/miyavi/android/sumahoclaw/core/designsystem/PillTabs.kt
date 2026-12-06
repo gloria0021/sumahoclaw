@@ -108,13 +108,15 @@ fun <T> PillTabs(
                         ) { onSelect(tab) }
                         .semantics { contentDescription = label(tab) }
                         .heightIn(min = Dimens.minTouchTarget)
-                        .padding(indicatorPadding)
-                        .clip(CircleShape)
-                        .indication(interactions, ripple())
-                        .padding(horizontal = tabHorizontalPadding, vertical = Spacing.s),
+                        .padding(indicatorPadding),
                     contentAlignment = Alignment.Center,
                 ) {
-                    CompositionLocalProvider(LocalContentColor provides contentColor) { content(tab) }
+                    // 中身は切り取らない（エージェントのタブの未読のバッジが、タブの丸い端からはみ出しても欠けないように。2026-12-06）。
+                    // 押した反応だけをタブの形に収める
+                    Box(Modifier.padding(horizontal = tabHorizontalPadding, vertical = Spacing.s), contentAlignment = Alignment.Center) {
+                        CompositionLocalProvider(LocalContentColor provides contentColor) { content(tab) }
+                    }
+                    Box(Modifier.matchParentSize().clip(CircleShape).indication(interactions, ripple()))
                 }
             }
         }

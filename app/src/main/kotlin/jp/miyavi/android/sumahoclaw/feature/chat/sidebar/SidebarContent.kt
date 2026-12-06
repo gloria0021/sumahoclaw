@@ -72,7 +72,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.ui.semantics.selected
@@ -457,21 +456,8 @@ fun SidePanel(
                             ) { id ->
                                 // サイドパネルのタブのアイコンは大きめ（ふつうのアイコンの 2 倍）
                                 val selectedTab = id == (currentAgent?.id ?: agents.first().id)
-                                BadgedBox(
-                                    badge = {
-                                        val count = unreadCounts[id]
-                                        if (count != null) {
-                                            val cd = androidx.compose.ui.res.pluralStringResource(R.plurals.agent_unread_cd, count, count)
-                                            Badge(
-                                                containerColor = MaterialTheme.colorScheme.primary,
-                                                contentColor = MaterialTheme.colorScheme.onPrimary,
-                                                modifier = Modifier.clearAndSetSemantics { contentDescription = cd },
-                                            ) {
-                                                Text(if (count > UNREAD_BADGE_MAX) stringResource(R.string.agent_unread_overflow, UNREAD_BADGE_MAX) else count.toString())
-                                            }
-                                        }
-                                    },
-                                ) {
+                                // 未読のバッジは顔の右上の角に重ねる（顔の外へ出すと、ガラスのピルの丸い端で欠ける。2026-12-06）
+                                Box {
                                     AgentAvatar(
                                         agentsById.getValue(id),
                                         size = Dimens.avatarLarge,
@@ -479,6 +465,21 @@ fun SidePanel(
                                         ringOutside = true,
                                         dimmed = !selectedTab,
                                     )
+                                    unreadCounts[id]?.let { count ->
+                                            val cd = androidx.compose.ui.res.pluralStringResource(R.plurals.agent_unread_cd, count, count)
+                                            Badge(
+                                                containerColor = MaterialTheme.colorScheme.primary,
+                                                contentColor = MaterialTheme.colorScheme.onPrimary,
+                                                // M3 の標準より一回り大きく（顔が大きいタブなので。マスター指定 2026-12-06）。
+                                                // 描くときだけ拡大し、配置は組み直さない
+                                                modifier = Modifier
+                                                    .align(Alignment.TopEnd)
+                                                    .graphicsLayer { scaleX = UNREAD_BADGE_SCALE; scaleY = UNREAD_BADGE_SCALE }
+                                                    .clearAndSetSemantics { contentDescription = cd },
+                                            ) {
+                                                Text(if (count > UNREAD_BADGE_MAX) stringResource(R.string.agent_unread_overflow, UNREAD_BADGE_MAX) else count.toString())
+                                            }
+                                    }
                                 }
                             }
                         }
@@ -1012,6 +1013,9 @@ val LocalFolderDiffs = androidx.compose.runtime.compositionLocalOf<Map<String, j
 
 /** タブの未読のバッジに出す最大の数（超えたら「99+」）。 */
 private const val UNREAD_BADGE_MAX = 99
+
+/** タブの未読のバッジの拡大率（M3 の標準の大きさに対して。マスター指定 2026-12-06）。 */
+private const val UNREAD_BADGE_SCALE = 1.2f
 
 /** 自動化を実行中のエージェント（会話の画面が渡す。一覧には出さず、作業中の印にだけ使う）。 */
 val LocalAutomationBusy = androidx.compose.runtime.compositionLocalOf<Set<String>> { emptySet() }

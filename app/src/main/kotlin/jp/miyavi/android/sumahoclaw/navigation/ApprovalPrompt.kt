@@ -65,8 +65,11 @@ internal fun ApprovalPrompt(repository: ApprovalsRepository, sessions: SessionsR
             val scope = rememberCoroutineScope()
             val agent = agents.agents.firstOrNull { it.id == approval.agentId }
             val agentName = agent?.name ?: approval.agentId
+            val haptics = jp.miyavi.android.sumahoclaw.core.designsystem.LocalAppHaptics.current
             fun decide(decision: ApprovalDecision) {
                 if (busy) return
+                // 決めた瞬間に指へ返す。送れなかったら失敗の感触を重ねる（AGENTS.md 2.12）
+                if (decision == ApprovalDecision.DENY) haptics.deny() else haptics.approve()
                 failed = false
                 busy = true
                 scope.launch {
@@ -74,10 +77,12 @@ internal fun ApprovalPrompt(repository: ApprovalsRepository, sessions: SessionsR
                         repository.resolve(approval, decision)
                     } catch (_: TimeoutCancellationException) {
                         failed = true
+                        haptics.failure()
                     } catch (error: CancellationException) {
                         throw error
                     } catch (_: Exception) {
                         failed = true
+                        haptics.failure()
                     } finally {
                         busy = false
                     }

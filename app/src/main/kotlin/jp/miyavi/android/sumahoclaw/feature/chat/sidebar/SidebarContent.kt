@@ -754,6 +754,7 @@ private fun PanelShortcutItem(
     // 角丸 8dp（shapes.small）の枠で囲み、一覧の行と分ける。中は透かし、縁だけ 1dp の線。
     // 線は中立の outlineVariant を 40% に薄めたもの（テーマカラーは操作と今いる場所だけに絞る。AGENTS.md 2.2。マスター承認 2026-12-05。以前は primary）
     val shape = MaterialTheme.shapes.small
+    val haptics = jp.miyavi.android.sumahoclaw.core.designsystem.LocalAppHaptics.current
     Box(modifier.border(Dimens.panelEntryBorder, MaterialTheme.colorScheme.outlineVariant.copy(alpha = ShortcutBorderAlpha), shape)) {
         SelectionPill(highlight, shape)
         Row(
@@ -764,8 +765,10 @@ private fun PanelShortcutItem(
                     interactionSource = highlight.interactions,
                     indication = null,
                     onClick = onClick,
-                    onLongClick = menu?.let { { menuOpen = true } },
+                    onLongClick = menu?.let { { haptics.longPress(); menuOpen = true } },
                     onLongClickLabel = menu?.let { stringResource(R.string.session_menu_open_label) },
+                    // 長押しの触覚は設定に従わせる（AGENTS.md 2.12）
+                    hapticFeedbackEnabled = false,
                 )
                 .padding(horizontal = Spacing.m, vertical = Spacing.s),
             verticalAlignment = Alignment.CenterVertically,
@@ -920,6 +923,7 @@ private fun CompactSessionRow(
     val twoLines = branch != null || diff != null
     // 名前の大きさ: チャットは 16sp（bodyLarge）、開発は 2 行目があるので 14sp（bodyMedium）（マスター指定 2026-12-06）
     val titleStyle = if (development) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge
+    val haptics = jp.miyavi.android.sumahoclaw.core.designsystem.LocalAppHaptics.current
     Box {
         SelectionPill(highlight)
         Row(
@@ -931,8 +935,10 @@ private fun CompactSessionRow(
                     interactionSource = highlight.interactions,
                     indication = null,
                     onClick = onClick,
-                    onLongClick = onLongClick,
+                    onLongClick = { haptics.longPress(); onLongClick() },
                     onLongClickLabel = menuLabel,
+                    // 長押しの触覚は設定に従わせる（AGENTS.md 2.12）
+                    hapticFeedbackEnabled = false,
                 )
                 .padding(horizontal = Spacing.m, vertical = if (twoLines) Spacing.m else Spacing.s),
             verticalAlignment = Alignment.CenterVertically,
@@ -1123,8 +1129,13 @@ internal fun groupByFolder(sessions: List<SessionSummary>): List<Pair<String?, L
 /** 履歴の見え方の切り替え（チャット = 更新日時の順の一覧、開発 = プロジェクトごと。押すたびに入れ替わる小さなボタン）。 */
 @Composable
 private fun GroupingToggle(grouping: SessionGrouping, modifier: Modifier = Modifier, onChange: (SessionGrouping) -> Unit) {
+    // チャット ⇔ 開発 は 2 つを選ぶ切り替え（AGENTS.md 2.12）
+    val haptics = jp.miyavi.android.sumahoclaw.core.designsystem.LocalAppHaptics.current
     TextButton(
-        onClick = { onChange(if (grouping == SessionGrouping.UPDATED) SessionGrouping.FOLDER else SessionGrouping.UPDATED) },
+        onClick = {
+            haptics.select()
+            onChange(if (grouping == SessionGrouping.UPDATED) SessionGrouping.FOLDER else SessionGrouping.UPDATED)
+        },
         // 会話の送信ボタン（FilledIconButton の面）と同じ濃いテーマカラー（マスター指定 2026-11-24。以前は選んだ行の面の色で薄かった）
         colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.primary),
         modifier = modifier.heightIn(min = Dimens.compactTouchTarget),

@@ -62,6 +62,36 @@ data class NotificationSettings(
     val notifyAutomationFailures: Boolean = true,
 )
 
+/**
+ * 触感フィードバックの種類（設定 → 機能 → 触感フィードバック。AGENTS.md 2.12）。並びは設定の画面の順。
+ * 名前は保存に使うので変えない。
+ */
+enum class HapticKind {
+    /** 指で引いて「離せば決まる」境目を越えた（サイドパネルの開け閉め）。 */
+    GESTURE,
+    /** 段にはまった（段のあるスライダー、高速スクロールの吹き出しの見出し）。 */
+    DETENT,
+    /** スイッチと 1 つを選ぶ切り替え。 */
+    TOGGLE,
+    /** 長押しでメニューが開いた。 */
+    LONG_PRESS,
+    /** 承認の確認で承認した・拒否した。 */
+    APPROVAL,
+    /** 送って待っているあいだに応答が終わった。 */
+    REPLY_DONE,
+    /** 操作が失敗した（送れない・保存できない）。 */
+    FAILURE,
+}
+
+/** 触感フィードバックの設定。既定はすべてオン（マスター指定 2026-12-06）。 */
+data class HapticSettings(
+    val enabled: Boolean = true,
+    /** 切った種類（既定は空 = すべて鳴らす。種類が増えても既定でオンになるよう、オフの側を持つ）。 */
+    val off: Set<HapticKind> = emptySet(),
+) {
+    fun allows(kind: HapticKind): Boolean = enabled && kind !in off
+}
+
 /** バーチャルオフィスの昼・夜（spec 009）。自動はアプリの外観に合わせる。 */
 enum class OfficeTheme { AUTO, DAY, NIGHT }
 
@@ -210,6 +240,21 @@ class SettingsStore(context: Context) {
         p[HIDDEN_USAGE_PROVIDERS] = if (shown) current - provider.name else current + provider.name
     }
 
+    /** 触感フィードバック（設定 → 機能）。 */
+    val haptics: Flow<HapticSettings> = store.data.map { p ->
+        HapticSettings(
+            enabled = p[HAPTICS_ENABLED] ?: true,
+            off = p[HAPTICS_OFF].orEmpty().mapNotNull { name -> HapticKind.entries.firstOrNull { it.name == name } }.toSet(),
+        )
+    }.distinctUntilChanged()
+
+    suspend fun setHapticsEnabled(v: Boolean) = store.edit { it[HAPTICS_ENABLED] = v }
+
+    suspend fun setHapticKind(kind: HapticKind, on: Boolean) = store.edit { p ->
+        val current = p[HAPTICS_OFF].orEmpty()
+        p[HAPTICS_OFF] = if (on) current - kind.name else current + kind.name
+    }
+
     /** バーチャルオフィス（実験機能。spec 009）。既定はオフ（電池を使うため）。 */
     val virtualOffice: Flow<Boolean> = store.data.map { it[VIRTUAL_OFFICE] ?: false }.distinctUntilChanged()
 
@@ -296,6 +341,8 @@ class SettingsStore(context: Context) {
         val HIDDEN_USAGE_PROVIDERS = stringSetPreferencesKey("hidden_usage_providers")
         val OFFICE_THEME = stringPreferencesKey("office_theme")
         val OFFICE_AVATARS = stringPreferencesKey("office_avatars")
+        val HAPTICS_ENABLED = booleanPreferencesKey("haptics_enabled")
+        val HAPTICS_OFF = stringSetPreferencesKey("haptics_off")
     }
 }
 

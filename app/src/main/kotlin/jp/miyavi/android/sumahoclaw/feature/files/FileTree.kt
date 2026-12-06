@@ -133,6 +133,7 @@ internal fun FileTree(
 @Composable
 private fun androidx.compose.foundation.lazy.LazyItemScope.BlankArea(onAction: (TreeAction) -> Unit) {
     var menu by remember { mutableStateOf(false) }
+    val haptics = jp.miyavi.android.sumahoclaw.core.designsystem.LocalAppHaptics.current
     Box(
         Modifier
             .fillMaxWidth()
@@ -141,8 +142,10 @@ private fun androidx.compose.foundation.lazy.LazyItemScope.BlankArea(onAction: (
                 interactionSource = null,
                 indication = null,
                 onClick = {},
-                onLongClick = { menu = true },
+                onLongClick = { haptics.longPress(); menu = true },
                 onLongClickLabel = stringResource(R.string.files_menu_open_label),
+                // 長押しの触覚は設定に従わせる（AGENTS.md 2.12）
+                hapticFeedbackEnabled = false,
             ),
     ) {
         GlassDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -172,6 +175,7 @@ private fun TreeItem(
     val accent = accentContainer()
     val colors = MaterialTheme.colorScheme
     val hasMenu = canModify || !entry.isDirectory
+    val haptics = jp.miyavi.android.sumahoclaw.core.designsystem.LocalAppHaptics.current
     Box(modifier.fillMaxWidth().padding(horizontal = Spacing.m)) {
         Row(
             Modifier
@@ -181,8 +185,10 @@ private fun TreeItem(
                 .then(if (selected) Modifier.background(accent.container) else Modifier)
                 .combinedClickable(
                     onClick = onClick,
-                    onLongClick = if (hasMenu) ({ menu = true }) else null,
+                    onLongClick = if (hasMenu) ({ haptics.longPress(); menu = true }) else null,
                     onLongClickLabel = if (hasMenu) stringResource(R.string.files_menu_open_label) else null,
+                    // 長押しの触覚は設定に従わせる（AGENTS.md 2.12）
+                    hapticFeedbackEnabled = false,
                 )
                 .padding(start = Spacing.m + Spacing.l * indentLevel(row.depth), end = Spacing.m),
             verticalAlignment = Alignment.CenterVertically,

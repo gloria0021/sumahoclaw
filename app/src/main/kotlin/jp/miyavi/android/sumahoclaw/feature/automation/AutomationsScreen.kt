@@ -136,7 +136,7 @@ private fun AutomationRow(job: Automation, onOpen: () -> Unit, onToggle: (Boolea
         },
         trailingContent = {
             val toggleLabel = stringResource(R.string.automation_toggle_cd, job.name)
-            Switch(checked = job.enabled, onCheckedChange = onToggle, modifier = Modifier.semantics { contentDescription = toggleLabel })
+            Switch(checked = job.enabled, onCheckedChange = jp.miyavi.android.sumahoclaw.core.designsystem.withToggleHaptics(onToggle), modifier = Modifier.semantics { contentDescription = toggleLabel })
         },
     )
 }

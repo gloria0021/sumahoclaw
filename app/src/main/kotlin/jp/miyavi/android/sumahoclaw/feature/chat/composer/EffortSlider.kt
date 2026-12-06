@@ -103,6 +103,7 @@ internal fun EffortSlider(
     val current = choices.levels[index]
     val title = stringResource(R.string.chat_setting_effort)
     val active = enabled && last > 0
+    val detent = jp.miyavi.android.sumahoclaw.core.designsystem.rememberDetentFeedback(index)
     // 細い標準のスライダー（設定の屈折率と同じ）。今の段階はスライダーの上に書く（マスター指定 2026-12-02）
     Column(modifier) {
         Row(
@@ -129,7 +130,9 @@ internal fun EffortSlider(
         Slider(
             value = index.toFloat(),
             onValueChange = { value ->
-                val id = choices.levels[value.roundToInt().coerceIn(0, last)].id
+                val step = value.roundToInt().coerceIn(0, last)
+                detent.onValue(step)
+                val id = choices.levels[step].id
                 if (id != selection) {
                     selection = id
                     dirty = true

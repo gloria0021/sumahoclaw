@@ -60,6 +60,7 @@ private fun <T> ConnectedChoiceRowOf(
     minHeight: Dp,
     content: @Composable (T) -> Unit,
 ) {
+    val haptics = LocalAppHaptics.current
     Row(
         modifier.selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
@@ -67,7 +68,10 @@ private fun <T> ConnectedChoiceRowOf(
         options.forEachIndexed { index, option ->
             ToggleButton(
                 checked = option == selected,
-                onCheckedChange = { onSelect(option) },
+                onCheckedChange = {
+                    if (option != selected) haptics.select()
+                    onSelect(option)
+                },
                 shapes = when (index) {
                     0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
                     options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()

@@ -367,7 +367,7 @@ private fun SkillRow(
         trailingContent = if (skill.state != null) {
             {
                 val toggleLabel = stringResource(R.string.skill_toggle_cd, skill.name)
-                Switch(checked = enabled, onCheckedChange = onToggle, modifier = Modifier.semantics { contentDescription = toggleLabel })
+                Switch(checked = enabled, onCheckedChange = jp.miyavi.android.sumahoclaw.core.designsystem.withToggleHaptics(onToggle), modifier = Modifier.semantics { contentDescription = toggleLabel })
             }
         } else null,
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),

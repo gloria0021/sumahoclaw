@@ -109,6 +109,8 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.res.painterResource
@@ -205,8 +207,14 @@ internal fun ChatScreen(
         viewModel.setVisible(true)
         onPauseOrDispose { viewModel.setVisible(false) }
     }
-    LaunchedEffect(viewModel) {
+    val haptics = jp.miyavi.android.sumahoclaw.core.designsystem.LocalAppHaptics.current
+    LaunchedEffect(viewModel, haptics) {
         viewModel.events.collect { event ->
+            // 自分の操作が失敗したら、知らせと同時に指へも返す（AGENTS.md 2.12）
+            when (event) {
+                ChatEvent.SendFailed, is ChatEvent.SettingFailed, is ChatEvent.Error, ChatEvent.AttachmentTooLarge -> haptics.failure()
+                else -> Unit
+            }
             when (event) {
                 ChatEvent.SendFailed -> if (snackbar.showSnackbar(sendFailed, retry, duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) viewModel.send()
                 // 長い貼り付けを添付にした。すぐ文字に戻せるようにする（マスター指定 2026-11-26）
@@ -633,6 +641,18 @@ fun ChatContent(
         val panelFloatPx = with(density) { PANEL_FLOAT.toPx() }
         // パネルの幅（全画面のパネルなので窓の幅）。中身を浮かせる割合に使う
         val drawerWidthPx = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.width.toFloat()
+        // 指で引いて「離せば開く・閉じる」位置（真ん中。引き出しは近い方へ戻る）を越えた瞬間に 1 回鳴らす（AGENTS.md 2.12）。
+        // 開き切ったとき・会話の側を押して閉じたとき・初回の案内で自動で動くときは鳴らさない（動きの最中は指で引いていない）
+        val haptics = jp.miyavi.android.sumahoclaw.core.designsystem.LocalAppHaptics.current
+        LaunchedEffect(drawerState, drawerWidthPx, haptics) {
+            if (drawerWidthPx <= 0f) return@LaunchedEffect
+            snapshotFlow { drawerState.currentOffset }
+                .filter { !it.isNaN() }
+                .map { it > -drawerWidthPx / 2f }
+                .distinctUntilChanged()
+                .drop(1)
+                .collect { if (!drawerState.isAnimationRunning) haptics.threshold() }
+        }
         // パネルが少しでも見えているか（バーチャルオフィスを、閉じているあいだ止めるため）。値が変わったときだけ再構成する
         val panelVisible by remember(drawerState, drawerWidthPx) {
             androidx.compose.runtime.derivedStateOf {
@@ -640,8 +660,12 @@ fun ChatContent(
                 drawerState.targetValue == DrawerValue.Open || (!offset.isNaN() && drawerWidthPx > 0f && offset > -drawerWidthPx + 1f)
             }
         }
+        // 送って待っているあいだに応答が終わったら 1 回だけ鳴らす（画面に触れたら取り消す。AGENTS.md 2.12）
+        val replyWaiter = rememberReplyWaiter()
+        ReplyDoneHaptics(replyWaiter, state.currentSessionKey, state.chat?.running == true, state.chat?.error)
         DismissibleNavigationDrawer(
             drawerState = drawerState,
+            modifier = Modifier.replyWaiterTouches(replyWaiter),
             drawerContent = {
                 // 全画面のサイドパネル（Gemini 型）。開くと画面いっぱいまで広がる
                 SidePanel(
@@ -810,6 +834,7 @@ fun ChatContent(
                                 onSend = {
                                     keyboard?.hide()
                                     focusManager.clearFocus()
+                                    replyWaiter.sent(state.currentSessionKey)
                                     actions.send()
                                 },
                                 onStop = actions.stop,

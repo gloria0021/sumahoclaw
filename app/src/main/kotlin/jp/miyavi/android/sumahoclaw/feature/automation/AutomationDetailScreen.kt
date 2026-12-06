@@ -276,7 +276,8 @@ private fun MoreMenu(onDelete: () -> Unit) {
  * 前回が失敗なら、その下にエラーの面を出す。
  */
 @Composable
-private fun Hero(state: AutomationDetailUi, job: Automation, onEnabled: (Boolean) -> Unit) {
+private fun Hero(state: AutomationDetailUi, job: Automation, onEnabledChange: (Boolean) -> Unit) {
+    val onEnabled = jp.miyavi.android.sumahoclaw.core.designsystem.withToggleHaptics(onEnabledChange)
     val colors = MaterialTheme.colorScheme
     val accent = accentContainer()
     val motion = MaterialTheme.motionScheme
@@ -469,13 +470,14 @@ private fun LazyListScope.settingsItems(
                 SettingRow(R.drawable.ic_huge_notification, stringResource(R.string.automation_notify_label), stringResource(R.string.automation_delivery_webhook), onClick = null)
             } else {
                 val on = draft.delivery == CronDeliveryMode.ANNOUNCE
+                val setOn = jp.miyavi.android.sumahoclaw.core.designsystem.withToggleHaptics { onDelivery(if (it) CronDeliveryMode.ANNOUNCE else CronDeliveryMode.NONE) }
                 ListItem(
                     colors = transparent(),
                     leadingContent = { Icon(painterResource(R.drawable.ic_huge_notification), contentDescription = null) },
                     headlineContent = { Text(stringResource(R.string.automation_notify_label)) },
                     supportingContent = { Text(stringResource(R.string.automation_notify_desc)) },
-                    trailingContent = { Switch(checked = on, onCheckedChange = { onDelivery(if (it) CronDeliveryMode.ANNOUNCE else CronDeliveryMode.NONE) }) },
-                    modifier = Modifier.clickable { onDelivery(if (on) CronDeliveryMode.NONE else CronDeliveryMode.ANNOUNCE) },
+                    trailingContent = { Switch(checked = on, onCheckedChange = setOn) },
+                    modifier = Modifier.clickable { setOn(!on) },
                 )
             }
         }

@@ -26,14 +26,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -151,7 +149,7 @@ fun LinkAwareText(
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     var menu by remember { mutableStateOf<Pair<String, Offset>?>(null) }
     val uriHandler by rememberUpdatedState(LocalUriHandler.current)
-    val haptic = LocalHapticFeedback.current
+    val haptics = jp.miyavi.android.sumahoclaw.core.designsystem.LocalAppHaptics.current
     val density = LocalDensity.current
     Box {
         MarkdownText(
@@ -179,7 +177,7 @@ fun LinkAwareText(
                     }
                     if (finished == null) {
                         // 長押し: メニューを出し、指を離すまでの動きは自分で受け取る
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        haptics.longPress()
                         menu = url to down.position
                         while (true) {
                             val event = awaitPointerEvent(PointerEventPass.Initial)

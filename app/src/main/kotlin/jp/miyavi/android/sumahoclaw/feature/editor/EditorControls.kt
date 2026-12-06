@@ -127,7 +127,7 @@ fun EditorControls(hazeState: HazeState, state: EditorControlsState, actions: Ed
                             modifier = Modifier.height(Spacing.xl).padding(horizontal = Spacing.xs),
                             color = MaterialTheme.colorScheme.outlineVariant,
                         )
-                        IconToggleButton(checked = state.wrap, onCheckedChange = { actions.onToggleWrap() }) {
+                        IconToggleButton(checked = state.wrap, onCheckedChange = jp.miyavi.android.sumahoclaw.core.designsystem.withToggleHaptics { actions.onToggleWrap() }) {
                             Icon(painterResource(R.drawable.ic_huge_wrap), contentDescription = stringResource(R.string.editor_menu_wrap))
                         }
                         LanguageButton(state.language, actions.onSelectLanguage)

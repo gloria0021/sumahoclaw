@@ -52,6 +52,8 @@ import androidx.compose.ui.unit.IntOffset
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -102,6 +104,17 @@ fun FastScroller(
         snapshotFlow { if (dragging && dragIndex != grabIndex) dragIndex else -1 }
             .filter { it >= 0 }
             .collectLatest { listState.scrollToItem(it) }
+    }
+
+    // つまみを動かして、吹き出しの見出し（日時）が変わるたびに細かい目盛りを鳴らす（AGENTS.md 2.12）
+    val haptics = LocalAppHaptics.current
+    val latestLabel by rememberUpdatedState(label)
+    LaunchedEffect(dragging, haptics) {
+        if (!dragging) return@LaunchedEffect
+        snapshotFlow { latestLabel(dragIndex) }
+            .distinctUntilChanged()
+            .drop(1)
+            .collect { haptics.frequentDetent() }
     }
 
     val listIndex by remember(listState, itemCount) {
@@ -174,7 +187,6 @@ fun FastScroller(
                                 change.position.y - grabOffset - latestTrackTop,
                                 latestTrack,
                             )
-                            // 意味のない触覚フィードバックは付けない（AGENTS.md 2.8）
                             dragIndex = FastScrollerMath.indexForFraction(if (latestReverse) 1f - f else f, latestCount)
                             change.consume()
                         }

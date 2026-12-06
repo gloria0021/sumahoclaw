@@ -201,7 +201,8 @@ private fun PushItem(row: PushRow, onClick: () -> Unit) {
 }
 
 @Composable
-private fun SwitchItem(icon: Int, title: Int, description: Int?, checked: Boolean, onChange: (Boolean) -> Unit) {
+private fun SwitchItem(icon: Int, title: Int, description: Int?, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    val onChange = jp.miyavi.android.sumahoclaw.core.designsystem.withToggleHaptics(onCheckedChange)
     ListItem(
         leadingContent = { Icon(painterResource(icon), contentDescription = null) },
         headlineContent = { Text(stringResource(title)) },

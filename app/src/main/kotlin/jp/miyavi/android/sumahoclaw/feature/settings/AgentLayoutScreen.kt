@@ -142,7 +142,7 @@ internal fun AgentLayoutScreen(agents: List<Agent>, layout: AgentLayout, onChang
                                     checked = visible,
                                     // 4 体出ているときは、ほかを出せない（1 体止めると選べる）
                                     enabled = visible || shownIds.size < MAX_SIDEBAR_AGENTS,
-                                    onCheckedChange = { onChange(layout.withVisibility(agent.id, it, agents)) },
+                                    onCheckedChange = jp.miyavi.android.sumahoclaw.core.designsystem.withToggleHaptics { onChange(layout.withVisibility(agent.id, it, agents)) },
                                     modifier = Modifier.semantics { contentDescription = showLabel },
                                 )
                                 Box(

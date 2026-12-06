@@ -96,6 +96,7 @@ import kotlinx.serialization.Serializable
 @Serializable data object VirtualOfficeSettingsRoute : NavKey
 @Serializable data object ShortcutSettingsRoute : NavKey
 @Serializable data object ThinkingPhrasesRoute : NavKey
+@Serializable data object HapticSettingsRoute : NavKey
 @Serializable data object LicensesRoute : NavKey
 @Serializable data class TerminalRoute(val sessionKey: String? = null, val agentId: String? = null, val cwd: String? = null) : NavKey
 @Serializable data class FilesRoute(val sessionKey: String, val agentId: String) : NavKey
@@ -143,6 +144,9 @@ fun AppNavigation(container: AppContainer) {
     val needsConnect = connection is ConnectionState.NotConfigured || pairedPending ||
         (!everConnected && connection !is ConnectionState.Connected)
 
+    // 触感フィードバック（AGENTS.md 2.12）。承認のシートなど、画面の外に重ねるものも含めて根で 1 回だけ置く
+    val haptics by container.settings.haptics.collectAsStateWithLifecycle(jp.miyavi.android.sumahoclaw.core.settings.HapticSettings())
+    jp.miyavi.android.sumahoclaw.core.designsystem.ProvideAppHaptics(haptics) {
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
         if (needsConnect) {
             val vm: ConnectViewModel = viewModel(factory = viewModelFactory { initializer { ConnectViewModel(container.gateway, container.secrets) } })
@@ -159,6 +163,7 @@ fun AppNavigation(container: AppContainer) {
             val approvals by container.approvals.requests.collectAsStateWithLifecycle()
             if (approvals.isEmpty()) QuestionPrompt(container.questions, container.sessions, approvalHaze)
         }
+    }
     }
 }
 
@@ -314,6 +319,7 @@ private fun MainNavigation(container: AppContainer) {
                 val notifications by container.settings.notifications.collectAsStateWithLifecycle(null)
                 val shortcuts by container.settings.shortcuts.collectAsStateWithLifecycle(jp.miyavi.android.sumahoclaw.core.shortcut.ShortcutSettings())
                 val hiddenUsageProviders by container.settings.hiddenUsageProviders.collectAsStateWithLifecycle(emptySet())
+                val hapticSettings by container.settings.haptics.collectAsStateWithLifecycle(null)
                 // 言語を切り替えると端末が画面を作り直すので、開いたときに読めばよい
                 val languageContext = androidx.compose.ui.platform.LocalContext.current
                 val languages = remember { jp.miyavi.android.sumahoclaw.core.settings.AppLanguage.supported(languageContext) }
@@ -335,6 +341,7 @@ private fun MainNavigation(container: AppContainer) {
                         theme, connection, url, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE, shown, agentsState.agents.size, notifications, shortcuts.slots.size,
                         languages = languages, language = language, thinkingPhrases = thinkingPhrases?.size,
                         virtualOffice = virtualOffice, gatewayUptimeMs = uptime, hiddenUsageProviders = hiddenUsageProviders,
+                        haptics = hapticSettings,
                         claudeLogin = claudeLogin,
                     ),
                     snackbar = snackbar,
@@ -360,6 +367,8 @@ private fun MainNavigation(container: AppContainer) {
                         setVirtualOffice = { scope.launch { container.settings.setVirtualOffice(it) } },
                         setUsageProviderShown = { provider, shown -> scope.launch { container.settings.setUsageProviderShown(provider, shown) } },
                         openVirtualOffice = { gate.run { backStack.push(VirtualOfficeSettingsRoute) } },
+                        setHapticsEnabled = { scope.launch { container.settings.setHapticsEnabled(it) } },
+                        openHaptics = { gate.run { backStack.push(HapticSettingsRoute) } },
                         openLicenses = { gate.run { backStack.push(LicensesRoute) } },
                         setLanguage = { jp.miyavi.android.sumahoclaw.core.settings.AppLanguage.set(languageContext, it) },
                         startClaudeLogin = claudeLoginVm::start,
@@ -410,6 +419,17 @@ private fun MainNavigation(container: AppContainer) {
                     jp.miyavi.android.sumahoclaw.feature.settings.ThinkingPhrasesScreen(
                         initial = loaded.second,
                         onSave = { phrases -> scope.launch { container.settings.setThinkingPhrases(phrases) } },
+                        onBack = { gate.run { backStack.pop() } },
+                    )
+                }
+            }
+            entry<HapticSettingsRoute> {
+                val gate = rememberNavGate(onBack = { backStack.pop() })
+                val hapticSettings by container.settings.haptics.collectAsStateWithLifecycle(null)
+                hapticSettings?.let { current ->
+                    jp.miyavi.android.sumahoclaw.feature.settings.HapticSettingsScreen(
+                        settings = current,
+                        onKindChange = { kind, on -> scope.launch { container.settings.setHapticKind(kind, on) } },
                         onBack = { gate.run { backStack.pop() } },
                     )
                 }

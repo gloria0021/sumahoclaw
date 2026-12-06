@@ -95,6 +95,8 @@ data class SettingsState(
     val thinkingPhrases: Int? = null,
     /** バーチャルオフィス（実験機能。spec 009）。 */
     val virtualOffice: Boolean = false,
+    /** 触感フィードバック（「機能」の節。null なら読み込み中で、スイッチは場所だけ取る）。 */
+    val haptics: jp.miyavi.android.sumahoclaw.core.settings.HapticSettings? = null,
     /** セッションのシートで使用枠を出さないプロバイダ（「機能」の節）。 */
     val hiddenUsageProviders: Set<jp.miyavi.android.sumahoclaw.core.settings.UsageProvider> = emptySet(),
     /** Gateway が起動してからの時間（`system.info` の `uptimeMs`）。設定を開いたときに 1 回だけ取る。取れていなければ null。 */
@@ -125,6 +127,8 @@ data class SettingsActions(
     val setVirtualOffice: (Boolean) -> Unit = {},
     val setUsageProviderShown: (jp.miyavi.android.sumahoclaw.core.settings.UsageProvider, Boolean) -> Unit = { _, _ -> },
     val openVirtualOffice: () -> Unit = {},
+    val setHapticsEnabled: (Boolean) -> Unit = {},
+    val openHaptics: () -> Unit = {},
     val openLicenses: () -> Unit = {},
     /** 言語を切り替える（null なら端末の言語）。 */
     val setLanguage: (String?) -> Unit = {},
@@ -166,7 +170,8 @@ fun SettingsContent(state: SettingsState, actions: SettingsActions, snackbar: Sn
                 contentPadding = padding,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                // 並び: 通知・表示・機能・エージェント・接続・情報（マスター指定 2026-11-25、機能は 2026-12-01）
+                // 並び: 通知・表示・機能・エージェント・Gateway・プロバイダ・情報（マスター指定 2026-11-25。機能は 2026-12-06 に
+                // 触感フィードバックで置き直した。2026-12-01 の使用枠の行は 2026-12-04 にプロバイダへ移った）
                 // 通知（spec 006）
                 // 設定を読み込む前から行を置く。後から先頭に差し込むと、LazyColumn が見えていた「表示」の位置を保とうとして、
                 // 開いたときに通知が上に隠れていたため（マスター指定 2026-11-26: 先頭から出す）
@@ -252,6 +257,40 @@ fun SettingsContent(state: SettingsState, actions: SettingsActions, snackbar: Sn
                         }
                     }
                 }
+                // 機能（マスター指定 2026-12-06）: 触感フィードバック。通知設定と同じ形で、行を押すと種類ごとのスイッチ、
+                // 区切り線の右のスイッチは全体のオン・オフだけ
+                item(key = "features") {
+                    Section(R.string.settings_section_features) {
+                        val haptics = state.haptics
+                        val feedback = jp.miyavi.android.sumahoclaw.core.designsystem.LocalAppHaptics.current
+                        ListItem(
+                            leadingContent = { Icon(painterResource(R.drawable.ic_huge_touch), contentDescription = null) },
+                            headlineContent = { Text(stringResource(R.string.settings_haptics)) },
+                            supportingContent = { Text(stringResource(R.string.settings_haptics_details)) },
+                            trailingContent = {
+                                androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
+                                    androidx.compose.material3.VerticalDivider(
+                                        Modifier.height(Spacing.xl).padding(end = Spacing.l),
+                                        color = MaterialTheme.colorScheme.outlineVariant,
+                                    )
+                                    // 読み込むまでは場所だけ取っておく（仮の値を一瞬見せない）
+                                    Switch(
+                                        checked = haptics?.enabled == true,
+                                        onCheckedChange = { on ->
+                                            // 切るときは切る前に鳴らす（オンにするときは、まだ切れているので鳴らない）
+                                            feedback.toggle(on)
+                                            actions.setHapticsEnabled(on)
+                                        },
+                                        enabled = haptics != null,
+                                        modifier = Modifier.graphicsLayer { alpha = if (haptics != null) 1f else 0f },
+                                    )
+                                }
+                            },
+                            colors = transparentItem(),
+                            modifier = Modifier.clickable(role = Role.Button, onClick = actions.openHaptics),
+                        )
+                    }
+                }
                 // エージェント: サイドパネルに出すエージェントと並び
                 item(key = "agents") {
                     Section(R.string.settings_section_agents) {
@@ -288,7 +327,7 @@ fun SettingsContent(state: SettingsState, actions: SettingsActions, snackbar: Sn
                                         Modifier.height(Spacing.xl).padding(end = Spacing.l),
                                         color = MaterialTheme.colorScheme.outlineVariant,
                                     )
-                                    Switch(checked = state.virtualOffice, onCheckedChange = actions.setVirtualOffice)
+                                    Switch(checked = state.virtualOffice, onCheckedChange = jp.miyavi.android.sumahoclaw.core.designsystem.withToggleHaptics(actions.setVirtualOffice))
                                 }
                             },
                             colors = transparentItem(),
@@ -479,6 +518,7 @@ private fun UsageProvidersDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(bottom = Spacing.s),
                 )
+                val haptics = jp.miyavi.android.sumahoclaw.core.designsystem.LocalAppHaptics.current
                 jp.miyavi.android.sumahoclaw.core.settings.UsageProvider.entries.forEach { provider ->
                     val shown = provider !in hidden
                     ListItem(
@@ -488,7 +528,7 @@ private fun UsageProvidersDialog(
                         supportingContent = { Text(usageProviderSource(provider)) },
                         trailingContent = { Switch(checked = shown, onCheckedChange = null) },
                         colors = transparentItem(),
-                        modifier = Modifier.fillMaxWidth().toggleable(value = shown, role = Role.Switch) { onShownChange(provider, it) },
+                        modifier = Modifier.fillMaxWidth().toggleable(value = shown, role = Role.Switch) { haptics.toggle(it); onShownChange(provider, it) },
                     )
                 }
             }
@@ -591,6 +631,7 @@ private fun themeDescription(v: AppTheme) = when (v) {
 @Composable
 private fun FontSizeSlider(size: Int, onSizeChange: (Int) -> Unit) {
     val title = stringResource(R.string.settings_font_size)
+    val detent = jp.miyavi.android.sumahoclaw.core.designsystem.rememberDetentFeedback(size)
     Column(Modifier.fillMaxWidth().padding(horizontal = Spacing.l, vertical = Spacing.s)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
@@ -598,7 +639,7 @@ private fun FontSizeSlider(size: Int, onSizeChange: (Int) -> Unit) {
         }
         Slider(
             value = size.toFloat(),
-            onValueChange = { onSizeChange(it.roundToInt()) },
+            onValueChange = { it.roundToInt().let { v -> detent.onValue(v); onSizeChange(v) } },
             modifier = Modifier.fillMaxWidth().semantics { contentDescription = title },
             valueRange = ThemeSettings.MIN_FONT_SIZE_SP.toFloat()..ThemeSettings.MAX_FONT_SIZE_SP.toFloat(),
             steps = ThemeSettings.MAX_FONT_SIZE_SP - ThemeSettings.MIN_FONT_SIZE_SP - 1,
@@ -609,6 +650,7 @@ private fun FontSizeSlider(size: Int, onSizeChange: (Int) -> Unit) {
 /** 0〜10 の強さのスライダー。動かしているあいだも即座に反映する。 */
 @Composable
 private fun LevelSlider(title: Int, description: Int, level: Int, onLevelChange: (Int) -> Unit) {
+    val detent = jp.miyavi.android.sumahoclaw.core.designsystem.rememberDetentFeedback(level)
     Column(Modifier.fillMaxWidth().padding(horizontal = Spacing.l, vertical = Spacing.s)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(stringResource(title), style = MaterialTheme.typography.bodyLarge)
@@ -617,7 +659,7 @@ private fun LevelSlider(title: Int, description: Int, level: Int, onLevelChange:
         Text(stringResource(description), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Slider(
             value = level.toFloat(),
-            onValueChange = { onLevelChange(it.roundToInt()) },
+            onValueChange = { it.roundToInt().let { v -> detent.onValue(v); onLevelChange(v) } },
             valueRange = ThemeSettings.MIN_LEVEL.toFloat()..ThemeSettings.MAX_LEVEL.toFloat(),
             steps = ThemeSettings.MAX_LEVEL - ThemeSettings.MIN_LEVEL - 1,
         )
@@ -699,6 +741,7 @@ private fun NotificationMasterSwitch(
         onPauseOrDispose { }
     }
     val permitted = remember(refresh) { notificationsPermitted(context) }
+    val haptics = jp.miyavi.android.sumahoclaw.core.designsystem.LocalAppHaptics.current
     val request = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
     ) { granted ->
@@ -716,6 +759,7 @@ private fun NotificationMasterSwitch(
         checked = notifications?.enabled == true && permitted,
         onCheckedChange = { on ->
             val current = notifications ?: return@Switch
+            haptics.toggle(on)
             when {
                 !on -> onChange(current.copy(enabled = false))
                 permitted -> onChange(current.copy(enabled = true))

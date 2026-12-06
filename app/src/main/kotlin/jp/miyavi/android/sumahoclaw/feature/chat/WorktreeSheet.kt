@@ -109,6 +109,7 @@ internal fun WorktreeSheet(
     var baseTouched by rememberSaveable { mutableStateOf(false) }
     var baseLoading by rememberSaveable { mutableStateOf(true) }
     var fork by rememberSaveable { mutableStateOf(true) }
+    val setFork = jp.miyavi.android.sumahoclaw.core.designsystem.withToggleHaptics { fork = it }
     // 名前がアーカイブ済みのセッションと重なったとき、戻すほうを選んだか（既定は新しく作る）
     var restoreChosen by rememberSaveable { mutableStateOf(false) }
     val naming = LocalWorktreeNaming.current
@@ -217,7 +218,7 @@ internal fun WorktreeSheet(
                         Modifier
                             .fillMaxWidth()
                             .heightIn(min = Dimens.minTouchTarget)
-                            .toggleable(value = fork, role = Role.Switch, onValueChange = { fork = it })
+                            .toggleable(value = fork, role = Role.Switch, onValueChange = setFork)
                             .padding(vertical = Spacing.s),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(Spacing.l),

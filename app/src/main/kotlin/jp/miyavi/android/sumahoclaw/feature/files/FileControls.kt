@@ -114,7 +114,7 @@ private fun ActionRow(state: FileControlsState, actions: FileControlsActions) {
             VerticalDivider(Modifier.height(Spacing.xl))
         }
         if (state.codeTools) {
-            androidx.compose.material3.IconToggleButton(checked = state.wrap, onCheckedChange = { actions.onToggleWrap() }) {
+            androidx.compose.material3.IconToggleButton(checked = state.wrap, onCheckedChange = jp.miyavi.android.sumahoclaw.core.designsystem.withToggleHaptics { actions.onToggleWrap() }) {
                 Icon(painterResource(R.drawable.ic_huge_wrap), stringResource(R.string.files_wrap_cd))
             }
         }

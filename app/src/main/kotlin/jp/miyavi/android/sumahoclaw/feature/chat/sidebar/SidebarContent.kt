@@ -105,6 +105,7 @@ import androidx.compose.ui.layout.ContentScale
 import jp.miyavi.android.sumahoclaw.core.designsystem.DisabledAlpha
 import jp.miyavi.android.sumahoclaw.core.gateway.ConnectionState
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -431,11 +432,12 @@ fun SidePanel(
                     val busyAgents = remember(sessionsByAgent, automationBusy) {
                         sessionsByAgent.filterValues { list -> list.home?.running == true || list.sessions.any { it.running } }.keys + automationBusy
                     }
-                    // 未読のあるエージェント。選んでいないタブに点を付け、切り替えなくても気づけるようにする（マスター指定 2026-12-06）
-                    val unreadAgents = remember(sessionsByAgent) {
-                        sessionsByAgent.filterValues { list -> list.home?.unread == true || list.sessions.any { it.unread } }.keys
+                    // 未読のある会話の数（ホームを含む）。選んでいないタブにバッジで出し、切り替えなくても気づけるようにする
+                    // （マスター指定 2026-12-06。Gateway は会話ごとの未読の有無だけを持つので、数えるのは会話の数）
+                    val unreadCounts = remember(sessionsByAgent) {
+                        sessionsByAgent.mapValues { (_, list) -> listOfNotNull(list.home).count { it.unread } + list.sessions.count { it.unread } }
+                            .filterValues { it > 0 }
                     }
-                    val unreadCd = stringResource(R.string.agent_unread_cd)
                     GlassPill(
                         hazeState = hazeState,
                         modifier = Modifier
@@ -457,11 +459,16 @@ fun SidePanel(
                                 val selectedTab = id == (currentAgent?.id ?: agents.first().id)
                                 BadgedBox(
                                     badge = {
-                                        if (!selectedTab && id in unreadAgents) {
+                                        val count = unreadCounts[id]
+                                        if (!selectedTab && count != null) {
+                                            val cd = androidx.compose.ui.res.pluralStringResource(R.plurals.agent_unread_cd, count, count)
                                             Badge(
                                                 containerColor = MaterialTheme.colorScheme.primary,
-                                                modifier = Modifier.semantics { contentDescription = unreadCd },
-                                            )
+                                                contentColor = MaterialTheme.colorScheme.onPrimary,
+                                                modifier = Modifier.clearAndSetSemantics { contentDescription = cd },
+                                            ) {
+                                                Text(if (count > UNREAD_BADGE_MAX) stringResource(R.string.agent_unread_overflow, UNREAD_BADGE_MAX) else count.toString())
+                                            }
                                         }
                                     },
                                 ) {
@@ -1002,6 +1009,9 @@ val LocalDiffLoader = androidx.compose.runtime.staticCompositionLocalOf<suspend 
 
 /** 作業フォルダごとの未コミットの変更量（会話の画面が渡す）。 */
 val LocalFolderDiffs = androidx.compose.runtime.compositionLocalOf<Map<String, jp.miyavi.android.sumahoclaw.core.data.DiffTotals>> { emptyMap() }
+
+/** タブの未読のバッジに出す最大の数（超えたら「99+」）。 */
+private const val UNREAD_BADGE_MAX = 99
 
 /** 自動化を実行中のエージェント（会話の画面が渡す。一覧には出さず、作業中の印にだけ使う）。 */
 val LocalAutomationBusy = androidx.compose.runtime.compositionLocalOf<Set<String>> { emptySet() }

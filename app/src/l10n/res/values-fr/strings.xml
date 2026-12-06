@@ -80,7 +80,12 @@
     <string name="agent_settings_tab_persona">Personnalité</string>
     <string name="agent_settings_tab_skills">Compétences</string>
     <string name="agent_settings_unsupported">Indisponible sur ce Gateway</string>
-    <string name="agent_unread_cd">Conversation non lue</string>
+    <plurals name="agent_unread_cd">
+        <item quantity="one">%1$d conversation non lue</item>
+        <item quantity="many">%1$d conversations non lues</item>
+        <item quantity="other">%1$d conversations non lues</item>
+    </plurals>
+    <string name="agent_unread_overflow">%1$d+</string>
     <string name="approval_always">Toujours autoriser</string>
     <string name="approval_always_warning">Les opérations identiques seront désormais autorisées sans approbation.</string>
     <string name="approval_approve">Approuver</string>

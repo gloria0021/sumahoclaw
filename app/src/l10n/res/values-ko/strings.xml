@@ -80,7 +80,10 @@
     <string name="agent_settings_tab_persona">페르소나</string>
     <string name="agent_settings_tab_skills">스킬</string>
     <string name="agent_settings_unsupported">이 Gateway에서는 사용할 수 없습니다</string>
-    <string name="agent_unread_cd">읽지 않은 대화가 있습니다</string>
+    <plurals name="agent_unread_cd">
+        <item quantity="other">읽지 않은 대화 %1$d개</item>
+    </plurals>
+    <string name="agent_unread_overflow">%1$d+</string>
     <string name="approval_always">항상 허용</string>
     <string name="approval_always_warning">앞으로 같은 작업을 승인 없이 허용합니다.</string>
     <string name="approval_approve">승인</string>

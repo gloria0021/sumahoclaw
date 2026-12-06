@@ -94,7 +94,10 @@
     <string name="sidebar_empty_body">新規チャットから始めましょう</string>
     <string name="session_running_cd">実行中</string>
     <string name="session_unread_cd">未読</string>
-    <string name="agent_unread_cd">未読の会話があります</string>
+    <plurals name="agent_unread_cd">
+        <item quantity="other">未読の会話 %1$d 件</item>
+    </plurals>
+    <string name="agent_unread_overflow">%1$d+</string>
     <string name="session_menu_copy_info">セッション情報をコピー</string>
     <string name="session_menu_rename">名前を変更</string>
     <string name="session_menu_archive">アーカイブ</string>

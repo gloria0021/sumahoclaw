@@ -201,7 +201,7 @@ internal class PushManager(
 
     private suspend fun dispatch(message: PushMessage) {
         when (message.kind) {
-            PushKind.TEST -> return notifier.showPushTest()
+            PushKind.TEST -> return if (notifier.wants(PushKind.TEST)) notifier.showPushTest() else Unit
             PushKind.APPROVAL_RESOLVED -> {
                 message.approvalKey?.let { notifier.center.cancelPushApproval(it, message.ref) }
                 return

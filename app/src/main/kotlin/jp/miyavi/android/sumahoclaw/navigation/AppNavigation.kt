@@ -434,7 +434,11 @@ private fun MainNavigation(container: AppContainer) {
                 val pushStatus by container.push.status.collectAsStateWithLifecycle()
                 var sender by remember { mutableStateOf<jp.miyavi.android.sumahoclaw.core.push.SenderStatus?>(null) }
                 var testSent by remember { mutableStateOf<Boolean?>(null) }
-                LaunchedEffect(pushStatus) { if (container.push.available) sender = container.push.senderStatus() }
+                LaunchedEffect(pushStatus) {
+                    // 状態が変わったら、前のテストの結果は消す（オフにしても「頼みました」が残らないように）
+                    testSent = null
+                    if (container.push.available) sender = container.push.senderStatus()
+                }
                 notifications?.let { current ->
                     jp.miyavi.android.sumahoclaw.feature.settings.NotificationSettingsScreen(
                         settings = current,

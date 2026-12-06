@@ -114,7 +114,8 @@ private fun NotificationSection(
     }
     // ロック画面での内容の出し方は端末の設定に任せる（アプリの項目は置かない。マスター指定 2026-11-26）
     StatusItem(R.drawable.ic_huge_settings, R.string.settings_notify_channels, R.string.settings_notify_channels_desc, warn = false, onClick = appNotificationSettings)
-    StatusItem(R.drawable.ic_huge_send, R.string.settings_notify_test, null, warn = false, onClick = if (permitted) onTest else null)
+    // 「通知設定」がオフなら、テストも送らない（オフなのに通知が出ると、オフが効いていないように見える。マスター指摘 2026-12-06）
+    StatusItem(R.drawable.ic_huge_send, R.string.settings_notify_test, null, warn = false, onClick = if (permitted && settings.enabled) onTest else null)
     // 自分用ビルドだけ（spec 011 FR-025）。オン・オフのスイッチは置かず、「通知設定」に連動する（マスター指定 2026-12-06）
     if (push != null && push.status !is PushStatus.Unavailable) PushItem(push, onClick = onPush)
 }
@@ -170,8 +171,10 @@ private fun PushItem(row: PushRow, onClick: () -> Unit) {
         }
         PushStatus.Unavailable -> return
     }
-    val warn = row.status is PushStatus.Failed || row.testSent == false || row.sender?.reachable == true && row.sender.gateway != "connected"
-    val sender = row.sender?.takeIf { it.reachable }?.let { s ->
+    val off = row.status is PushStatus.Off
+    val warn = !off && (row.status is PushStatus.Failed || row.testSent == false || row.sender?.reachable == true && row.sender.gateway != "connected")
+    // オフのあいだは送り手の様子を出さない（送り手と Gateway の接続のことで、この端末がつながっているように読めるため。マスター指摘 2026-12-06）
+    val sender = row.sender?.takeIf { it.reachable && !off }?.let { s ->
         when {
             s.gateway != "connected" -> stringResource(R.string.settings_push_sender_down)
             s.lastEventAt != null -> stringResource(

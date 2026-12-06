@@ -339,6 +339,7 @@ internal class Notifier(
 
     /** テスト通知。本物の応答の通知と同じ形で、既定のエージェント（無ければ先頭）の顔と名前で出す。 */
     fun showTest() {
+        if (!config.enabled) return
         val state = sessions.agents.value
         val agent = state.agents.firstOrNull { it.id == state.defaultId } ?: state.agents.firstOrNull()
         scope.launch(Dispatchers.Main.immediate) {

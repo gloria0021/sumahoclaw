@@ -230,14 +230,16 @@ internal class Notifier(
     }
 
     /** 本文を解けなかった応答を、Gateway から取って 006 と同じ道で通知する（つながっているときに呼ぶ）。 */
-    suspend fun notifyReplyFromGateway(sessionKey: String): Boolean {
+    suspend fun notifyReplyFromGateway(sessionKey: String, timeoutMs: Long): ReplyResult {
         val rows = runCatching {
-            gateway.request("sessions.list", buildJsonObject { put("limit", CATCH_UP_LIMIT) }).asObject()?.array("sessions").orEmpty()
-        }.getOrNull() ?: return false
-        val session = rows.mapNotNull { (it as? JsonObject)?.let(Parse::session) }.firstOrNull { it.key == sessionKey } ?: return false
-        notifyReply(session)
-        return true
+            gateway.request("sessions.list", buildJsonObject { put("limit", CATCH_UP_LIMIT) }, timeoutMs).asObject()?.array("sessions").orEmpty()
+        }.getOrNull() ?: return ReplyResult.FAILED
+        val session = rows.mapNotNull { (it as? JsonObject)?.let(Parse::session) }.firstOrNull { it.key == sessionKey } ?: return ReplyResult.FAILED
+        return notifyReply(session, timeoutMs)
     }
+
+    /** 応答の通知の結果。SUPPRESSED は決まりで出さなかった（開いている・オフ・通知済み）。FAILED は取れなかった。 */
+    enum class ReplyResult { SHOWN, SUPPRESSED, FAILED }
 
     suspend fun showPushTest() {
         sessions.awaitRosterCache()
@@ -282,21 +284,21 @@ internal class Notifier(
         rows.mapNotNull { (it as? JsonObject)?.let(Parse::session) }.forEach { onSession(it, notify) }
     }
 
-    private suspend fun notifyReply(session: SessionSummary) {
-        if (!config.enabled || !config.notifyReplies || foreground.isViewing(session.key)) return
-        val agentId = session.agentId ?: return
+    private suspend fun notifyReply(session: SessionSummary, timeoutMs: Long = GatewayClient.DEFAULT_REQUEST_TIMEOUT_MS): ReplyResult {
+        if (!config.enabled || !config.notifyReplies || foreground.isViewing(session.key)) return ReplyResult.SUPPRESSED
+        val agentId = session.agentId ?: return ReplyResult.FAILED
         val messages = runCatching {
             gateway.request("chat.history", buildJsonObject {
                 put("sessionKey", session.key)
                 put("agentId", agentId)
                 put("limit", HISTORY_LIMIT)
-            }).asObject()?.array("messages").orEmpty()
-        }.getOrNull()?.mapIndexedNotNull { i, el -> (el as? JsonObject)?.let { Parse.message(it, i) } } ?: return
-        val reply = replyToNotify(messages) ?: return
+            }, timeoutMs).asObject()?.array("messages").orEmpty()
+        }.getOrNull()?.mapIndexedNotNull { i, el -> (el as? JsonObject)?.let { Parse.message(it, i) } } ?: return ReplyResult.FAILED
+        val reply = replyToNotify(messages) ?: return ReplyResult.FAILED
         // 同じ応答は重ねて出さない（つなぎ直し・プロセスの再起動を越えて。即時通知と同じ印。印は表示し終えてから付ける）
         replyLock.withLock {
-            if (notified.getString(session.key, null) == reply.id) return
-            if (foreground.isViewing(session.key)) return
+            if (notified.getString(session.key, null) == reply.id) return ReplyResult.SUPPRESSED
+            if (foreground.isViewing(session.key)) return ReplyResult.SUPPRESSED
             val agentName = sessions.agents.value.agents.firstOrNull { it.id == agentId }?.name ?: context.getString(R.string.notify_agent_fallback)
             center.showReply(
                 agentId = agentId,
@@ -308,6 +310,7 @@ internal class Notifier(
             )
             notified.edit().putString(session.key, reply.id).commit()
         }
+        return ReplyResult.SHOWN
     }
 
     private fun syncApprovals(list: List<PendingApproval>, inForeground: Boolean) {

@@ -630,6 +630,7 @@
     <string name="notify_approval_session">Discussion : %1$s</string>
     <string name="notify_approval_target">Cible : %1$s</string>
     <string name="notify_approval_title">Approbation demandée · %1$s</string>
+    <string name="notify_approval_unconfirmed">Impossible de vérifier la réception. Touchez pour vérifier dans l\'app</string>
     <string name="notify_automation_failed">Échec de l\'exécution</string>
     <string name="notify_channel_approvals">Approbations en attente</string>
     <string name="notify_channel_approvals_desc">Vous avertit lorsqu\'un agent demande une approbation</string>

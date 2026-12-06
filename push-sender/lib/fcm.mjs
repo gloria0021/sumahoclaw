@@ -19,13 +19,13 @@ export function buildJwt(account, nowSec = Math.floor(Date.now() / 1000)) {
 
 /**
  * 送った結果の分け方。`invalid` は宛先を捨てる、`retry` は待って送り直す、`failed` は諦める（宛先は残す）。
- * 宛先を捨てるのは、宛先の失効が確定した応答（404・`UNREGISTERED`）だけ。一般の `INVALID_ARGUMENT`（中身が大きすぎる・形が違う）や
+ * 宛先を捨てるのは、宛先の失効が確定した応答（詳細が `UNREGISTERED`）だけ。詳細の無い 404 はプロジェクトなどの設定の誤りかもしれないので捨てない。一般の `INVALID_ARGUMENT`（中身が大きすぎる・形が違う）や
  * 送り手の設定の誤り（`SENDER_ID_MISMATCH`）で端末の登録を消すと、それ以降の通知がすべて止まる（CJ レビュー 2026-12-06）。
  */
 export function classifyResponse(status, body) {
   if (status >= 200 && status < 300) return 'ok';
   const codes = [body?.error?.status, ...(Array.isArray(body?.error?.details) ? body.error.details.map((d) => d?.errorCode) : [])];
-  if (status === 404 || codes.includes('UNREGISTERED')) return 'invalid';
+  if (codes.includes('UNREGISTERED')) return 'invalid';
   if (status === 429 || status >= 500) return 'retry';
   return 'failed';
 }

@@ -627,6 +627,7 @@
     <string name="notify_approval_session">Chat: %1$s</string>
     <string name="notify_approval_target">Ziel: %1$s</string>
     <string name="notify_approval_title">Freigabe angefordert · %1$s</string>
+    <string name="notify_approval_unconfirmed">Zustellung konnte nicht bestätigt werden. Tippen, um in der App nachzusehen</string>
     <string name="notify_automation_failed">Ausführung fehlgeschlagen</string>
     <string name="notify_channel_approvals">Ausstehende Freigaben</string>
     <string name="notify_channel_approvals_desc">Benachrichtigt dich, wenn ein Agent eine Freigabe anfordert</string>

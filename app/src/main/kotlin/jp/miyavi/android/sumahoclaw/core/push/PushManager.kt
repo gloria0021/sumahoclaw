@@ -128,11 +128,9 @@ internal class PushManager(
 
     private suspend fun unregister() = lock.withLock {
         val base = prefs.getString(KEY_SENDER, null) ?: senderUrl() ?: return@withLock
-        // 断られた（もう登録が無い・この端末を許していない）ときも、送り手に届いたので記録を消す。届かなければ残してやり直す
-        when (post(base, SenderAction.UNREGISTER, null, null)) {
-            null, PushFailure.FORBIDDEN -> prefs.edit().clear().apply()
-            else -> Unit
-        }
+        // 解除できたときだけ記録を消す。断られた（署名の時刻・Gateway の接続の確かめ）・届かなかったときは残し、つながるたびにやり直す
+        // （解除は何度送っても同じ結果。CJ 再レビュー 2026-12-06）
+        if (post(base, SenderAction.UNREGISTER, null, null) == null) prefs.edit().clear().apply()
     }
 
     /** 送り手にテストの通知を頼む。成功したら true。 */
@@ -220,8 +218,14 @@ internal class PushManager(
                 val sessionKey = message.sessionKey ?: return
                 val content = plain?.let(::parseReplyContent)
                 if (content != null) notifier.showPushReply(message.agentId, sessionKey, content)
-                else if (notifier.withConnection(CONNECT_TIMEOUT_MS) { notifier.notifyReplyFromGateway(sessionKey) } != true) {
-                    notifier.showPushPlaceholder(PushKind.REPLY, sessionKey, message.agentId)
+                else {
+                    // Gateway から取る。取れなかった・時間が尽きたら題だけ出す（題だけの分の時間を残す。CJ 再レビュー 2026-12-06）
+                    val result = withTimeoutOrNull(FALLBACK_TIMEOUT_MS) {
+                        notifier.withConnection(CONNECT_TIMEOUT_MS) { notifier.notifyReplyFromGateway(sessionKey, FALLBACK_REQUEST_TIMEOUT_MS) }
+                    }
+                    if (result != Notifier.ReplyResult.SHOWN && result != Notifier.ReplyResult.SUPPRESSED) {
+                        notifier.showPushPlaceholder(PushKind.REPLY, sessionKey, message.agentId)
+                    }
                 }
             }
             PushKind.APPROVAL -> {
@@ -268,7 +272,10 @@ internal class PushManager(
         const val HTTP_TIMEOUT_S = 10L
         /** FCM の受け取りは約 20 秒で打ち切られうる。全体を 15 秒で区切る（research R9）。 */
         const val HANDLE_TIMEOUT_MS = 15_000L
-        const val CONNECT_TIMEOUT_MS = 8_000L
+        const val CONNECT_TIMEOUT_MS = 5_000L
+        /** 本文を解けなかった応答を Gateway から取る上限（全体の 15 秒のうち、題だけの通知の分を残す）。 */
+        const val FALLBACK_TIMEOUT_MS = 11_000L
+        const val FALLBACK_REQUEST_TIMEOUT_MS = 3_000L
         const val LIST_TIMEOUT_MS = 4_000L
         val JSON_TYPE = "application/json; charset=utf-8".toMediaType()
     }

@@ -1026,6 +1026,7 @@
     <string name="notify_approval_denied">拒否しました</string>
     <string name="notify_approval_gone">この承認はもう決まっているか、期限が切れました</string>
     <string name="notify_approval_failed">送れませんでした。押すとアプリで開きます</string>
+    <string name="notify_approval_unconfirmed">届いたか確かめられませんでした。押すとアプリで確かめます</string>
     <string name="notify_automation_failed">実行が失敗しました</string>
     <string name="notify_test_title">通知のテスト</string>
     <string name="notify_test_body">SumahoClaw からの通知はこのように届きます</string>

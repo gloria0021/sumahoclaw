@@ -61,6 +61,9 @@ internal fun parsePendingApproval(kind: ApprovalKind, payload: JsonElement?): Pe
 internal class ApprovalsRepository(private val gateway: GatewayClient, scope: CoroutineScope) {
     private val pending = MutableStateFlow<List<PendingApproval>>(emptyList())
     val requests = pending.asStateFlow()
+    /** 今の接続で一覧を読み終えた種類（無いと確かめられた承認を「片付いた」と言えるのはこのときだけ。spec 011） */
+    private val loaded = MutableStateFlow<Set<ApprovalKind>>(emptySet())
+    val loadedKinds = loaded.asStateFlow()
     private var connection: ConnectionState.Connected? = null
     // These counters and the queue are owned by Main. A broadcast wins over stale replay.
     private val revision = mutableMapOf<ApprovalKind, Int>()
@@ -88,6 +91,7 @@ internal class ApprovalsRepository(private val gateway: GatewayClient, scope: Co
                     "operator.approvals" in it.scopes || "operator.admin" in it.scopes
                 }
                 replace(emptyList())
+                loaded.value = emptySet()
                 val active = connection ?: return@collectLatest
                 for (kind in ApprovalKind.entries) replay(active, kind)
             }
@@ -123,13 +127,14 @@ internal class ApprovalsRepository(private val gateway: GatewayClient, scope: Co
             if (gateway.state.value !== active) return
             if (snapshot == revision[kind]) {
                 replace(pending.value.filterNot { it.key.kind == kind } + rows.mapNotNull { parsePendingApproval(kind, it) }.distinctBy { it.key })
+                loaded.value = loaded.value + kind
                 return
             }
         }
     }
 
     /** The only write is the operator's explicit decision on this still-pending approval. */
-    suspend fun resolve(item: PendingApproval, decision: ApprovalDecision) {
+    suspend fun resolve(item: PendingApproval, decision: ApprovalDecision, timeoutMs: Long = GatewayClient.DEFAULT_REQUEST_TIMEOUT_MS) {
         val active = checkNotNull(connection)
         val method = "${item.key.kind.rpc}.resolve"
         check(gateway.state.value === active && method in active.methods)
@@ -137,7 +142,7 @@ internal class ApprovalsRepository(private val gateway: GatewayClient, scope: Co
         gateway.request(method, buildJsonObject {
             put("id", item.key.id)
             put("decision", decision.wire)
-        })
+        }, timeoutMs = timeoutMs)
         if (gateway.state.value === active) {
             revision[item.key.kind] = (revision[item.key.kind] ?: 0) + 1
             replace(pending.value.filterNot { it.key == item.key })

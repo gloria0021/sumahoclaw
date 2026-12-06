@@ -38,7 +38,8 @@ async function loadConfig() {
     serviceAccountFile: resolve(expandHome(config.serviceAccountFile)),
     listen: config.listen ?? '127.0.0.1:18791',
     // 通知を届けてよい端末（Gateway の機器の id）。無ければどの端末も登録できない（本文に会話と承認の中身が入るため）
-    allowedDevices: new Set(Array.isArray(config.allowedDevices) ? config.allowedDevices.filter((id) => typeof id === 'string') : []),
+    // 書いていない（null）と、空の一覧を書いた（空の Set）は分ける。書いていなければ登録も配信もしないが、既存の登録は消さない
+    allowedDevices: Array.isArray(config.allowedDevices) ? new Set(config.allowedDevices.filter((id) => typeof id === 'string')) : null,
     stateDir: resolve(expandHome(process.env.SUMAHOCLAW_PUSH_STATE ?? config.stateDir ?? join(homedir(), '.local/state/sumahoclaw-push'))),
   };
 }
@@ -49,15 +50,18 @@ async function main() {
   const account = JSON.parse(await readFile(config.serviceAccountFile, 'utf8'));
   const fcm = new FcmClient(account);
   const registry = await Registry.open(config.stateDir);
-  const allowed = (deviceId) => config.allowedDevices.has(deviceId);
-  // 許可を外した端末は、既にある登録からも除く
-  for (const entry of [...registry.devices]) {
-    if (!allowed(entry.deviceId)) {
+  const allowed = (deviceId) => config.allowedDevices?.has(deviceId) ?? false;
+  if (!config.allowedDevices) log('allowedDevices is not set: no device can register or receive (see push-sender/README.md)');
+  // 許可を外した端末は、既にある登録からも除く。確かめるだけ（--check）のときは数えるだけで消さない（CJ 再レビュー 2026-12-06）
+  const disallowed = config.allowedDevices ? registry.devices.filter((d) => !allowed(d.deviceId)) : [];
+  if (check) {
+    if (disallowed.length) log(`would remove ${disallowed.length} registered device(s) not in allowedDevices on the next start`);
+  } else {
+    for (const entry of disallowed) {
       log(`removed ${entry.deviceId.slice(0, 8)}: not in allowedDevices`);
       await registry.remove(entry.deviceId);
     }
   }
-  if (config.allowedDevices.size === 0) log('allowedDevices is empty: no device can register (see push-sender/README.md)');
   const identityPath = join(config.stateDir, 'device.json');
   let identity = await readJson(identityPath, null);
   if (!identity) {

@@ -624,6 +624,7 @@
     <string name="notify_approval_session">会話: %1$s</string>
     <string name="notify_approval_target">対象: %1$s</string>
     <string name="notify_approval_title">承認を求めています · %1$s</string>
+    <string name="notify_approval_unconfirmed">届いたか確かめられませんでした。押すとアプリで確かめます</string>
     <string name="notify_automation_failed">実行が失敗しました</string>
     <string name="notify_channel_approvals">承認待ち</string>
     <string name="notify_channel_approvals_desc">エージェントが承認を求めていることを知らせます</string>

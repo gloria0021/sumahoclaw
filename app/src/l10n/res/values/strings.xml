@@ -627,6 +627,7 @@
     <string name="notify_approval_session">Chat: %1$s</string>
     <string name="notify_approval_target">Target: %1$s</string>
     <string name="notify_approval_title">Approval requested · %1$s</string>
+    <string name="notify_approval_unconfirmed">Couldn\'t confirm it was delivered. Tap to check in the app</string>
     <string name="notify_automation_failed">Run failed</string>
     <string name="notify_channel_approvals">Pending approvals</string>
     <string name="notify_channel_approvals_desc">Notifies you when an agent requests approval</string>

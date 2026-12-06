@@ -624,6 +624,7 @@
     <string name="notify_approval_session">对话：%1$s</string>
     <string name="notify_approval_target">对象：%1$s</string>
     <string name="notify_approval_title">请求审批 · %1$s</string>
+    <string name="notify_approval_unconfirmed">无法确认是否已送达。点按后将在应用中确认</string>
     <string name="notify_automation_failed">运行失败</string>
     <string name="notify_channel_approvals">待审批</string>
     <string name="notify_channel_approvals_desc">智能体请求审批时通知你</string>

@@ -19,7 +19,8 @@ test('buildJwt is a verifiable RS256 token', () => {
 
 test('classifyResponse', () => {
   assert.equal(classifyResponse(200, {}), 'ok');
-  assert.equal(classifyResponse(404, {}), 'invalid');
+  assert.equal(classifyResponse(404, {}), 'failed');
+  assert.equal(classifyResponse(404, { error: { status: 'NOT_FOUND', details: [{ errorCode: 'UNREGISTERED' }] } }), 'invalid');
   // 中身の誤り・送り手の設定の誤りでは宛先を捨てない
   assert.equal(classifyResponse(400, { error: { status: 'INVALID_ARGUMENT' } }), 'failed');
   assert.equal(classifyResponse(403, { error: { status: 'PERMISSION_DENIED', details: [{ errorCode: 'SENDER_ID_MISMATCH' }] } }), 'failed');
@@ -51,8 +52,8 @@ test('send retries 5xx and reuses the access token', async () => {
 test('send gives up after 3 attempts and reports invalid tokens', async () => {
   const failing = new FcmClient(account, { fetchImpl: fakeFetch([500, 500, 500]).fetchImpl, sleep: async () => {} });
   assert.equal(await failing.send({}), 'failed');
-  const gone = new FcmClient(account, { fetchImpl: fakeFetch([404]).fetchImpl, sleep: async () => {} });
-  assert.equal(await gone.send({}), 'invalid');
+  const missing = new FcmClient(account, { fetchImpl: fakeFetch([404]).fetchImpl, sleep: async () => {} });
+  assert.equal(await missing.send({}), 'failed');
 });
 
 test('dataBytes counts keys and values in UTF-8', () => {

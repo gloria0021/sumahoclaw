@@ -624,6 +624,7 @@
     <string name="notify_approval_session">대화: %1$s</string>
     <string name="notify_approval_target">대상: %1$s</string>
     <string name="notify_approval_title">승인 요청 · %1$s</string>
+    <string name="notify_approval_unconfirmed">도착했는지 확인하지 못했어요. 누르면 앱에서 확인합니다</string>
     <string name="notify_automation_failed">실행에 실패했습니다</string>
     <string name="notify_channel_approvals">승인 대기</string>
     <string name="notify_channel_approvals_desc">에이전트가 승인을 요청하면 알려 줍니다</string>

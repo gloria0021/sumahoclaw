@@ -624,6 +624,7 @@
     <string name="notify_approval_session">對話：%1$s</string>
     <string name="notify_approval_target">對象：%1$s</string>
     <string name="notify_approval_title">要求核准 · %1$s</string>
+    <string name="notify_approval_unconfirmed">無法確認是否已送達。點按即可在應用程式中確認</string>
     <string name="notify_automation_failed">執行失敗</string>
     <string name="notify_channel_approvals">待核准</string>
     <string name="notify_channel_approvals_desc">代理程式要求核准時通知你</string>

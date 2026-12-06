@@ -630,6 +630,7 @@
     <string name="notify_approval_session">Conversa: %1$s</string>
     <string name="notify_approval_target">Destino: %1$s</string>
     <string name="notify_approval_title">Aprovação solicitada · %1$s</string>
+    <string name="notify_approval_unconfirmed">Não foi possível confirmar a entrega. Toque para verificar no app</string>
     <string name="notify_automation_failed">Falha na execução</string>
     <string name="notify_channel_approvals">Aprovações pendentes</string>
     <string name="notify_channel_approvals_desc">Avisa quando um agente solicita aprovação</string>

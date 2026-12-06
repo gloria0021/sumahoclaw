@@ -77,7 +77,7 @@ Gateway のプラグイン — 承認待ちを拾えない（R4）。
 **Decision**: FCM HTTP v1（`POST https://fcm.googleapis.com/v1/projects/<project>/messages:send`）。
 OAuth 2.0 のアクセストークンは、サービスアカウントの鍵で署名した JWT（RS256）を `https://oauth2.googleapis.com/token` に渡して取る。トークンは 1 時間有効なので、55 分まで使い回す。
 
-- 応答が 404 か `UNREGISTERED` なら、その宛先を捨てる（FR-013）。`INVALID_ARGUMENT`（中身が大きすぎる・形が違う）・`SENDER_ID_MISMATCH` では捨てない（2026-12-06 改訂。以前は `INVALID_ARGUMENT` でも捨てていた。CJ レビュー）
+- 応答の詳細が `UNREGISTERED` なら、その宛先を捨てる（FR-013）。詳細の無い 404・`INVALID_ARGUMENT`（中身が大きすぎる・形が違う）・`SENDER_ID_MISMATCH` では捨てない（2026-12-06 改訂。以前は 404 と `INVALID_ARGUMENT` でも捨てていた。CJ レビュー・再レビュー）
 - data の合計（キーと値の UTF-8 のバイト数）が 4,096 を超えるなら、本文を外して送る（FR-013a）
 - `429` / `5xx` は `Retry-After` に従って最大 3 回まで再送し、だめなら捨てる（古い通知を後で出さない）
 - 鍵のファイルは送り手の設定でパスを指すだけで、送り手のコードもログも中身を出さない

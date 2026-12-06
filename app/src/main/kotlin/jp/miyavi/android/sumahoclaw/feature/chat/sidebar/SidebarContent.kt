@@ -432,7 +432,7 @@ fun SidePanel(
                     val busyAgents = remember(sessionsByAgent, automationBusy) {
                         sessionsByAgent.filterValues { list -> list.home?.running == true || list.sessions.any { it.running } }.keys + automationBusy
                     }
-                    // 未読のある会話の数（ホームを含む）。選んでいないタブにバッジで出し、切り替えなくても気づけるようにする
+                    // 未読のある会話の数（ホームを含む）。選んでいるかに関係なく、どのタブにもバッジで出し続ける
                     // （マスター指定 2026-12-06。Gateway は会話ごとの未読の有無だけを持つので、数えるのは会話の数）
                     val unreadCounts = remember(sessionsByAgent) {
                         sessionsByAgent.mapValues { (_, list) -> listOfNotNull(list.home).count { it.unread } + list.sessions.count { it.unread } }
@@ -460,7 +460,7 @@ fun SidePanel(
                                 BadgedBox(
                                     badge = {
                                         val count = unreadCounts[id]
-                                        if (!selectedTab && count != null) {
+                                        if (count != null) {
                                             val cd = androidx.compose.ui.res.pluralStringResource(R.plurals.agent_unread_cd, count, count)
                                             Badge(
                                                 containerColor = MaterialTheme.colorScheme.primary,

@@ -16,6 +16,12 @@ enum class FailureReason {
 /** RPC の失敗。 */
 class GatewayRpcException(val error: GatewayError) : Exception("${error.code}: ${error.message}") {
     val missingScope: Boolean get() = error.detailCode == "MISSING_SCOPE" || error.message.contains("missing scope", ignoreCase = true)
+    /** 送ったあと、応答が戻る前に接続が切れた（Gateway が受けたかは分からない）。手元で作った失敗で、Gateway の拒否ではない。 */
+    val connectionLost: Boolean get() = error.code == CONNECTION_LOST_CODE
+
+    companion object {
+        const val CONNECTION_LOST_CODE = "NOT_CONNECTED"
+    }
 }
 
 /** 接続が無い・切れたときの失敗。 */

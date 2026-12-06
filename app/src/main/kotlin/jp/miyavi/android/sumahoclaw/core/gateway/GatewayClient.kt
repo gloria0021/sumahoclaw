@@ -731,7 +731,7 @@ class GatewayClient(
     }
 
     private fun failPending() {
-        val error = GatewayError("NOT_CONNECTED", "connection closed", null, null, null)
+        val error = GatewayError(GatewayRpcException.CONNECTION_LOST_CODE, "connection closed", null, null, null)
         pending.values.forEach { it.complete(Frame.Response("", false, null, error)) }
         pending.clear()
     }

@@ -71,6 +71,10 @@ class ApprovalActionReceiver : BroadcastReceiver() {
             Outcome.SENT
         } catch (_: kotlinx.coroutines.TimeoutCancellationException) {
             Outcome.UNCONFIRMED
+        } catch (e: jp.miyavi.android.sumahoclaw.core.gateway.GatewayRpcException) {
+            // 送ったあとに接続が切れたのは、Gateway が受けたか分からない（拒否と分ける。CJ 再々レビュー 2026-12-06）
+            if (e.connectionLost) Outcome.UNCONFIRMED
+            else Outcome.FAILED.also { notifier.decidedApprovals -= item.key }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (_: Exception) {

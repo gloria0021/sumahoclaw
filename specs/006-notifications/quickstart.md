@@ -3,7 +3,7 @@
 ## 単体テスト
 
 ```sh
-./gradlew testDebugUnitTest --tests '*core.notify*'
+./gradlew testStoreDebugUnitTest --tests '*core.notify*'
 ```
 
 - `ReplyCompletionTest`: 実行中 → 止まった で完了、初めて見た行では出さない、同じ応答を重ねて出さない、利用者の文・エラーだけでは出さない、開いている会話は出さない

@@ -116,6 +116,19 @@ Tailscale推奨です。
   <img src="docs/media/launcher-shortcut-editor.png" width="220" alt="ショートカットの編集">
 </p>
 
+## 即時通知（自分でビルドする版）
+
+Play ストアと GitHub Release の版（flavor `store`）には Firebase のコードが入っていません。通知は Gateway との常時接続で受け取ります。
+
+常時接続なしで Firebase Cloud Messaging から即時に通知を受け取りたい場合は、`push` の版を自分でビルドします。
+
+1. Firebase プロジェクトを作り、Android アプリ `jp.miyavi.android.sumahoclaw`（開発版も使うなら `jp.miyavi.android.sumahoclaw.debug`）を登録します。
+2. `google-services.json` を落とし、`app/src/push/google-services.json` に置きます（Git には入りません）。
+3. ビルドして入れます: `./gradlew installPushRelease`（または `installPushDebug`）。アプリの ID は `store` の版と同じなので、同じ鍵で署名していれば上書きで入れ替わります。
+4. Gateway のマシンで送り手を動かします: [`push-sender/README.md`](push-sender/README.md)。Gateway に operator としてつなぐだけで OpenClaw の改造は要らず、通知の本文は端末ごとの鍵で暗号化するので Google からは読めません。
+
+設計: [`specs/011-push-notifications/`](specs/011-push-notifications/spec.md)
+
 ## プライバシーポリシー
 
 [プライバシーポリシー](docs/privacy-policy.md)（日本語 / English）

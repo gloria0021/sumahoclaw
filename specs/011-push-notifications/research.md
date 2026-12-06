@@ -180,3 +180,4 @@ Play Console（アプリの完全性 → アプリ署名）で確かめる。違
 |---|---|---|
 | `com.google.firebase:firebase-bom` ＋ `firebase-messaging` | `push` だけ | FCM の受け取り |
 | `com.google.gms.google-services`（Gradle プラグイン） | ビルド時だけ | Firebase の設定ファイルを読む（R1） |
+| `androidx.fragment:fragment`（1.9.1） | `push` だけ | Firebase（Play 開発者サービス）が引き込む 1.1.0 を引き上げる。1.1.0 のままだと Release の lint（`InvalidFragmentVersionForActivityResult`）で止まる（2026-12-06） |

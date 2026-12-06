@@ -78,12 +78,12 @@ app/
 │   │   └── PushPlatform.kt                  # 新規: flavor ごとの実装の入口（interface）
 │   ├── core/notify/Notifier.kt              # notifyReply などを PushManager から呼べるように切り出す。接続の借り
 │   └── feature/settings/NotificationSection.kt  # 即時通知の行（push だけ）
-├── src/store/kotlin/.../core/push/PushPlatformImpl.kt   # 何もしない
+├── src/store/kotlin/.../core/push/PushPlatforms.kt      # 何もしない（NoPushPlatform）
 ├── src/push/
 │   ├── AndroidManifest.xml                   # FirebaseMessagingService
 │   ├── google-services.json                  # .gitignore（ビルドする人が置く）
 │   └── kotlin/.../core/push/
-│       ├── PushPlatformImpl.kt               # FCM の宛先を取る
+│       ├── PushPlatforms.kt                  # FCM の宛先を取る
 │       └── SumahoFirebaseService.kt          # onNewToken・onMessageReceived
 └── src/test/kotlin/.../core/push/PushMessageTest.kt, PushRegistrationTest.kt
 push-sender/

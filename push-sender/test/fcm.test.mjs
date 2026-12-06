@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, createVerify } from 'node:crypto';
 import { test } from 'node:test';
-import { buildJwt, buildMessage, classifyResponse, FcmClient } from '../lib/fcm.mjs';
+import { buildJwt, buildMessage, classifyResponse, dataBytes, FcmClient } from '../lib/fcm.mjs';
 
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const account = {
@@ -20,7 +20,9 @@ test('buildJwt is a verifiable RS256 token', () => {
 test('classifyResponse', () => {
   assert.equal(classifyResponse(200, {}), 'ok');
   assert.equal(classifyResponse(404, {}), 'invalid');
-  assert.equal(classifyResponse(400, { error: { status: 'INVALID_ARGUMENT' } }), 'invalid');
+  // 中身の誤り・送り手の設定の誤りでは宛先を捨てない
+  assert.equal(classifyResponse(400, { error: { status: 'INVALID_ARGUMENT' } }), 'failed');
+  assert.equal(classifyResponse(403, { error: { status: 'PERMISSION_DENIED', details: [{ errorCode: 'SENDER_ID_MISMATCH' }] } }), 'failed');
   assert.equal(classifyResponse(400, { error: { details: [{ errorCode: 'UNREGISTERED' }] } }), 'invalid');
   assert.equal(classifyResponse(429, {}), 'retry');
   assert.equal(classifyResponse(503, {}), 'retry');
@@ -51,6 +53,10 @@ test('send gives up after 3 attempts and reports invalid tokens', async () => {
   assert.equal(await failing.send({}), 'failed');
   const gone = new FcmClient(account, { fetchImpl: fakeFetch([404]).fetchImpl, sleep: async () => {} });
   assert.equal(await gone.send({}), 'invalid');
+});
+
+test('dataBytes counts keys and values in UTF-8', () => {
+  assert.equal(dataBytes({ a: 'あ', bb: 1 }), 1 + 3 + 2 + 1);
 });
 
 test('buildMessage stringifies data and drops nulls', () => {

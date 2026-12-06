@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -69,6 +70,8 @@ internal class Notifier(
 
     /** 一時的に接続を保つ借り（即時通知を受けたとき・通知のボタンで決定を送るとき。spec 011 research R9）。 */
     private val leases = kotlinx.coroutines.flow.MutableStateFlow(0)
+    /** 応答の通知の「確かめて・出して・印を付ける」を 1 つずつにする（006 と即時通知が同時に同じ応答を出さない）。 */
+    private val replyLock = kotlinx.coroutines.sync.Mutex()
 
     /** 休んでいた接続を前に戻ってつなぎ直した。このつなぎ直しでは、裏にいたあいだに終わった応答を通知しない（未読の点で分かる）。 */
     @Volatile private var quietCatchUp = false
@@ -167,32 +170,53 @@ internal class Notifier(
 
     // ---- 即時通知（spec 011）。種類ごとのオン・オフと開いている会話の判定は 006 と同じ ----
 
-    /** 本文を解いた応答の通知。同じ応答は重ねて出さない（006 と同じ印）。 */
-    fun showPushReply(agentId: String?, sessionKey: String, content: jp.miyavi.android.sumahoclaw.core.push.ReplyContent) {
+    /**
+     * 今の通知の設定。即時通知で裏から起きた直後は、設定を読み込む前の既定値（[config]）が残っているので、保存先から読み直す（spec 011）。
+     */
+    suspend fun currentConfig(): NotificationSettings = settings.notifications.first().also { config = it }
+
+    /**
+     * 本文を解いた応答の通知（spec 011）。同じ応答は 006 と同じ印で重ねて出さない。印は表示し終えてから付ける
+     * （先に付けると、FCM で起きたプロセスが表示の前に止められたとき、二度と出ない。CJ レビュー 2026-12-06）。
+     */
+    suspend fun showPushReply(agentId: String?, sessionKey: String, content: jp.miyavi.android.sumahoclaw.core.push.ReplyContent) {
+        val config = currentConfig()
         if (!config.enabled || !config.notifyReplies || foreground.isViewing(sessionKey)) return
-        if (content.replyId != null) {
-            if (notified.getString(sessionKey, null) == content.replyId) return
-            notified.edit().putString(sessionKey, content.replyId).apply()
-        }
         val id = agentId ?: return showPushPlaceholder(jp.miyavi.android.sumahoclaw.core.push.PushKind.REPLY, sessionKey, null)
-        val agentName = content.agentName ?: sessions.agents.value.agents.firstOrNull { it.id == id }?.name ?: context.getString(R.string.notify_agent_fallback)
-        val text = if (content.imageOnly) context.getString(R.string.notify_reply_image) else content.text
-        scope.launch(Dispatchers.Main.immediate) {
-            center.showReply(id, agentName, sessionKey, content.sessionTitle ?: context.getString(R.string.session_untitled), text, avatar(id))
+        replyLock.withLock {
+            if (content.replyId != null && notified.getString(sessionKey, null) == content.replyId) return
+            val agentName = content.agentName ?: sessions.agents.value.agents.firstOrNull { it.id == id }?.name ?: context.getString(R.string.notify_agent_fallback)
+            val text = if (content.imageOnly) context.getString(R.string.notify_reply_image) else content.text
+            center.showReply(id, agentName, sessionKey, content.sessionTitle ?: context.getString(R.string.session_untitled), text, avatarOrNull(id))
+            content.replyId?.let { notified.edit().putString(sessionKey, it).commit() }
         }
     }
 
-    /** 本文を解いた承認の通知（ボタン付き）。押したときにつながっていなければ、ボタンの受け手がつないでから送る。 */
-    fun showPushApproval(content: jp.miyavi.android.sumahoclaw.core.push.ApprovalContent) {
+    /** 本文を解いた承認の通知（ボタン付き。spec 011）。つながない。ボタンを押したときに受け手がつないで送る。 */
+    suspend fun showPushApproval(content: jp.miyavi.android.sumahoclaw.core.push.ApprovalContent) {
+        val config = currentConfig()
         if (!config.enabled || !config.notifyApprovals || foreground.inForeground.value) return
-        if (content.approval.expiresAt <= System.currentTimeMillis()) return
         val item = content.approval
-        scope.launch(Dispatchers.Main.immediate) {
-            center.showApproval(item, content.agentName, content.sessionTitle, item.agentId?.let { avatar(it) })
-        }
+        if (item.expiresAt <= System.currentTimeMillis()) return
+        center.showApproval(item, content.agentName, content.sessionTitle, item.agentId?.let { avatarOrNull(it) })
     }
 
-    fun showPushAutomationFailure(failure: AutomationFailure) = onAutomationFailure(failure)
+    suspend fun showPushAutomationFailure(failure: AutomationFailure) {
+        currentConfig()
+        onAutomationFailure(failure)
+    }
+
+    /** 種類ごとの通知がオンか（受け取ったときに、つなぐ前に確かめる。spec 011）。 */
+    suspend fun wants(kind: jp.miyavi.android.sumahoclaw.core.push.PushKind): Boolean {
+        val config = currentConfig()
+        if (!config.enabled) return false
+        return when (kind) {
+            jp.miyavi.android.sumahoclaw.core.push.PushKind.REPLY -> config.notifyReplies
+            jp.miyavi.android.sumahoclaw.core.push.PushKind.APPROVAL -> config.notifyApprovals
+            jp.miyavi.android.sumahoclaw.core.push.PushKind.AUTOMATION_FAILURE -> config.notifyAutomationFailures
+            else -> true
+        }
+    }
 
     /** 本文を解けず、Gateway からも取れなかったときの題だけの通知（spec 011 FR-022）。 */
     fun showPushPlaceholder(kind: jp.miyavi.android.sumahoclaw.core.push.PushKind, ref: String, agentId: String?) {
@@ -215,10 +239,11 @@ internal class Notifier(
         return true
     }
 
-    fun showPushTest() {
+    suspend fun showPushTest() {
+        sessions.awaitRosterCache()
         val state = sessions.agents.value
         val agent = state.agents.firstOrNull { it.id == state.defaultId } ?: state.agents.firstOrNull()
-        scope.launch(Dispatchers.Main.immediate) { center.showTest(agent?.id, agent?.name, agent?.let { avatar(it.id) }, push = true) }
+        center.showTest(agent?.id, agent?.name, agent?.let { avatarOrNull(it.id) }, push = true)
     }
 
     /** アプリが前に来た・端末が起動した（裏からは常駐を始められないので、ここで始め直す）。 */
@@ -268,19 +293,21 @@ internal class Notifier(
             }).asObject()?.array("messages").orEmpty()
         }.getOrNull()?.mapIndexedNotNull { i, el -> (el as? JsonObject)?.let { Parse.message(it, i) } } ?: return
         val reply = replyToNotify(messages) ?: return
-        // 同じ応答は重ねて出さない（つなぎ直し・プロセスの再起動を越えて）
-        if (notified.getString(session.key, null) == reply.id) return
-        if (foreground.isViewing(session.key)) return
-        notified.edit().putString(session.key, reply.id).apply()
-        val agentName = sessions.agents.value.agents.firstOrNull { it.id == agentId }?.name ?: context.getString(R.string.notify_agent_fallback)
-        center.showReply(
-            agentId = agentId,
-            agentName = agentName,
-            sessionKey = session.key,
-            title = session.title ?: context.getString(R.string.session_untitled),
-            text = notificationText(reply, context.getString(R.string.notify_reply_image)),
-            avatar = avatar(agentId),
-        )
+        // 同じ応答は重ねて出さない（つなぎ直し・プロセスの再起動を越えて。即時通知と同じ印。印は表示し終えてから付ける）
+        replyLock.withLock {
+            if (notified.getString(session.key, null) == reply.id) return
+            if (foreground.isViewing(session.key)) return
+            val agentName = sessions.agents.value.agents.firstOrNull { it.id == agentId }?.name ?: context.getString(R.string.notify_agent_fallback)
+            center.showReply(
+                agentId = agentId,
+                agentName = agentName,
+                sessionKey = session.key,
+                title = session.title ?: context.getString(R.string.session_untitled),
+                text = notificationText(reply, context.getString(R.string.notify_reply_image)),
+                avatar = avatarOrNull(agentId),
+            )
+            notified.edit().putString(session.key, reply.id).commit()
+        }
     }
 
     private fun syncApprovals(list: List<PendingApproval>, inForeground: Boolean) {
@@ -317,6 +344,10 @@ internal class Notifier(
     }
 
     /** エージェントの顔を丸く切った画像（通知の大きなアイコン）。読めなければ null（通知は顔なしで出す）。 */
+    /** 顔の画像。待ちきれなければ省く（通知を出すのを顔の読み込みで待たせない）。 */
+    private suspend fun avatarOrNull(agentId: String): android.graphics.Bitmap? =
+        kotlinx.coroutines.withTimeoutOrNull(AVATAR_TIMEOUT_MS) { avatar(agentId) }
+
     private suspend fun avatar(agentId: String): android.graphics.Bitmap? {
         // 即時通知で裏から起きた直後は、手元の控えの一覧をまだ読んでいない（読み終えるまで待つ。spec 011）
         sessions.awaitRosterCache()
@@ -337,5 +368,7 @@ internal class Notifier(
         const val BACKGROUND_GRACE_MS = 60_000L
         /** 通知の大きなアイコンの大きさ（端末が縮めて使う）。 */
         const val AVATAR_PX = 192
+        /** 顔の画像を待つ上限。FCM の受け取りは約 20 秒で打ち切られうるので短く。 */
+        const val AVATAR_TIMEOUT_MS = 3_000L
     }
 }

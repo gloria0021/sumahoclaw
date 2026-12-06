@@ -75,7 +75,8 @@ internal class PushManager(
                     val wanted = enabled && notifier.center.permitted()
                     when {
                         !wanted -> {
-                            if (connected && prefs.contains(KEY_TOKEN)) unregister()
+                            // 解除できるまで記録を残し、つながるたびにやり直す（記録だけ消すと、オフなのに起こされ続ける。CJ レビュー 2026-12-06）
+                            if (connected && prefs.contains(KEY_SENDER)) unregister()
                             _status.value = PushStatus.Off
                         }
                         connected -> register(force = false)
@@ -89,11 +90,16 @@ internal class PushManager(
     fun onNewToken() {
         if (!platform.available) return
         prefs.edit().remove(KEY_TOKEN).apply()
-        scope.launch { if (gateway.state.value is ConnectionState.Connected) register(force = true) }
+        scope.launch { if (gateway.state.value is ConnectionState.Connected && wanted()) register(force = true) }
     }
 
-    /** 設定の画面を開いたとき・押したとき。 */
-    suspend fun registerNow() = register(force = true)
+    /** 設定の画面で押したとき。「通知設定」がオフ・許可が無いなら登録しない。 */
+    suspend fun registerNow() {
+        if (wanted()) register(force = true) else _status.value = PushStatus.Off
+    }
+
+    /** 登録してよいか（「通知設定」がオンで、通知の許可がある）。どの入口でも登録の前に確かめる。 */
+    private suspend fun wanted(): Boolean = settings.notifications.first().enabled && notifier.center.permitted()
 
     private suspend fun senderUrl(): String? =
         settings.pushSenderUrl.first()?.takeIf(String::isNotBlank) ?: defaultSenderUrl(secrets.loadConnection()?.url)
@@ -122,8 +128,11 @@ internal class PushManager(
 
     private suspend fun unregister() = lock.withLock {
         val base = prefs.getString(KEY_SENDER, null) ?: senderUrl() ?: return@withLock
-        post(base, SenderAction.UNREGISTER, null, null)
-        prefs.edit().clear().apply()
+        // 断られた（もう登録が無い・この端末を許していない）ときも、送り手に届いたので記録を消す。届かなければ残してやり直す
+        when (post(base, SenderAction.UNREGISTER, null, null)) {
+            null, PushFailure.FORBIDDEN -> prefs.edit().clear().apply()
+            else -> Unit
+        }
     }
 
     /** 送り手にテストの通知を頼む。成功したら true。 */
@@ -201,8 +210,10 @@ internal class PushManager(
             }
             else -> Unit
         }
-        // つながっていれば、常駐の側（006）が同じ出来事で通知する（二重にしない。FR-023）
-        if (gateway.state.value is ConnectionState.Connected) return
+        // 種類ごとの通知がオフなら、つなぎも解きもしない（CJ レビュー 2026-12-06）
+        if (!notifier.wants(message.kind)) return
+        // つながっていても捨てない。006 の側が同じ出来事を通知したかは、出来事ごとの印（応答の id・通知の id）で見分ける
+        // （つながっているかで捨てると、つなぎ直しの静かな追いつきで出さなかった応答が、どちらからも出ない。CJ レビュー 2026-12-06）
         val plain = decrypt(message)
         when (message.kind) {
             PushKind.REPLY -> {
@@ -216,18 +227,23 @@ internal class PushManager(
             PushKind.APPROVAL -> {
                 val key = message.approvalKey ?: return
                 val content = plain?.let { parseApprovalContent(message, it) }
-                if (content != null) notifier.showPushApproval(content)
-                // つないで承認の一覧に入れる。入れば 006 の方針で接続が保たれ、通知のボタンがそのまま効く
+                if (content != null) {
+                    // 本文があれば通知だけ出し、つながない。つなぐのはボタンを押したとき（電池。CJ レビュー 2026-12-06）
+                    notifier.showPushApproval(content)
+                    return
+                }
+                // 解けなければ、つないで承認の一覧に入れる（入れば 006 の通知が出て、ボタンが効く）
                 val listed = notifier.withConnection(CONNECT_TIMEOUT_MS) {
                     withTimeoutOrNull(LIST_TIMEOUT_MS) { approvals.requests.first { list -> list.any { it.key == key } } } != null
                 }
-                if (content == null && listed != true) notifier.showPushPlaceholder(PushKind.APPROVAL, message.ref, message.agentId)
+                if (listed != true) notifier.showPushPlaceholder(PushKind.APPROVAL, message.ref, message.agentId)
             }
             PushKind.AUTOMATION_FAILURE -> {
                 val jobId = message.jobId ?: return
                 val content = plain?.let(::parseAutomationContent)
                 if (content != null) {
-                    notifier.showPushAutomationFailure(AutomationFailure(jobId, content.name, message.agentId, content.error, message.atMs))
+                    // 実行の時刻は送り手が Gateway から受けたもの（006 と同じ印で重ねない）
+                    notifier.showPushAutomationFailure(AutomationFailure(jobId, content.name, message.agentId, content.error, content.runAt ?: message.atMs))
                 } else {
                     notifier.showPushPlaceholder(PushKind.AUTOMATION_FAILURE, jobId, message.agentId)
                 }

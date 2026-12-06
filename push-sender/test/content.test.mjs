@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { aadOf, BODY_LIMIT_BYTES, decryptBody, encryptBody, fitApproval, plainText, refOf, replyBody, replyToNotify } from '../lib/content.mjs';
+import { aadOf, automationBody, BODY_LIMIT_BYTES, clipToBytes, decryptBody, encryptBody, fitApproval, plainText, refOf, replyBody, replyToNotify } from '../lib/content.mjs';
 
 // アプリの PushCryptoTest と同じ試験の値（送り手で作ったものを端末で解けることを、両方のテストで確かめる）
 export const VECTOR = {
@@ -58,6 +58,15 @@ test('replyBody clips to 300 chars and marks image-only replies', () => {
   const image = replyBody({ id: 'r', markdown: '', image: true }, { agentName: 'A', sessionTitle: 'S' });
   assert.equal(image.text, '');
   assert.equal(image.image, true);
+});
+
+test('automationBody clips long errors so the FCM data stays under the limit', () => {
+  const body = automationBody({ name: '朝', error: 'エ'.repeat(5000), runAt: 9 });
+  assert.ok(body.error.endsWith('…'));
+  assert.ok(Buffer.byteLength(JSON.stringify(body)) <= BODY_LIMIT_BYTES);
+  assert.equal(body.runAt, 9);
+  assert.equal(clipToBytes('short', 100), 'short');
+  assert.equal(clipToBytes(null, 10), null);
 });
 
 test('fitApproval keeps small bodies and clips large ones under the limit', () => {

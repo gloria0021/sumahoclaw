@@ -25,26 +25,26 @@ class ApprovalActionReceiver : BroadcastReceiver() {
         val pending = goAsync()
         container.appScope.launch(Dispatchers.Main) {
             try {
-                // 即時通知（spec 011）で出した承認は、接続を休んでいて一覧に無いことがある。つないで一覧が届くのを待つ
-                val item = container.approvals.requests.value.firstOrNull { it.key == key }
-                    ?: notifier.withConnection(CONNECT_TIMEOUT_MS) {
-                        kotlinx.coroutines.withTimeoutOrNull(LIST_TIMEOUT_MS) {
+                // 即時通知（spec 011）で出した承認は、接続を休んでいて一覧に無いことがある。接続を借りてから一覧に届くのを待ち、
+                // 借りたまま決定を送る。つなげなかったのと、つないでも一覧に無い（もう片付いた）のは分けて示す（CJ レビュー 2026-12-06）
+                val outcome = notifier.withConnection(CONNECT_TIMEOUT_MS) {
+                    val item = container.approvals.requests.value.firstOrNull { it.key == key }
+                        ?: kotlinx.coroutines.withTimeoutOrNull(LIST_TIMEOUT_MS) {
                             container.approvals.requests.first { list -> list.any { it.key == key } }.first { it.key == key }
                         }
-                    }
-                if (item == null) {
-                    notifier.center.approvalResult(key, R.string.notify_approval_gone, openOnTap = false)
-                    return@launch
-                }
-                notifier.decidedApprovals += key
-                val sent = runCatching { container.approvals.resolve(item, decision) }.isSuccess
-                when {
-                    !sent -> {
-                        notifier.decidedApprovals -= key
-                        notifier.center.approvalResult(key, R.string.notify_approval_failed, openOnTap = true)
-                    }
-                    decision == ApprovalDecision.DENY -> notifier.center.approvalResult(key, R.string.notify_approval_denied, openOnTap = false)
-                    else -> notifier.center.approvalResult(key, R.string.notify_approval_allowed, openOnTap = false)
+                        ?: return@withConnection Outcome.GONE
+                    notifier.decidedApprovals += key
+                    if (runCatching { container.approvals.resolve(item, decision) }.isSuccess) Outcome.SENT
+                    else Outcome.FAILED.also { notifier.decidedApprovals -= key }
+                } ?: Outcome.FAILED
+                when (outcome) {
+                    Outcome.GONE -> notifier.center.approvalResult(key, R.string.notify_approval_gone, openOnTap = false)
+                    Outcome.FAILED -> notifier.center.approvalResult(key, R.string.notify_approval_failed, openOnTap = true)
+                    Outcome.SENT -> notifier.center.approvalResult(
+                        key,
+                        if (decision == ApprovalDecision.DENY) R.string.notify_approval_denied else R.string.notify_approval_allowed,
+                        openOnTap = false,
+                    )
                 }
             } finally {
                 pending.finish()
@@ -52,12 +52,14 @@ class ApprovalActionReceiver : BroadcastReceiver() {
         }
     }
 
+    private enum class Outcome { SENT, FAILED, GONE }
+
     companion object {
         private const val EXTRA_KIND = "kind"
         private const val EXTRA_ID = "id"
         private const val EXTRA_DECISION = "decision"
         private const val CONNECT_TIMEOUT_MS = 8_000L
-        private const val LIST_TIMEOUT_MS = 4_000L
+        private const val LIST_TIMEOUT_MS = 3_000L
 
         internal fun intent(context: Context, key: ApprovalKey, decision: ApprovalDecision): PendingIntent =
             PendingIntent.getBroadcast(

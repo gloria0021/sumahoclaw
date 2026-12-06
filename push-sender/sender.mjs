@@ -10,9 +10,9 @@
 import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { aadOf, encryptBody, fitApproval, MESSAGE_VERSION, refOf, replyBody, replyToNotify } from './lib/content.mjs';
+import { aadOf, automationBody, encryptBody, fitApproval, MESSAGE_VERSION, refOf, replyBody, replyToNotify } from './lib/content.mjs';
 import { agentNames, approvalEvent, automationFailure, readApproval, readSession, RunTracker } from './lib/detect.mjs';
-import { buildMessage, FcmClient } from './lib/fcm.mjs';
+import { buildMessage, DATA_LIMIT_BYTES, dataBytes, FcmClient } from './lib/fcm.mjs';
 import { createDeviceIdentity, GatewayConnection } from './lib/gateway.mjs';
 import { createHandler, listen } from './lib/http.mjs';
 import { readJson, Registry, writeJsonPrivate } from './lib/registry.mjs';
@@ -37,6 +37,8 @@ async function loadConfig() {
     gatewayToken: config.gatewayToken ?? process.env.GATEWAY_AUTH_TOKEN ?? null,
     serviceAccountFile: resolve(expandHome(config.serviceAccountFile)),
     listen: config.listen ?? '127.0.0.1:18791',
+    // 通知を届けてよい端末（Gateway の機器の id）。無ければどの端末も登録できない（本文に会話と承認の中身が入るため）
+    allowedDevices: new Set(Array.isArray(config.allowedDevices) ? config.allowedDevices.filter((id) => typeof id === 'string') : []),
     stateDir: resolve(expandHome(process.env.SUMAHOCLAW_PUSH_STATE ?? config.stateDir ?? join(homedir(), '.local/state/sumahoclaw-push'))),
   };
 }
@@ -47,6 +49,15 @@ async function main() {
   const account = JSON.parse(await readFile(config.serviceAccountFile, 'utf8'));
   const fcm = new FcmClient(account);
   const registry = await Registry.open(config.stateDir);
+  const allowed = (deviceId) => config.allowedDevices.has(deviceId);
+  // 許可を外した端末は、既にある登録からも除く
+  for (const entry of [...registry.devices]) {
+    if (!allowed(entry.deviceId)) {
+      log(`removed ${entry.deviceId.slice(0, 8)}: not in allowedDevices`);
+      await registry.remove(entry.deviceId);
+    }
+  }
+  if (config.allowedDevices.size === 0) log('allowedDevices is empty: no device can register (see push-sender/README.md)');
   const identityPath = join(config.stateDir, 'device.json');
   let identity = await readJson(identityPath, null);
   if (!identity) {
@@ -102,9 +113,14 @@ async function main() {
   const broadcast = async (kind, fields, body, ttlSeconds) => {
     const at = String(Date.now());
     const ref = refOf(kind, fields);
-    for (const entry of [...registry.devices]) {
+    for (const entry of registry.devices.filter((d) => allowed(d.deviceId))) {
       const data = { v: MESSAGE_VERSION, kind, at, ...fields };
       if (body) data.body = encryptBody(entry.contentKey, aadOf(kind, at, ref), body);
+      // それでも上限を超えるなら本文を外して送る（端末は Gateway から取るか、題だけの通知にする）
+      if (dataBytes(data) > DATA_LIMIT_BYTES) {
+        log(`fcm: ${kind} body too large, sending without body`);
+        delete data.body;
+      }
       const result = await fcm.send(buildMessage({ token: entry.fcmToken, data, ttlSeconds, collapseKey: `${kind === 'approval-resolved' ? 'approval' : kind}:${ref}`.slice(0, 200) }))
         .catch((error) => (log(`fcm: ${error.message}`), 'failed'));
       const who = entry.deviceId.slice(0, 8);
@@ -167,7 +183,7 @@ async function main() {
     if (name === 'cron') {
       const failure = automationFailure(payload);
       if (failure && registry.devices.length) {
-        broadcast('automation-failure', { agentId: failure.agentId, jobId: failure.jobId }, { name: failure.name, error: failure.error }, TTL['automation-failure'])
+        broadcast('automation-failure', { agentId: failure.agentId, jobId: failure.jobId }, automationBody(failure), TTL['automation-failure'])
           .catch((e) => log(`cron: ${e.message}`));
       }
       return;
@@ -199,6 +215,7 @@ async function main() {
   });
 
   const handler = createHandler({
+    allowed,
     presence: () => gateway.request('system-presence', {}),
     registry,
     log,

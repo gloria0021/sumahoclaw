@@ -17,16 +17,23 @@ export function buildJwt(account, nowSec = Math.floor(Date.now() / 1000)) {
   return `${unsigned}.${signature}`;
 }
 
-/** 送った結果の分け方。`invalid` は宛先を捨てる、`retry` は待って送り直す、`failed` は諦める。 */
+/**
+ * 送った結果の分け方。`invalid` は宛先を捨てる、`retry` は待って送り直す、`failed` は諦める（宛先は残す）。
+ * 宛先を捨てるのは、宛先の失効が確定した応答（404・`UNREGISTERED`）だけ。一般の `INVALID_ARGUMENT`（中身が大きすぎる・形が違う）や
+ * 送り手の設定の誤り（`SENDER_ID_MISMATCH`）で端末の登録を消すと、それ以降の通知がすべて止まる（CJ レビュー 2026-12-06）。
+ */
 export function classifyResponse(status, body) {
   if (status >= 200 && status < 300) return 'ok';
-  const code = body?.error?.details?.find?.((d) => d?.errorCode)?.errorCode ?? body?.error?.status;
-  if (status === 404 || code === 'UNREGISTERED') return 'invalid';
-  if (status === 400 && (code === 'INVALID_ARGUMENT' || code === 'SENDER_ID_MISMATCH')) return 'invalid';
-  if (status === 403 && code === 'SENDER_ID_MISMATCH') return 'invalid';
+  const codes = [body?.error?.status, ...(Array.isArray(body?.error?.details) ? body.error.details.map((d) => d?.errorCode) : [])];
+  if (status === 404 || codes.includes('UNREGISTERED')) return 'invalid';
   if (status === 429 || status >= 500) return 'retry';
   return 'failed';
 }
+
+/** FCM の data の上限（キーと値の合計のバイト数）。 */
+export const DATA_LIMIT_BYTES = 4096;
+
+export const dataBytes = (data) => Object.entries(data).reduce((n, [k, v]) => n + Buffer.byteLength(k) + Buffer.byteLength(String(v)), 0);
 
 export class FcmClient {
   #account;

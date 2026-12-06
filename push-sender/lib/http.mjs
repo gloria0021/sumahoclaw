@@ -40,12 +40,13 @@ export function presenceHasOperator(rows, deviceId) {
 }
 
 /**
+ * @param deps.allowed   (deviceId) => boolean。登録を許す端末（設定の allowedDevices）。operator の権限を絞った端末に本文を届けないため
  * @param deps.presence  () => Promise<rows>（Gateway の system-presence）。つながっていなければ投げる
  * @param deps.registry  Registry
  * @param deps.sendTest  (entry) => Promise<string>
  * @param deps.status    () => object
  */
-export function createHandler({ presence, registry, sendTest, status, log = () => {} }) {
+export function createHandler({ allowed = () => false, presence, registry, sendTest, status, log = () => {} }) {
   const hits = new Map();
   const limited = (deviceId) => {
     const now = Date.now();
@@ -86,6 +87,11 @@ export function createHandler({ presence, registry, sendTest, status, log = () =
       return reply(403, { ok: false, error: 'forbidden' });
     }
     if (limited(body.deviceId)) return reply(429, { ok: false, error: 'rate-limited' });
+    // 外すのはいつでも受ける（自分の登録を消すだけ）。登録とテストは、許した端末だけ（CJ レビュー 2026-12-06）
+    if (action !== 'unregister' && !allowed(body.deviceId)) {
+      log(`http: ${action} refused for ${who} (not in allowedDevices; add "${body.deviceId}" to the config to allow it)`);
+      return reply(403, { ok: false, error: 'forbidden' });
+    }
     let rows;
     try {
       rows = await presence();

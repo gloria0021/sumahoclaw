@@ -49,7 +49,7 @@
 |---|---|
 | `reply` | `agentName`・`sessionTitle`・`text`（300 文字まで）・`replyId`（履歴の id。006 の通知済みの印に使う）・`image`（文が無く画像だけのとき true） |
 | `approval` | `agentName`・`sessionTitle`・`detail`（コマンドまたは題）・`target`（文字列の配列）・`warning`・`decisions`（`once`・`always`・`deny` の配列）・`expiresAtMs`・`truncated` |
-| `automation-failure` | `name`・`error`（1 行目） |
+| `automation-failure` | `name`・`error`（1 行目。長ければ縮める）・`runAt`（実行の時刻。006 と同じ印に使う） |
 
 本文の JSON は UTF-8 で 2,800 バイトまで（research R13）。
 

@@ -36,8 +36,10 @@ test('presenceHasOperator', () => {
 test('register, test and unregister over HTTP', async () => {
   const registry = await Registry.open(dir);
   let connected = [{ deviceId: device.deviceId, roles: ['operator'] }];
+  let allow = false;
   const sent = [];
   const server = await listen(createHandler({
+    allowed: (id) => allow && id === device.deviceId,
     presence: async () => connected,
     registry,
     sendTest: async (entry) => (sent.push(entry.fcmToken), 'ok'),
@@ -46,6 +48,9 @@ test('register, test and unregister over HTTP', async () => {
   const base = `http://127.0.0.1:${server.address().port}`;
   const post = (path, body) => fetch(base + path, { method: 'POST', body: JSON.stringify(body) });
   try {
+    // 許していない端末は、署名が正しく Gateway につながっていても登録できない
+    assert.equal((await post('/register', signed('register'))).status, 403);
+    allow = true;
     assert.equal((await post('/register', signed('register'))).status, 200);
     assert.equal(registry.find(device.deviceId).contentKey, KEY);
     assert.equal((await stat(join(dir, 'devices.json'))).mode & 0o777, 0o600);

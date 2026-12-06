@@ -54,3 +54,11 @@
 - [x] T024 `README.md`: 自分用ビルドの作り方（`google-services.json` の置き場所、`installPushRelease`、送り手）
 - [x] T025 `docs/design/screens.md`: 通知の設定の行が増えたこと
 - [ ] T026 quickstart の確かめ（実機 1〜13）。結果を spec の Status に
+
+## Phase 8: レビューの直し（CJ レビュー 2026-12-06）
+
+- [x] T027 `S/lib/fcm.mjs`: 宛先を捨てるのは 404・`UNREGISTERED` だけ。`S/lib/content.mjs`・`S/sender.mjs`: 自動化の本文を縮め、data が 4,096 バイトを超えたら本文を外す（FR-013・FR-013a）
+- [x] T028 `S/lib/http.mjs`・`S/sender.mjs`: 設定の `allowedDevices` に無い端末は登録できず、既存の登録からも除く（FR-013b）
+- [x] T029 `M/core/push/PushManager.kt`・`M/core/notify/Notifier.kt`: つながっていても捨てず、応答の印で重ねない。印は表示し終えてから付ける。種類のオン・オフを先に見て、解けた承認はつながない（FR-023・FR-023a）
+- [x] T030 `M/core/notify/ApprovalActionReceiver.kt`: つなげなかったときは「送れなかった」、見つからないときだけ「片付いた」（FR-024）
+- [x] T031 `M/core/push/PushManager.kt`: どの入口でも登録の前に設定と許可を確かめ、解除は届くまで記録を残してやり直す

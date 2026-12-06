@@ -77,7 +77,8 @@ Gateway のプラグイン — 承認待ちを拾えない（R4）。
 **Decision**: FCM HTTP v1（`POST https://fcm.googleapis.com/v1/projects/<project>/messages:send`）。
 OAuth 2.0 のアクセストークンは、サービスアカウントの鍵で署名した JWT（RS256）を `https://oauth2.googleapis.com/token` に渡して取る。トークンは 1 時間有効なので、55 分まで使い回す。
 
-- 応答が `404 UNREGISTERED` / `400 INVALID_ARGUMENT`（宛先の形が違う）なら、その宛先を捨てる（FR-013）
+- 応答が 404 か `UNREGISTERED` なら、その宛先を捨てる（FR-013）。`INVALID_ARGUMENT`（中身が大きすぎる・形が違う）・`SENDER_ID_MISMATCH` では捨てない（2026-12-06 改訂。以前は `INVALID_ARGUMENT` でも捨てていた。CJ レビュー）
+- data の合計（キーと値の UTF-8 のバイト数）が 4,096 を超えるなら、本文を外して送る（FR-013a）
 - `429` / `5xx` は `Retry-After` に従って最大 3 回まで再送し、だめなら捨てる（古い通知を後で出さない）
 - 鍵のファイルは送り手の設定でパスを指すだけで、送り手のコードもログも中身を出さない
 
@@ -114,7 +115,7 @@ OAuth 2.0 のアクセストークンは、サービスアカウントの鍵で�
 
 **Decision**: `FirebaseMessagingService.onMessageReceived` から、main の `PushManager.handle(data)` を呼ぶ。
 
-1. 今つながっていて、常駐の見張り（006 の `Notifier`）が動いているなら、何もしない（常駐の接続の側が同じ出来事で通知する。FR-023）
+1. 種類ごとの通知がオフなら何もしない。つながっていても捨てない（2026-12-06 改訂。以前はつながっていれば何もしなかった。重ねないのは R10 の印で行う）
 2. そうでなければ、接続を一時的に保つ「借り」を取り（006 の接続の方針に、前にいる・常時接続・承認待ち・ダウンロード中に並ぶ条件として足す）、つながるのを最大 8 秒待つ
 3. つながったら、種類ごとに 006 と同じ道で通知する:
    - 応答の完了: `sessions.list` で会話の行を取り、`Notifier.notifyReply` と同じ処理（`chat.history` → `replyToNotify` → `showReply`）。同じ応答は重ねない（006 の `notified`）
@@ -133,8 +134,10 @@ OAuth 2.0 のアクセストークンは、サービスアカウントの鍵で�
 ## R10. 二重に出さない
 
 **Decision**: 通知の id を 006 と同じにする（応答は `replyId(sessionKey)`、承認は `approvalId(key)`、自動化は `jobId`）。
-同じ id で出せば書き換わるだけで、並ばない。加えて R9 の 1 で、常駐の側が動いているときは受け取った側が何もしない。
-応答は 006 の `notified`（会話ごとに最後に通知した応答の id）で、同じ応答を 2 回出さない。
+同じ id で出せば書き換わるだけで、並ばない。
+応答は 006 の `notified`（会話ごとに最後に通知した応答の id）で、同じ応答を 2 回出さない。送り手の `replyId` はアプリの `ChatMessage.id` と同じ作り方（`__openclaw.id`、無ければ `i<添字>-<時刻>`。どちらも `chat.history` の `limit: 6`）。
+確かめて・出して・印を付けるまでを 1 つの鍵（`Mutex`）で囲み、印は表示し終えてから付ける（FCM で起きたプロセスが表示の前に止められても、次に出せるように）。
+自動化の失敗は、送り手が本文に入れる実行の時刻（`runAt`）で 006 と同じ印（`jobId:runAt`）にする（2026-12-06 改訂。CJ レビュー）
 
 ## R11. 上書きの入れ替えと署名
 

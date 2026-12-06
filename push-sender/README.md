@@ -22,9 +22,14 @@ SumahoClaw の自分用ビルド（flavor `push`）に、OpenClaw Gateway の出
   "gatewayUrl": "ws://127.0.0.1:18789",
   "gatewayToken": "<Gateway のトークン。初回の接続にだけ使う>",
   "serviceAccountFile": "~/.config/sumahoclaw-push/fcm-service-account.json",
-  "listen": "127.0.0.1:18791"
+  "listen": "127.0.0.1:18791",
+  "allowedDevices": ["<通知を届けてよい端末の機器の id（64 桁の 16 進）>"]
 }
 ```
+
+`allowedDevices` に無い端末は登録できません（本文に会話と承認の中身が入るため。権限を絞った operator の端末に届けない）。
+初めて登録しようとした端末は、送り手の記録（`journalctl --user -u sumahoclaw-push`）に `add "<id>" to the config` と出るので、その id を足して送り手を再起動します。
+外した端末は、次の起動で登録からも除かれます。
 
 状態（送り手の機器の鍵・登録された端末）は `~/.local/state/sumahoclaw-push/` に置かれます。
 

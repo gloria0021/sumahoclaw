@@ -66,6 +66,12 @@ class PushTest {
         assertNull(parseApprovalContent(message, """{"detail":""}"""))
     }
 
+    @Test fun automationContentCarriesRunAt() {
+        val content = parseAutomationContent("""{"name":"朝","error":"boom","runAt":9}""")!!
+        assertEquals(9L, content.runAt)
+        assertNull(parseAutomationContent("""{"name":"朝"}""")!!.runAt)
+    }
+
     @Test fun replyContentImageOnly() {
         val content = parseReplyContent("""{"text":"","image":true}""")
         assertNotNull(content)

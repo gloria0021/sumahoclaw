@@ -70,6 +70,25 @@ export function fitApproval(body) {
   return fitted;
 }
 
+/** 文字を、JSON にしたときのバイト数が [limit] に収まるよう文字の境で縮める（末尾に「…」）。 */
+export function clipToBytes(text, limit) {
+  if (typeof text !== 'string' || Buffer.byteLength(JSON.stringify(text)) <= limit) return text;
+  const chars = Array.from(text);
+  let low = 0;
+  let high = chars.length;
+  while (low < high) {
+    const mid = Math.ceil((low + high) / 2);
+    if (Buffer.byteLength(JSON.stringify(chars.slice(0, mid).join('') + '…')) <= limit) low = mid;
+    else high = mid - 1;
+  }
+  return chars.slice(0, low).join('') + '…';
+}
+
+/** 自動化の失敗の本文（名前・エラーの 1 行目を上限に収める。エラー文は長さが決まっていない。CJ レビュー 2026-12-06）。 */
+export function automationBody({ name, error, runAt }) {
+  return { name: clipToBytes(name, 400), error: clipToBytes(error, 1200), runAt };
+}
+
 // ---- 応答（アプリの ReplyCompletion.kt と Parse.message の一部を写す） ----
 
 const TEXT_TYPES = new Set(['text', 'input_text', 'output_text']);

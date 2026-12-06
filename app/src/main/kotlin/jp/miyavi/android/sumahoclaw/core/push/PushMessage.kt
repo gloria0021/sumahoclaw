@@ -93,7 +93,7 @@ internal fun PushMessage.expired(now: Long): Boolean {
 
 internal data class ReplyContent(val agentName: String?, val sessionTitle: String?, val text: String, val replyId: String?, val imageOnly: Boolean)
 
-internal data class AutomationContent(val name: String?, val error: String?)
+internal data class AutomationContent(val name: String?, val error: String?, val runAt: Long?)
 
 private val bodyJson = Json { ignoreUnknownKeys = true }
 
@@ -109,7 +109,7 @@ internal fun parseReplyContent(plain: String): ReplyContent? {
 
 internal fun parseAutomationContent(plain: String): AutomationContent? {
     val obj = parseObject(plain) ?: return null
-    return AutomationContent(obj.string("name"), obj.string("error"))
+    return AutomationContent(obj.string("name"), obj.string("error"), obj.long("runAt"))
 }
 
 /** 承認の本文から、006 と同じ承認待ち（[PendingApproval]）を作る。名前と会話名も返す。 */

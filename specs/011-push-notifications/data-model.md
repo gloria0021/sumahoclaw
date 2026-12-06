@@ -10,6 +10,7 @@
 | `gatewayToken` | （秘密） | 初回の接続に使う。機器のトークンをもらった後は無くてもよい |
 | `serviceAccountFile` | `~/.config/sumahoclaw-push/fcm-service-account.json` | FCM の鍵（サービスアカウント）のパス。中身は送り手だけが読む |
 | `listen` | `127.0.0.1:18791` | HTTP の受け口 |
+| `allowedDevices` | `["<機器の id>"]` | 登録を許す端末の機器の id。無ければどの端末も登録できない（spec FR-013b） |
 
 `projectId` はサービスアカウントの鍵の中の `project_id` を使う。
 

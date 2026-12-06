@@ -585,7 +585,7 @@
     <string name="haptics_failure">실패</string>
     <string name="haptics_failure_desc">전송이나 설정 저장에 실패했을 때</string>
     <string name="haptics_gesture">사이드 패널 열기/닫기</string>
-    <string name="haptics_gesture_desc">손가락으로 끌어 놓으면 열리거나 닫히는 위치를 넘었을 때</string>
+    <string name="haptics_gesture_desc">손가락으로 끌어 중간 지점을 넘었을 때, 또는 빠르게 튕겨 열기·닫기가 정해졌을 때</string>
     <string name="haptics_long_press">길게 누르기</string>
     <string name="haptics_long_press_desc">길게 눌러 메뉴가 열렸을 때</string>
     <string name="haptics_reply_done">응답 완료</string>

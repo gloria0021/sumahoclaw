@@ -593,7 +593,7 @@
     <string name="haptics_failure">Échecs</string>
     <string name="haptics_failure_desc">Quand l\'envoi ou l\'enregistrement des réglages échoue</string>
     <string name="haptics_gesture">Ouverture et fermeture du panneau latéral</string>
-    <string name="haptics_gesture_desc">Quand vous tirez au-delà du point où relâcher ouvre ou ferme le panneau</string>
+    <string name="haptics_gesture_desc">Quand vous tirez au-delà du milieu, ou balayez d\'un geste rapide pour ouvrir ou fermer</string>
     <string name="haptics_long_press">Appui long</string>
     <string name="haptics_long_press_desc">Quand un appui long ouvre un menu</string>
     <string name="haptics_reply_done">Réponse terminée</string>

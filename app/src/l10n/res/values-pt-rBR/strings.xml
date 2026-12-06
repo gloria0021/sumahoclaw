@@ -593,7 +593,7 @@
     <string name="haptics_failure">Falhas</string>
     <string name="haptics_failure_desc">Quando não é possível enviar ou salvar as configurações</string>
     <string name="haptics_gesture">Abrir e fechar o painel lateral</string>
-    <string name="haptics_gesture_desc">Quando você arrasta além do ponto em que soltar abre ou fecha o painel</string>
+    <string name="haptics_gesture_desc">Ao arrastar além do ponto médio ou ao deslizar rápido para abrir ou fechar</string>
     <string name="haptics_long_press">Toque longo</string>
     <string name="haptics_long_press_desc">Quando um toque longo abre um menu</string>
     <string name="haptics_reply_done">Resposta concluída</string>

@@ -589,7 +589,7 @@
     <string name="haptics_failure">Failures</string>
     <string name="haptics_failure_desc">When sending or saving settings fails</string>
     <string name="haptics_gesture">Side panel open and close</string>
-    <string name="haptics_gesture_desc">When you drag past the point where releasing opens or closes it</string>
+    <string name="haptics_gesture_desc">When you drag past the midpoint, or flick to open or close</string>
     <string name="haptics_long_press">Long press</string>
     <string name="haptics_long_press_desc">When a long press opens a menu</string>
     <string name="haptics_reply_done">Reply finished</string>

@@ -585,7 +585,7 @@
     <string name="haptics_failure">失敗</string>
     <string name="haptics_failure_desc">送信や設定の保存ができなかったとき</string>
     <string name="haptics_gesture">サイドパネルの開け閉め</string>
-    <string name="haptics_gesture_desc">指で引いて、離せば開く・閉じる位置を越えたとき</string>
+    <string name="haptics_gesture_desc">指で引いて真ん中を越えたとき、素早く払って開く・閉じるが決まったとき</string>
     <string name="haptics_long_press">長押し</string>
     <string name="haptics_long_press_desc">長押しでメニューが開いたとき</string>
     <string name="haptics_reply_done">応答の完了</string>

@@ -589,7 +589,7 @@
     <string name="haptics_failure">Fehler</string>
     <string name="haptics_failure_desc">Wenn Senden oder Speichern von Einstellungen fehlschlägt</string>
     <string name="haptics_gesture">Seitenleiste öffnen und schließen</string>
-    <string name="haptics_gesture_desc">Wenn du so weit ziehst, dass Loslassen die Seitenleiste öffnet oder schließt</string>
+    <string name="haptics_gesture_desc">Wenn du über die Mitte ziehst oder zum Öffnen oder Schließen wischst</string>
     <string name="haptics_long_press">Langes Drücken</string>
     <string name="haptics_long_press_desc">Wenn ein langes Drücken ein Menü öffnet</string>
     <string name="haptics_reply_done">Antwort abgeschlossen</string>

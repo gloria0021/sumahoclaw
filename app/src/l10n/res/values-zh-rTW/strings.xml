@@ -585,7 +585,7 @@
     <string name="haptics_failure">失敗</string>
     <string name="haptics_failure_desc">無法傳送或儲存設定時</string>
     <string name="haptics_gesture">側邊面板開合</string>
-    <string name="haptics_gesture_desc">用手指拖曳，越過放開後會開啟或關閉的位置時</string>
+    <string name="haptics_gesture_desc">用手指拖曳越過中間位置時，或快速甩動決定開啟或關閉時</string>
     <string name="haptics_long_press">長按</string>
     <string name="haptics_long_press_desc">長按開啟選單時</string>
     <string name="haptics_reply_done">回覆完成</string>

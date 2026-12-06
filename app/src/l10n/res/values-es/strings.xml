@@ -593,7 +593,7 @@
     <string name="haptics_failure">Errores</string>
     <string name="haptics_failure_desc">Cuando falla el envío o el guardado de los ajustes</string>
     <string name="haptics_gesture">Abrir y cerrar el panel lateral</string>
-    <string name="haptics_gesture_desc">Cuando arrastras más allá del punto en que, al soltar, se abre o se cierra</string>
+    <string name="haptics_gesture_desc">Al arrastrar más allá del punto medio, o al deslizar rápido para abrir o cerrar</string>
     <string name="haptics_long_press">Pulsación larga</string>
     <string name="haptics_long_press_desc">Cuando una pulsación larga abre un menú</string>
     <string name="haptics_reply_done">Respuesta completada</string>

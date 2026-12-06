@@ -109,7 +109,6 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
@@ -641,17 +640,23 @@ fun ChatContent(
         val panelFloatPx = with(density) { PANEL_FLOAT.toPx() }
         // パネルの幅（全画面のパネルなので窓の幅）。中身を浮かせる割合に使う
         val drawerWidthPx = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.width.toFloat()
-        // 指で引いて「離せば開く・閉じる」位置（真ん中。引き出しは近い方へ戻る）を越えた瞬間に 1 回鳴らす（AGENTS.md 2.12）。
-        // 開き切ったとき・会話の側を押して閉じたとき・初回の案内で自動で動くときは鳴らさない（動きの最中は指で引いていない）
+        // 指が開く・閉じるを決めた瞬間に 1 回鳴らす（AGENTS.md 2.12）。ゆっくり引けば真ん中を越えたとき、素早く払えば離したとき。
+        // 指で触れていない動き（ボタン・戻る・会話の側を押して閉じる・初回の案内）では鳴らさない（PanelGestureHaptics）
         val haptics = jp.miyavi.android.sumahoclaw.core.designsystem.LocalAppHaptics.current
         LaunchedEffect(drawerState, drawerWidthPx, haptics) {
             if (drawerWidthPx <= 0f) return@LaunchedEffect
-            snapshotFlow { drawerState.currentOffset }
-                .filter { !it.isNaN() }
-                .map { it > -drawerWidthPx / 2f }
-                .distinctUntilChanged()
-                .drop(1)
-                .collect { if (!drawerState.isAnimationRunning) haptics.threshold() }
+            val gesture = PanelGestureHaptics()
+            snapshotFlow { drawerState.currentOffset to drawerState.isAnimationRunning }
+                .filter { !it.first.isNaN() }
+                .collect { (offset, animating) ->
+                    val play = gesture.onFrame(
+                        offset = offset,
+                        openSide = offset > -drawerWidthPx / 2f,
+                        animating = animating,
+                        targetOpen = drawerState.targetValue == DrawerValue.Open,
+                    )
+                    if (play) haptics.threshold()
+                }
         }
         // パネルが少しでも見えているか（バーチャルオフィスを、閉じているあいだ止めるため）。値が変わったときだけ再構成する
         val panelVisible by remember(drawerState, drawerWidthPx) {

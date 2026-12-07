@@ -7,7 +7,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import com.mikepenz.markdown.compose.components.MarkdownComponents
-import com.mikepenz.markdown.compose.components.markdownComponents
 
 /**
  * 会話の検索で当たったメッセージの行にだけ渡す検索の語（それ以外の行は null）。
@@ -52,10 +51,7 @@ internal fun rememberHighlightComponents(query: String?): MarkdownComponents {
     val decorate = rememberSearchDecorator(query)
     return remember(decorate) {
         if (decorate == null) linkAwareComponents()
-        else markdownComponents(
-            paragraph = { LinkAwareText(it, it.node, it.typography.paragraph, decorate) },
-            table = { WrappingMarkdownTable(it) },
-        )
+        else richMarkdownComponents(paragraph = { LinkAwareText(it, it.node, it.typography.paragraph, decorate) })
     }
 }
 

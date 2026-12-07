@@ -69,8 +69,18 @@ object Dimens {
     val messageImageMax = 240.dp
     /** 入力欄の中の添付のサムネイル。 */
     val attachmentThumbnail = 64.dp
-    /** Markdown の表の列の最低幅（これより狭くなるなら表を横にスクロール）。 */
-    val tableCellMinWidth = 160.dp
+    /** Markdown の表の列の最低幅（列を縮めてもこれを割るなら、表を横にスクロール）。 */
+    val tableColumnMinWidth = 72.dp
+    /** Markdown の表の列の幅の上限（長いセルはこの幅で折り返す）。 */
+    val tableColumnMaxWidth = 280.dp
+    /** Markdown のチェックリストの丸い印。 */
+    val taskCheck = 20.dp
+    /** チェックリストの印の中のチェック。 */
+    val taskCheckIcon = 14.dp
+    /** チェックリストの未完の印の輪の太さ。 */
+    val taskCheckBorder = 1.5.dp
+    /** Markdown の引用の左の縦の線の太さ。 */
+    val quoteBar = 4.dp
     /** ダイアログの最大幅（M3 の基本のダイアログ）。 */
     val dialogMaxWidth = 560.dp
     /** サイドパネルの行のブランチ名の最大幅（名前を押しつぶさない）。 */

@@ -36,7 +36,6 @@ import com.mikepenz.markdown.annotator.annotatorSettings
 import com.mikepenz.markdown.annotator.buildMarkdownAnnotatedString
 import com.mikepenz.markdown.compose.components.MarkdownComponentModel
 import com.mikepenz.markdown.compose.components.MarkdownComponents
-import com.mikepenz.markdown.compose.components.markdownComponents
 import com.mikepenz.markdown.compose.elements.MarkdownText
 import com.mikepenz.markdown.m3.Markdown
 import com.mikepenz.markdown.m3.markdownColor
@@ -94,7 +93,7 @@ private fun rememberSearchComponents(query: String): MarkdownComponents {
         if (query.isEmpty()) {
             jp.miyavi.android.sumahoclaw.feature.chat.message.linkAwareComponents()
         } else {
-            markdownComponents(
+            jp.miyavi.android.sumahoclaw.feature.chat.message.richMarkdownComponents(
                 paragraph = { HighlightedText(it, it.node, it.typography.paragraph, query, highlight) },
                 heading1 = { HighlightedText(it, it.headingContent(), it.typography.h1, query, highlight) },
                 heading2 = { HighlightedText(it, it.headingContent(), it.typography.h2, query, highlight) },
@@ -102,7 +101,6 @@ private fun rememberSearchComponents(query: String): MarkdownComponents {
                 heading4 = { HighlightedText(it, it.headingContent(), it.typography.h4, query, highlight) },
                 heading5 = { HighlightedText(it, it.headingContent(), it.typography.h5, query, highlight) },
                 heading6 = { HighlightedText(it, it.headingContent(), it.typography.h6, query, highlight) },
-                table = { jp.miyavi.android.sumahoclaw.feature.chat.message.WrappingMarkdownTable(it) },
             )
         }
     }

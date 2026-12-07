@@ -857,6 +857,13 @@ fun ChatContent(
                     CompositionLocalProvider(
                         LocalUriHandler provides uriHandler,
                         jp.miyavi.android.sumahoclaw.feature.chat.message.LocalLinkActions provides linkActions,
+                        // コード・文章のブロックのコピーも、応答のコピーと同じく Snackbar で知らせる
+                        jp.miyavi.android.sumahoclaw.feature.chat.message.LocalMarkdownCopy provides { text: String ->
+                            scope.launch {
+                                clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(null, text)))
+                                snackbar.showSnackbar(copied)
+                            }
+                        },
                     ) {
                         // 文字を選んだときのメニューの「プロンプトに入力」（このアプリの中だけ）
                         jp.miyavi.android.sumahoclaw.feature.chat.message.PromptFromSelection(

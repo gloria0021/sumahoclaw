@@ -181,10 +181,12 @@
     <string name="chat_attachment_missing">找不到文件，无法添加附件</string>
     <string name="chat_attachment_too_large">文件过大，无法添加附件</string>
     <string name="chat_attachment_unsupported">不支持的文件格式</string>
+    <string name="chat_code_block">代码</string>
     <string name="chat_compacting">正在压缩上下文…</string>
     <string name="chat_context_amount">%1$s / %2$s 个 token · %3$s</string>
     <string name="chat_context_title">上下文窗口</string>
     <string name="chat_context_tokens">%1$s / %2$s 个 token</string>
+    <string name="chat_document_block">写作</string>
     <string name="chat_elapsed">约 %1$s 后回答</string>
     <string name="chat_elapsed_minutes_seconds">%1$d 分 %2$d 秒</string>
     <string name="chat_elapsed_seconds">%1$d 秒</string>

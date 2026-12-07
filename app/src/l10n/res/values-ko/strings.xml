@@ -181,10 +181,12 @@
     <string name="chat_attachment_missing">파일을 찾을 수 없어 첨부할 수 없습니다</string>
     <string name="chat_attachment_too_large">파일이 너무 커서 첨부할 수 없습니다</string>
     <string name="chat_attachment_unsupported">지원하지 않는 형식입니다</string>
+    <string name="chat_code_block">코드</string>
     <string name="chat_compacting">컨텍스트를 압축하는 중…</string>
     <string name="chat_context_amount">%1$s / %2$s 토큰 · %3$s</string>
     <string name="chat_context_title">컨텍스트 윈도우</string>
     <string name="chat_context_tokens">%1$s / %2$s 토큰</string>
+    <string name="chat_document_block">문서 작성</string>
     <string name="chat_elapsed">답변까지 약 %1$s</string>
     <string name="chat_elapsed_minutes_seconds">%1$d분 %2$d초</string>
     <string name="chat_elapsed_seconds">%1$d초</string>

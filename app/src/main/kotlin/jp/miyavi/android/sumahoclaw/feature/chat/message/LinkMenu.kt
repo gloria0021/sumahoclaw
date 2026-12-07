@@ -45,7 +45,6 @@ import com.mikepenz.markdown.annotator.annotatorSettings
 import com.mikepenz.markdown.annotator.buildMarkdownAnnotatedString
 import com.mikepenz.markdown.compose.components.MarkdownComponentModel
 import com.mikepenz.markdown.compose.components.MarkdownComponents
-import com.mikepenz.markdown.compose.components.markdownComponents
 import com.mikepenz.markdown.compose.elements.MarkdownText
 import jp.miyavi.android.sumahoclaw.R
 import jp.miyavi.android.sumahoclaw.core.designsystem.GlassDropdownMenu
@@ -112,11 +111,7 @@ private fun enqueueDownload(context: Context, url: String): Boolean = runCatchin
 }.getOrDefault(false)
 
 /** 段落を、リンクを長押しできるものに差し替えた部品（会話とファイルのプレビューで使う）。 */
-fun linkAwareComponents(): MarkdownComponents = markdownComponents(
-    paragraph = { LinkAwareText(it, it.node, it.typography.paragraph) },
-    // 表はセルを折り返し、収まらなければ横にスクロール（マスター指摘 2026-11-24）
-    table = { WrappingMarkdownTable(it) },
-)
+fun linkAwareComponents(): MarkdownComponents = richMarkdownComponents()
 
 /**
  * Markdown の 1 段落を、ライブラリと同じ組み立てで描き、リンクの上の操作だけを受け取る。

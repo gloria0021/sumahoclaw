@@ -183,10 +183,12 @@
     <string name="chat_attachment_missing">Arquivo não encontrado, não foi possível anexar</string>
     <string name="chat_attachment_too_large">Grande demais para anexar</string>
     <string name="chat_attachment_unsupported">Tipo de arquivo não compatível</string>
+    <string name="chat_code_block">Código</string>
     <string name="chat_compacting">Compactando o contexto…</string>
     <string name="chat_context_amount">%1$s / %2$s tokens · %3$s</string>
     <string name="chat_context_title">Janela de contexto</string>
     <string name="chat_context_tokens">%1$s / %2$s tokens</string>
+    <string name="chat_document_block">Redação</string>
     <string name="chat_elapsed">Respondeu em cerca de %1$s</string>
     <string name="chat_elapsed_minutes_seconds">%1$d min %2$d s</string>
     <string name="chat_elapsed_seconds">%1$d s</string>

@@ -182,10 +182,12 @@
     <string name="chat_attachment_missing">Datei nicht gefunden, Anhängen nicht möglich</string>
     <string name="chat_attachment_too_large">Zu groß zum Anhängen</string>
     <string name="chat_attachment_unsupported">Dateityp wird nicht unterstützt</string>
+    <string name="chat_code_block">Code</string>
     <string name="chat_compacting">Kontext wird komprimiert…</string>
     <string name="chat_context_amount">%1$s / %2$s Tokens · %3$s</string>
     <string name="chat_context_title">Kontextfenster</string>
     <string name="chat_context_tokens">%1$s / %2$s Tokens</string>
+    <string name="chat_document_block">Texte verfassen</string>
     <string name="chat_elapsed">Antwort nach ca. %1$s</string>
     <string name="chat_elapsed_minutes_seconds">%1$d Min. %2$d Sek.</string>
     <string name="chat_elapsed_seconds">%1$d Sek.</string>

@@ -415,188 +415,347 @@ box(room, 'paper', 0.3, 0.06, 0.22, WALL_X + 0.3, 1.05, -2.6); box(room, 'mugBlu
 
 // --- デスクの島（2×2。モニターは奥向き、間に布の仕切り）
 const desks = [];
-// Each station has an editor and a live-looking, but static, project dashboard.
-function displayArt(i,right){return canvasTexture(384,216,g=>{
- const rect=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h)}, label=(t,x,y,n,c)=>{g.fillStyle=c;g.font='bold '+n+'px monospace';g.fillText(t,x,y)};
- const accent=['#4bdac2','#94cf68','#ef9c88','#a6a2ef'][i];
- if(!right){rect(0,0,384,216,'#15253b');rect(0,0,384,31,'#304962');label(['studio.ts','notes.md','review.ts','scene.ts'][i],14,22,18,'#fff3dc');rect(0,31,53,185,'#223448');
- for(let r=0;r<9;r++){let y=48+r*18, x=67+(r%3)*13;rect(12,y,19,5,'#76929a');rect(x,y,26+(r*13)%44,6,r%2?accent:'#ffb9a0');rect(x+69,y,28+(r*21+i*9)%107,5,'#adcbdb');}}
- else{rect(0,0,384,216,'#f4e9ce');rect(0,0,384,33,'#28625f');label('PROJECT / 0'+(i+1),14,23,18,'white');label(['BUILD','INDEX','CHECK','SYNC'][i],16,69,23,'#293f4f');rect(16,85,206,113,'#d6dfd0');for(let k=0;k<10;k++){let h=16+(k*19+i*13)%73;rect(24+k*19,188-h,13,h,k>6?'#d38446':'#3b867b')};for(let k=0;k<3;k++){rect(240,88+k*34,16,16,k===2?'#d89156':'#59978a');rect(265,93+k*34,76-k*11,7,'#6c7d78')}}
- });}
-// メール・文章の画面（未読があって手が空いているとき。マスター指定 2026-12-08）。左はメールの受信箱、右は書きかけの文書
-function mailArt(i,right){return canvasTexture(384,216,g=>{
- const rect=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h)}, label=(t,x,y,n,c)=>{g.fillStyle=c;g.font='bold '+n+'px sans-serif';g.fillText(t,x,y)};
- const accent=['#4bdac2','#94cf68','#ef9c88','#a6a2ef'][i];
- if(!right){rect(0,0,384,216,'#f6f7f9');rect(0,0,384,31,'#2f5d8a');label('INBOX',14,22,17,'#ffffff');rect(318,9,52,13,'#4f7eaa');
-  rect(0,31,150,185,'#e9edf2');
-  for(let r=0;r<6;r++){const y=37+r*30, open=r===1;
-   if(open)rect(0,y-3,150,30,'#d3deea');
-   g.fillStyle=['#e0a66b','#6aa7c8','#9b8fd6','#7cbf8e','#d98b8b','#c9b26a'][(r+i)%6];g.beginPath();g.arc(15,y+12,8,0,Math.PI*2);g.fill();
-   rect(30,y+4,52+(r*17+i*11)%48,6,'#4a5563');rect(30,y+15,84+(r*23)%34,4,'#9aa5b1');
-   if(r<2){g.fillStyle=accent;g.beginPath();g.arc(141,y+8,4,0,Math.PI*2);g.fill();}}
-  rect(164,44,150,10,'#2c3440');rect(164,62,92,5,'#8d97a3');rect(164,76,206,1,'#d5dae0');
-  for(let r=0;r<7;r++)rect(164,88+r*14,r===6?96:180+(r*29+i*7)%28,5,'#7b8794');
-  rect(164,190,64,16,accent);}
- else{rect(0,0,384,216,'#d8dce2');rect(0,0,384,24,'#eef0f3');for(let k=0;k<6;k++)rect(12+k*22,8,14,8,'#b4bcc6');
-  rect(72,32,240,184,'#ffffff');rect(96,50,120+(i*23)%60,10,'#2c3440');
-  for(let r=0;r<9;r++){const y=74+r*14;if(r===4)continue;rect(96,y,r===8?70:170+(r*31+i*13)%22,5,'#8d97a3');}
-  rect(96,186,4,12,accent);}
- });}
-
-// 未読があって手が空いているときの画面（マスター指定 2026-12-08）。座るたびに 1 つ選ぶ。左右のモニターで 1 組
-//   mail: 受信箱と文書 / chat: チャット（チャンネルと DM）/ meet: Web 会議（4 分割の顔と共有画面）
-//   sheet: 表計算と集計グラフ / slide: スライド作り（一覧と発表者メモ）/ plan: 週の予定と ToDo
+// ============================================================
+// PC の画面（動く。マスター指定 2026-12-08）
+//   作業中はコーディング、未読があって手が空いているときは 6 種類（メール・チャット・Web 会議・表計算・スライド・予定と ToDo）。
+//   画面ごとに 2D の canvas を 1 枚持ち、席に人が座っているあいだだけ [SCREEN_FPS] で描き直す（コマ送り）。
+//   draw の t は、その画面を出してからの秒。i は席（色や中身を席ごとに少し変える）。
+//   「アニメーションを削除」では、少し進んだ所（[SCREEN_STILL_T]）で止めて描く
+// ============================================================
 const UNREAD_SCREENS = ['mail', 'chat', 'meet', 'sheet', 'slide', 'plan'];
+const SCREEN_W = 384, SCREEN_H = 216;
+const SCREEN_FPS = 5;          // 画面のコマ送りの速さ（描き直しと転送の重さ・電池のため低め）
+const SCREEN_STILL_T = 24;     // 動きを止めるときに描く時点
+const SCREEN_HEAD_START = 4;   // 画面を出すとき、頭から何秒進めた所から始めるか
+const SEAT_ACCENT = ['#4bdac2', '#94cf68', '#ef9c88', '#a6a2ef'];
+const AVATAR_COLORS = ['#e0a66b', '#6aa7c8', '#9b8fd6', '#7cbf8e', '#d98b8b', '#c9b26a'];
 function screenPen(g) {
   return {
-    rect: (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); },
-    round: (x, y, w, h, r, c) => { g.fillStyle = c; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); },
+    rect: (x, y, w, h, c) => { if (w <= 0 || h <= 0) return; g.fillStyle = c; g.fillRect(x, y, w, h); },
+    round: (x, y, w, h, r, c) => { if (w <= 0 || h <= 0) return; g.fillStyle = c; g.beginPath(); g.roundRect(x, y, w, h, Math.min(r, w / 2, h / 2)); g.fill(); },
     dot: (x, y, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); },
-    label: (t, x, y, n, c) => { g.fillStyle = c; g.font = 'bold ' + n + 'px sans-serif'; g.fillText(t, x, y); },
-    stroke: (x, y, w, h, c, lw = 2) => { g.strokeStyle = c; g.lineWidth = lw; g.strokeRect(x, y, w, h); },
+    label: (t, x, y, n, c, mono) => { g.fillStyle = c; g.font = 'bold ' + n + 'px ' + (mono ? 'monospace' : 'sans-serif'); g.fillText(t, x, y); },
+    frame: (x, y, w, h, c, lw = 2) => { g.strokeStyle = c; g.lineWidth = lw; g.strokeRect(x, y, w, h); },
   };
 }
-function chatArt(i, right) { return canvasTexture(384, 216, (g) => {
-  const { rect, round, dot, label } = screenPen(g);
-  const av = ['#e0a66b', '#6aa7c8', '#9b8fd6', '#7cbf8e', '#d98b8b'];
+const blinkOn = (t) => Math.floor(t * 2.4) % 2 === 0;
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
+const ease = (v) => { v = clamp01(v); return v * v * (3 - 2 * v); };
+
+// --- コーディング: エディターで 1 文字ずつ書き進め（カーソルが点滅）、右はビルドが進んで通る
+const CODE_CPS = 16, CODE_CHAR_PX = 5.2, CODE_ROWS = 9;
+const codePrograms = [];
+function codeProgram(i) {
+  if (codePrograms[i]) return codePrograms[i];
+  const r = rng(i * 977 + 13), lines = [], palette = ['#ffb9a0', SEAT_ACCENT[i], '#adcbdb', '#c9a0ff', '#7fd1ff'];
+  let indent = 0, at = 0;
+  for (let k = 0; k < 26; k++) {
+    if (k > 0 && r() < 0.14) { lines.push({ indent: 0, tokens: [], start: at, end: at + 0.6 }); at += 0.6; continue; }   // 空行
+    if (r() < 0.25 && indent < 3) indent++; else if (r() < 0.3 && indent > 0) indent--;
+    const tokens = []; let chars = 0;
+    for (let n = 1 + Math.floor(r() * 4); n > 0; n--) { const w = 3 + Math.floor(r() * 9); tokens.push({ w, c: palette[Math.floor(r() * palette.length)] }); chars += w + 1; }
+    const dur = chars / CODE_CPS + 0.35;   // 行の終わりで少し考える
+    lines.push({ indent, tokens, start: at, end: at + dur, chars }); at += dur;
+  }
+  return (codePrograms[i] = { lines, total: at + 3 });   // 書き終えて 3 秒眺めてから、次のファイルへ
+}
+function drawCode(g, i, right, t) {
+  const { rect, label, round, dot } = screenPen(g), acc = SEAT_ACCENT[i];
   if (!right) {
-    rect(0, 0, 384, 216, '#ffffff'); rect(0, 0, 100, 216, '#3f1d4a'); label('TEAM', 10, 22, 15, '#ffffff');
+    const prog = codeProgram(i), cycle = Math.floor(t / prog.total), tt = t - cycle * prog.total;
+    const files = [['studio.ts', 'notes.md', 'review.ts', 'scene.ts'], ['api.ts', 'store.kt', 'office.js', 'build.gradle'], ['main.py', 'app.tsx', 'theme.kt', 'cli.rs']];
+    rect(0, 0, SCREEN_W, SCREEN_H, '#15253b'); rect(0, 0, SCREEN_W, 31, '#304962');
+    label(files[cycle % files.length][i], 14, 22, 18, '#fff3dc', true); rect(0, 31, 44, 185, '#223448');
+    let cur = prog.lines.findIndex((l) => tt < l.end); if (cur < 0) cur = prog.lines.length - 1;
+    const first = Math.max(0, cur - (CODE_ROWS - 1));
+    for (let row = 0; row < CODE_ROWS; row++) {
+      const k = first + row; if (k > cur) break;
+      const l = prog.lines[k], y = 44 + row * 19;
+      rect(12, y, 8 + (k + 1).toString().length * 5, 5, k === cur ? '#b8cfd6' : '#5f7a86');
+      let x = 56 + l.indent * 16;
+      // 書いている行は、書けた文字の分だけ描く
+      let budget = k < cur || tt >= l.end ? Infinity : Math.max(0, (tt - l.start) * CODE_CPS);
+      for (const tok of l.tokens) {
+        const w = Math.min(tok.w, budget); if (w <= 0) break;
+        rect(x, y, w * CODE_CHAR_PX, 6, tok.c); x += (tok.w + 1) * CODE_CHAR_PX; budget -= tok.w + 1;
+        if (budget <= 0) { x -= (tok.w + 1 - w) * CODE_CHAR_PX; break; }
+      }
+      if (k === cur && blinkOn(t)) rect(Math.min(x, 372), y - 3, 3, 12, '#fff3dc');
+    }
+  } else {
+    const cyc = 14, ph = t % cyc, run = clamp01(ph / 10), done = ph >= 10;
+    rect(0, 0, SCREEN_W, SCREEN_H, '#f4e9ce'); rect(0, 0, SCREEN_W, 33, '#28625f'); label('PROJECT / 0' + (i + 1), 14, 23, 18, '#ffffff');
+    label(done ? 'PASS' : ['BUILD', 'INDEX', 'CHECK', 'SYNC'][i], 16, 60, 21, done ? '#2f7d4f' : '#293f4f');
+    round(16, 68, 206, 8, 4, '#d6dfd0'); round(16, 68, 206 * run, 8, 4, done ? '#2f9e5f' : '#3b867b');
+    rect(16, 86, 206, 112, '#d6dfd0');
+    for (let k = 0; k < 10; k++) {
+      const h = (16 + (k * 19 + i * 13) % 73) * (0.85 + 0.15 * Math.sin(t * 1.7 + k));
+      rect(24 + k * 19, 190 - h, 13, h, k > 6 ? '#d38446' : '#3b867b');
+    }
+    for (let k = 0; k < 3; k++) {
+      const ok = run >= (k + 1) / 3, y = 92 + k * 34;
+      if (ok) rect(240, y, 16, 16, '#59978a');
+      else { rect(240, y, 16, 16, '#c9c2ae'); if (blinkOn(t + k * 0.2) && run > k / 3) dot(248, y + 8, 4, '#d89156'); }
+      rect(265, y + 5, 76 - k * 11, 7, ok ? '#6c7d78' : '#a9b2ad');
+    }
+  }
+}
+
+// --- メール: 新しいメールが届いて上に入り、開いて読む。右は文書を書き進める
+function drawMail(g, i, right, t) {
+  const { rect, round, dot, label } = screenPen(g), acc = SEAT_ACCENT[i];
+  if (!right) {
+    const cyc = 10, n = Math.floor(t / cyc), ph = t - n * cyc, slide = ease(ph / 0.6), opened = ph > 2.2;
+    rect(0, 0, SCREEN_W, SCREEN_H, '#f6f7f9'); rect(0, 0, SCREEN_W, 31, '#2f5d8a'); label('INBOX', 14, 22, 17, '#ffffff'); round(318, 9, 52, 13, 6, '#4f7eaa');
+    rect(0, 31, 150, 185, '#e9edf2');
+    g.save(); g.beginPath(); g.rect(0, 31, 150, 185); g.clip();
+    for (let k = 0; k < 7; k++) {
+      const y = 37 + (k - 1 + slide) * 30, id = n - k, r = rng(id * 31 + i * 7 + 1000);
+      if ((k === 0 && opened) || (k === 1 && !opened)) rect(0, y - 3, 150, 30, '#d3deea');
+      dot(15, y + 12, 8, AVATAR_COLORS[Math.floor(r() * AVATAR_COLORS.length)]);
+      rect(30, y + 4, 44 + r() * 50, 6, '#4a5563'); rect(30, y + 15, 70 + r() * 40, 4, '#9aa5b1');
+      if (k === 0 && !opened) dot(141, y + 8, 4, acc);
+    }
+    g.restore();
+    // 読んでいるメール（開くと 1 行ずつ現れる）
+    const lines = opened ? Math.floor((ph - 2.2) * 4) : 7, r = rng((opened ? n : n - 1) * 31 + i * 7 + 1000);
+    rect(164, 44, 100 + r() * 60, 10, '#2c3440'); rect(164, 62, 92, 5, '#8d97a3'); rect(164, 76, 206, 1, '#d5dae0');
+    for (let k = 0; k < Math.min(7, lines); k++) rect(164, 88 + k * 14, k === 6 ? 96 : 160 + r() * 46, 5, '#7b8794');
+    round(164, 190, 64, 16, 4, opened && ph > 7 ? acc : '#c7ced6');
+  } else {
+    const perLine = 2.6, lines = 9, page = perLine * lines + 3, n = Math.floor(t / page), tt = t - n * page;
+    rect(0, 0, SCREEN_W, SCREEN_H, '#d8dce2'); rect(0, 0, SCREEN_W, 24, '#eef0f3'); for (let k = 0; k < 6; k++) rect(12 + k * 22, 8, 14, 8, '#b4bcc6');
+    rect(72, 32, 240, 184, '#ffffff'); const r = rng(n * 17 + i * 5 + 300); rect(96, 50, 110 + r() * 70, 10, '#2c3440');
+    let cx = 96, cy = 74;
+    for (let k = 0; k < lines; k++) {
+      const y = 74 + k * 14, full = k === 8 ? 70 : 150 + r() * 42; if (k === 4) continue;   // 段落の区切り
+      const w = full * clamp01((tt - k * perLine) / (perLine - 0.4)); if (w <= 0) break;
+      rect(96, y, w, 5, '#8d97a3'); cx = 96 + w; cy = y;
+    }
+    if (blinkOn(t)) rect(cx + 2, cy - 4, 3, 12, acc);
+  }
+}
+
+// --- チャット: 新しい発言が下から入ってきて流れる。右は DM のやり取り（相手は入力中の点のあとに返事）
+function drawChat(g, i, right, t) {
+  const { rect, round, dot, label } = screenPen(g);
+  if (!right) {
+    const cyc = 3.2, n = Math.floor(t / cyc), ph = t - n * cyc, rise = (1 - ease(ph / 0.45)) * 36;
+    rect(0, 0, SCREEN_W, SCREEN_H, '#ffffff'); rect(0, 0, 100, 216, '#3f1d4a'); label('TEAM', 10, 22, 15, '#ffffff');
     for (let r = 0; r < 8; r++) {
       const y = 38 + r * 21;
       if (r === 1) round(4, y - 6, 92, 19, 4, '#6b3a7d');
       rect(12, y, 6, 7, '#a58fb0'); rect(24, y + 1, 34 + (r * 13 + i * 7) % 34, 6, r === 1 || r === 3 ? '#ffffff' : '#bfa9c9');
-      if (r === 3) round(78, y - 2, 14, 11, 5, '#e01e5a');
+      if (r === 3 && blinkOn(t * 0.5)) round(78, y - 2, 14, 11, 5, '#e01e5a');
     }
     rect(100, 0, 284, 28, '#f8f8f8'); label('# general', 110, 19, 14, '#1d1c1d'); rect(100, 28, 284, 1, '#e2e2e2');
-    for (let m = 0; m < 4; m++) {
-      const y = 38 + m * 36;
-      round(110, y, 22, 22, 5, av[(m + i) % av.length]);
-      rect(140, y + 2, 38 + (m * 17) % 30, 6, '#1d1c1d'); rect(186 + (m * 17) % 30, y + 3, 22, 4, '#b4b4b4');
-      rect(140, y + 13, 150 + (m * 37 + i * 11) % 80, 5, '#616061');
-      if (m % 2) rect(140, y + 22, 90 + (m * 23) % 60, 5, '#616061');
+    g.save(); g.beginPath(); g.rect(100, 29, 284, 152); g.clip();
+    for (let m = 0; m < 5; m++) {
+      const id = n - m, r = rng(id * 13 + i * 3 + 50), y = 146 - m * 36 + rise;
+      round(110, y, 22, 22, 5, AVATAR_COLORS[Math.floor(r() * AVATAR_COLORS.length)]);
+      const nw = 30 + r() * 30; rect(140, y + 2, nw, 6, '#1d1c1d'); rect(146 + nw, y + 3, 22, 4, '#b4b4b4');
+      rect(140, y + 13, 120 + r() * 110, 5, '#616061'); if (r() < 0.5) rect(140, y + 22, 60 + r() * 90, 5, '#616061');
     }
+    g.restore();
     round(110, 186, 264, 22, 6, '#ffffff'); g.strokeStyle = '#c9c9c9'; g.lineWidth = 2; g.strokeRect(110, 186, 264, 22);
+    const typing = 200 * clamp01((ph - 0.8) / 2); rect(120, 194, typing, 5, '#8a8a8a'); if (blinkOn(t)) rect(122 + typing, 191, 2, 11, '#1d1c1d');
   } else {
-    rect(0, 0, 384, 216, '#f4f1f7'); rect(0, 0, 384, 28, '#4a154b'); label('DM', 14, 19, 14, '#ffffff'); dot(50, 14, 4, '#2bac76');
+    const cyc = 2.6, n = Math.floor(t / cyc), ph = t - n * cyc, grow = ease(ph / 0.35);
+    rect(0, 0, SCREEN_W, SCREEN_H, '#f4f1f7'); rect(0, 0, SCREEN_W, 28, '#4a154b'); label('DM', 14, 19, 14, '#ffffff'); dot(50, 14, 4, '#2bac76');
     for (let k = 0; k < 5; k++) {
-      const y = 38 + k * 32, w = 120 + (k * 41 + i * 13) % 100, mine = k % 2 === 1;
-      round(mine ? 370 - w : 14, y, w, 24, 10, mine ? '#8e6bb0' : '#ffffff');
-      rect((mine ? 370 - w : 14) + 12, y + 9, w - 24 - (k * 19) % 30, 5, mine ? '#efe6f7' : '#8a8a8a');
+      const id = n - k, mine = id % 2 === 0, r = rng(id * 7 + i * 11 + 90), w = 110 + r() * 110;
+      const y = 166 - k * 32 + (1 - grow) * 32, s = k === 0 ? grow : 1;
+      const x = mine ? 370 - w * s : 14;
+      round(x, y + (1 - s) * 12, w * s, 24 * s, 10, mine ? '#8e6bb0' : '#ffffff');
+      if (s > 0.8) rect(x + 12, y + 9, w - 24 - r() * 30, 5, mine ? '#efe6f7' : '#8a8a8a');
     }
-    for (let k = 0; k < 3; k++) dot(26 + k * 11, 204, 3.5, '#9a8aa8');
+    // 次が相手の返事なら、少し前から入力中の点を跳ねさせる
+    if ((n + 1) % 2 === 1 && ph > cyc - 1.4) for (let k = 0; k < 3; k++) dot(26 + k * 11, 204 - Math.max(0, Math.sin(t * 9 - k * 0.9)) * 4, 3.5, '#9a8aa8');
   }
-}); }
-function meetArt(i, right) { return canvasTexture(384, 216, (g) => {
+}
+
+// --- Web 会議: 話している人が替わり（枠が光り、口と声の帯が動く）、右は共有画面のグラフが順に伸びる
+function drawMeet(g, i, right, t) {
   const { rect, round, dot } = screenPen(g);
-  rect(0, 0, 384, 216, '#202124');
-  const face = (x, y, s, skin, hair, top) => {
+  const people = [['#f1c9a5', '#3b2a20', '#4f81bd'], ['#e0b08c', '#1f1f1f', '#c0504d'], ['#f6d7bd', '#a0622d', '#9bbb59'], ['#c98e66', '#2b2b2b', '#8064a2']];
+  const speaker = Math.floor(t / 4 + i) % 4, talk = 0.35 + 0.65 * Math.abs(Math.sin(t * 11)) * Math.abs(Math.sin(t * 3.3));
+  const face = (x, y, s, who, speaking) => {
+    const [skin, hair, top] = people[who];
     round(x - s * 1.1, y + s * 0.9, s * 2.2, s * 1.4, s * 0.6, top);
     dot(x, y, s * 0.75, skin); g.fillStyle = hair; g.beginPath(); g.arc(x, y - s * 0.1, s * 0.78, Math.PI, 0); g.fill();
+    const mh = speaking ? Math.max(1, s * 0.22 * talk) : 1;
+    rect(x - s * 0.18, y + s * 0.38 - mh / 2, s * 0.36, mh, '#7a3b33');
   };
-  const people = [['#f1c9a5', '#3b2a20', '#4f81bd'], ['#e0b08c', '#1f1f1f', '#c0504d'], ['#f6d7bd', '#a0622d', '#9bbb59'], ['#c98e66', '#2b2b2b', '#8064a2']];
+  rect(0, 0, SCREEN_W, SCREEN_H, '#202124');
   if (!right) {
     const tiles = ['#3c4a5a', '#4a3c52', '#3a5045', '#55483a'];
     for (let k = 0; k < 4; k++) {
-      const x = 8 + (k % 2) * 188, y = 6 + Math.floor(k / 2) * 90;
+      const x = 8 + (k % 2) * 188, y = 6 + Math.floor(k / 2) * 90, who = (k + i) % 4, on = who === speaker;
       round(x, y, 180, 84, 8, tiles[k]);
-      g.save(); g.beginPath(); g.roundRect(x, y, 180, 84, 8); g.clip();
-      const [skin, hair, top] = people[(k + i) % 4]; face(x + 90, y + 38, 18, skin, hair, top); g.restore();
+      g.save(); g.beginPath(); g.roundRect(x, y, 180, 84, 8); g.clip(); face(x + 90, y + 38, 18, who, on); g.restore();
       round(x + 8, y + 68, 46, 10, 4, 'rgba(0,0,0,.45)');
-      if (k === (i + 1) % 4) { g.strokeStyle = '#8ab4f8'; g.lineWidth = 3; g.beginPath(); g.roundRect(x + 1.5, y + 1.5, 177, 81, 7); g.stroke(); }
+      if (on) {
+        g.strokeStyle = '#8ab4f8'; g.lineWidth = 3; g.beginPath(); g.roundRect(x + 1.5, y + 1.5, 177, 81, 7); g.stroke();
+        for (let b = 0; b < 3; b++) round(x + 160 + b * 5, y + 14 - (3 + 7 * Math.abs(Math.sin(t * 13 + b * 1.7))) / 2, 3, 3 + 7 * Math.abs(Math.sin(t * 13 + b * 1.7)), 1.5, '#8ab4f8');
+      }
     }
     for (let k = 0; k < 4; k++) dot(150 + k * 26, 199, 9, '#3c4043');
     round(256, 190, 34, 18, 9, '#ea4335');
   } else {
+    const cyc = 9, ph = t % cyc;
     round(12, 10, 360, 160, 6, '#ffffff'); rect(12, 10, 360, 26, '#3c4043'); rect(24, 20, 90, 7, '#e8eaed');
-    for (let k = 0; k < 6; k++) { const h = 20 + (k * 23 + i * 11) % 80; rect(36 + k * 28, 156 - h, 18, h, k === 4 ? '#fbbc04' : '#4285f4'); }
-    for (let r = 0; r < 4; r++) rect(230, 56 + r * 22, 110 - (r * 17) % 40, 6, '#9aa0a6');
+    let px = 0, py = 0;
+    for (let k = 0; k < 6; k++) {
+      const full = 20 + (k * 23 + i * 11) % 80, h = full * ease((ph - k * 0.7) / 0.7);
+      rect(36 + k * 28, 156 - h, 18, h, k === 4 ? '#fbbc04' : '#4285f4');
+      if (h > 0) { px = 45 + k * 28; py = 150 - h; }
+    }
+    for (let r = 0; r < 4; r++) rect(230, 56 + r * 22, (110 - (r * 17) % 40) * ease((ph - 4.5 - r * 0.6) / 0.6), 6, '#9aa0a6');
+    if (px) dot(px + 8, py - 6, 4, '#ea4335');   // 指し示す点
     for (let k = 0; k < 4; k++) {
+      const who = (k + i + 2) % 4;
       round(12 + k * 92, 178, 84, 32, 5, '#3c4043');
-      const [skin, hair, top] = people[(k + i + 2) % 4]; g.save(); g.beginPath(); g.rect(12 + k * 92, 178, 84, 32); g.clip(); face(54 + k * 92, 192, 8, skin, hair, top); g.restore();
+      g.save(); g.beginPath(); g.rect(12 + k * 92, 178, 84, 32); g.clip(); face(54 + k * 92, 192, 8, who, who === speaker); g.restore();
+      if (who === speaker) { g.strokeStyle = '#8ab4f8'; g.lineWidth = 2; g.strokeRect(13 + k * 92, 179, 82, 30); }
     }
   }
-}); }
-function sheetArt(i, right) { return canvasTexture(384, 216, (g) => {
-  const { rect, round, label, stroke } = screenPen(g);
+}
+
+// --- 表計算: 選んだマスに数を打って次のマスへ。右は折れ線を 1 点ずつ引き、数字が更新される
+function drawSheet(g, i, right, t) {
+  const { rect, round, label, frame } = screenPen(g);
   if (!right) {
-    rect(0, 0, 384, 216, '#ffffff'); rect(0, 0, 384, 24, '#1e7145'); label('SHEET', 12, 17, 13, '#ffffff');
-    rect(0, 24, 384, 14, '#f1f3f4'); rect(8, 28, 26, 6, '#80868b'); rect(42, 28, 120, 6, '#bdc1c6');
-    rect(0, 38, 384, 14, '#e8eaed'); rect(0, 38, 22, 178, '#e8eaed');
+    const step = 0.75, cells = 54, s = Math.floor(t / step), cycle = Math.floor(s / cells), at = s % cells, ph = (t / step) % 1;
+    const col = 1 + at % 6, row = 1 + Math.floor(at / 6);
+    rect(0, 0, SCREEN_W, SCREEN_H, '#ffffff'); rect(0, 0, SCREEN_W, 24, '#1e7145'); label('SHEET', 12, 17, 13, '#ffffff');
+    rect(0, 24, SCREEN_W, 14, '#f1f3f4'); rect(8, 28, 26, 6, '#80868b'); rect(42, 28, 120 * clamp01(ph * 1.6), 6, '#5f6368');
+    rect(0, 38, SCREEN_W, 14, '#e8eaed'); rect(0, 38, 22, 178, '#e8eaed');
     for (let c = 0; c < 7; c++) rect(22 + c * 52, 38, 1, 178, '#dadce0');
-    for (let r = 0; r < 11; r++) rect(0, 52 + r * 15, 384, 1, '#dadce0');
+    for (let r = 0; r < 11; r++) rect(0, 52 + r * 15, SCREEN_W, 1, '#dadce0');
     for (let r = 0; r < 10; r++) for (let c = 0; c < 7; c++) {
       const y = 52 + r * 15, x = 22 + c * 52;
       if (r === 0) { rect(x + 6, y + 5, 30, 5, '#202124'); continue; }
-      if ((r + c + i) % 5 === 0) rect(x + 1, y + 1, 51, 14, '#ceead6');
-      if (c === 0) rect(x + 6, y + 5, 22 + (r * 7) % 18, 5, '#5f6368');
-      else rect(x + 50 - 8 - (14 + (r * c * 7 + i) % 22), y + 5, 14 + (r * c * 7 + i) % 22, 5, '#5f6368');
+      if (c === 0) { rect(x + 6, y + 5, 22 + (r * 7) % 18, 5, '#5f6368'); continue; }
+      const idx = (r - 1) * 6 + (c - 1), filled = idx < at, typingHere = idx === at;
+      const w = 14 + (r * c * 7 + i + cycle * 5) % 22;
+      if ((r + c + i + cycle) % 5 === 0 && filled) rect(x + 1, y + 1, 51, 14, '#ceead6');
+      if (filled) rect(x + 42 - w, y + 5, w, 5, '#5f6368');
+      else if (typingHere) rect(x + 6, y + 5, w * clamp01(ph * 1.6), 5, '#202124');
     }
-    stroke(22 + 52 * 3, 52 + 15 * (3 + i % 4), 52, 15, '#1e8e3e', 2.5);
+    frame(22 + col * 52, 52 + row * 15, 52, 15, '#1e8e3e', 2.5);
   } else {
-    rect(0, 0, 384, 216, '#f8faf9'); rect(0, 0, 384, 26, '#e6f4ea'); label('REPORT', 12, 18, 14, '#137333');
-    for (let k = 0; k < 3; k++) { round(12 + k * 122, 34, 114, 40, 6, '#ffffff'); rect(22 + k * 122, 44, 40, 5, '#80868b'); rect(22 + k * 122, 56, 64 - k * 9, 9, k === 1 ? '#d93025' : '#188038'); }
+    const cyc = 12, n = Math.floor(t / cyc), ph = t - n * cyc;
+    rect(0, 0, SCREEN_W, SCREEN_H, '#f8faf9'); rect(0, 0, SCREEN_W, 26, '#e6f4ea'); label('REPORT', 12, 18, 14, '#137333');
+    for (let k = 0; k < 3; k++) {
+      const wob = 64 - k * 9 + Math.round(Math.sin(Math.floor(t * 1.5) * 1.7 + k) * 6);
+      round(12 + k * 122, 34, 114, 40, 6, '#ffffff'); rect(22 + k * 122, 44, 40, 5, '#80868b'); rect(22 + k * 122, 56, wob, 9, k === 1 ? '#d93025' : '#188038');
+    }
     round(12, 82, 220, 124, 6, '#ffffff');
-    g.strokeStyle = '#1e8e3e'; g.lineWidth = 3; g.beginPath();
-    for (let k = 0; k < 9; k++) { const x = 24 + k * 25, y = 186 - ((k * 37 + i * 19) % 70 + k * 5); k ? g.lineTo(x, y) : g.moveTo(x, y); }
+    const pts = []; for (let k = 0; k < 9; k++) pts.push([24 + k * 25, 186 - ((k * 37 + i * 19 + n * 23) % 70 + k * 5)]);
+    const drawn = ph / 0.9;   // 0.9 秒で 1 区間
+    g.strokeStyle = '#1e8e3e'; g.lineWidth = 3; g.beginPath(); g.moveTo(pts[0][0], pts[0][1]);
+    for (let k = 1; k < pts.length; k++) {
+      const f = clamp01(drawn - (k - 1)); if (f <= 0) break;
+      g.lineTo(pts[k - 1][0] + (pts[k][0] - pts[k - 1][0]) * f, pts[k - 1][1] + (pts[k][1] - pts[k - 1][1]) * f);
+    }
     g.stroke();
     round(240, 82, 132, 124, 6, '#ffffff');
-    for (let k = 0; k < 5; k++) { const w = 30 + (k * 29 + i * 13) % 80; rect(252, 98 + k * 21, w, 11, k === 0 ? '#34a853' : '#a8dab5'); }
+    for (let k = 0; k < 5; k++) { const w = (30 + (k * 29 + i * 13 + n * 7) % 80) * ease(ph / 1.5 - k * 0.15); rect(252, 98 + k * 21, w, 11, k === 0 ? '#34a853' : '#a8dab5'); }
   }
-}); }
-function slideArt(i, right) { return canvasTexture(384, 216, (g) => {
-  const { rect, round, dot, label, stroke } = screenPen(g);
-  const brand = ['#e8743b', '#d9534f', '#e0a33b', '#c8643b'][i];
+}
+
+// --- スライド: タイトルを打ち、箇条書きを 1 行ずつ足し、絵を置いて次のスライドへ。右はメモを書き、円グラフが回る
+function drawSlide(g, i, right, t) {
+  const { rect, round, dot, label, frame } = screenPen(g);
+  const brands = ['#e8743b', '#d9534f', '#e0a33b', '#c8643b'];
+  const cyc = 12, n = Math.floor(t / cyc), ph = t - n * cyc, brand = brands[(i + n) % 4];
   if (!right) {
-    rect(0, 0, 384, 216, '#e9e6e2'); rect(0, 0, 384, 22, '#c55a2b'); label('SLIDES', 10, 16, 12, '#ffffff');
+    rect(0, 0, SCREEN_W, SCREEN_H, '#e9e6e2'); rect(0, 0, SCREEN_W, 22, '#c55a2b'); label('SLIDES', 10, 16, 12, '#ffffff');
+    const sel = n % 4;
     for (let k = 0; k < 4; k++) {
-      const y = 30 + k * 46; rect(8, y, 60, 36, '#ffffff'); rect(8, y, 60, 9, brand); rect(13, y + 15, 34, 4, '#b9b2aa'); rect(13, y + 23, 26, 4, '#d4cec7');
-      if (k === 1) stroke(7, y - 1, 62, 38, brand, 2.5);
+      const y = 30 + k * 46; rect(8, y, 60, 36, '#ffffff'); rect(8, y, 60, 9, brands[(i + n - sel + k) % 4]); rect(13, y + 15, 34, 4, '#b9b2aa'); rect(13, y + 23, 26, 4, '#d4cec7');
+      if (k === sel) frame(7, y - 1, 62, 38, brand, 2.5);
     }
-    rect(80, 30, 294, 176, '#ffffff'); rect(80, 30, 294, 44, brand); rect(96, 44, 150, 14, '#ffffff');
-    for (let r = 0; r < 4; r++) { dot(102, 96 + r * 24, 4, brand); rect(112, 93 + r * 24, 100 - (r * 19) % 40, 6, '#6d6862'); }
-    rect(252, 86, 108, 104, '#f6d8c2'); g.fillStyle = '#e08a57'; g.beginPath(); g.moveTo(258, 184); g.lineTo(296, 122); g.lineTo(326, 160); g.lineTo(340, 144); g.lineTo(356, 184); g.fill(); dot(336, 108, 9, '#fff3c4');
+    rect(80, 30, 294, 176, '#ffffff'); rect(80, 30, 294, 44, brand);
+    const title = 150 * clamp01(ph / 1.6); rect(96, 44, title, 14, '#ffffff'); if (ph < 1.8 && blinkOn(t)) rect(98 + title, 42, 3, 18, '#ffffff');
+    for (let r = 0; r < 4; r++) {
+      const f = clamp01((ph - 2 - r * 1.4) / 1.1); if (f <= 0) break;
+      dot(102, 96 + r * 24, 4, brand); rect(112, 93 + r * 24, (100 - (r * 19) % 40) * f, 6, '#6d6862');
+    }
+    const pic = ease((ph - 8) / 0.8);
+    if (pic > 0) {
+      g.globalAlpha = pic;
+      rect(252, 86, 108, 104, '#f6d8c2'); g.fillStyle = '#e08a57'; g.beginPath(); g.moveTo(258, 184); g.lineTo(296, 122); g.lineTo(326, 160); g.lineTo(340, 144); g.lineTo(356, 184); g.fill(); dot(336, 108, 9, '#fff3c4');
+      g.globalAlpha = 1;
+    } else { g.setLineDash([5, 4]); frame(252, 86, 108, 104, '#d4cec7', 1.5); g.setLineDash([]); }
   } else {
-    rect(0, 0, 384, 216, '#fdf7f2'); rect(0, 0, 384, 24, '#3a3330'); label('NOTES', 12, 17, 13, '#ffffff'); round(300, 6, 72, 12, 6, brand);
+    rect(0, 0, SCREEN_W, SCREEN_H, '#fdf7f2'); rect(0, 0, SCREEN_W, 24, '#3a3330'); label('NOTES', 12, 17, 13, '#ffffff');
+    round(300, 6, 72, 12, 6, '#5a514c'); round(300, 6, 72 * ((t % 60) / 60), 12, 6, brand);   // 発表の時間
     rect(14, 34, 176, 100, '#ffffff'); rect(14, 34, 176, 18, brand);
-    g.fillStyle = brand; g.beginPath(); g.moveTo(70, 96); g.arc(70, 96, 32, -Math.PI / 2, Math.PI * (0.6 + i * 0.1)); g.fill();
-    g.fillStyle = '#f2c4a6'; g.beginPath(); g.moveTo(70, 96); g.arc(70, 96, 32, Math.PI * (0.6 + i * 0.1), Math.PI * 1.5); g.fill();
+    const sweep = Math.PI * 2 * (0.35 + 0.1 * i) * ease(ph / 2.5), a0 = -Math.PI / 2;
+    g.fillStyle = '#f2c4a6'; g.beginPath(); g.arc(70, 96, 32, 0, Math.PI * 2); g.fill();
+    g.fillStyle = brand; g.beginPath(); g.moveTo(70, 96); g.arc(70, 96, 32, a0, a0 + sweep); g.fill();
     for (let r = 0; r < 3; r++) rect(118, 72 + r * 16, 58 - r * 10, 6, '#b9b2aa');
-    for (let r = 0; r < 7; r++) rect(206, 38 + r * 16, 150 - (r * 23 + i * 7) % 60, 5, '#7b746d');
-    for (let k = 0; k < 4; k++) { rect(14 + k * 92, 148, 84, 50, '#ffffff'); rect(14 + k * 92, 148, 84, 10, k === 0 ? brand : '#d8d0c8'); }
+    const r2 = rng(n * 19 + i);
+    let cx = 206, cy = 38;
+    for (let r = 0; r < 7; r++) {
+      const w = (100 + r2() * 50) * clamp01((ph - r * 1.5) / 1.3); if (w <= 0) break;
+      rect(206, 38 + r * 16, w, 5, '#7b746d'); cx = 206 + w; cy = 38 + r * 16;
+    }
+    if (blinkOn(t)) rect(cx + 2, cy - 4, 2, 12, brand);
+    for (let k = 0; k < 4; k++) { rect(14 + k * 92, 148, 84, 50, '#ffffff'); rect(14 + k * 92, 148, 84, 10, k === n % 4 ? brand : '#d8d0c8'); }
   }
-}); }
-function planArt(i, right) { return canvasTexture(384, 216, (g) => {
+}
+
+// --- 予定と ToDo: 新しい予定の枠を引き伸ばして置き、今の時刻の線が下りる。右は ToDo を 1 つずつ済ませる
+function drawPlan(g, i, right, t) {
   const { rect, round, label } = screenPen(g);
+  const ev = ['#f48fb1', '#ffd54f', '#81d4fa', '#a5d6a7', '#ce93d8'];
   if (!right) {
-    rect(0, 0, 384, 216, '#ffffff'); rect(0, 0, 384, 26, '#c2185b'); label('WEEK', 12, 18, 14, '#ffffff');
-    rect(0, 26, 384, 20, '#fce4ec');
+    const cyc = 8, n = Math.floor(t / cyc), ph = t - n * cyc;
+    rect(0, 0, SCREEN_W, SCREEN_H, '#ffffff'); rect(0, 0, SCREEN_W, 26, '#c2185b'); label('WEEK', 12, 18, 14, '#ffffff');
+    rect(0, 26, SCREEN_W, 20, '#fce4ec');
     for (let d = 0; d < 7; d++) { rect(30 + d * 50, 26, 1, 190, '#eceff1'); rect(40 + d * 50, 33, 24, 6, d === 2 ? '#c2185b' : '#90a4ae'); }
     for (let h = 0; h < 8; h++) { rect(30, 46 + h * 21, 354, 1, '#eceff1'); rect(6, 48 + h * 21, 16, 5, '#b0bec5'); }
-    const ev = ['#f48fb1', '#ffd54f', '#81d4fa', '#a5d6a7', '#ce93d8'];
     for (let k = 0; k < 9; k++) {
       const d = (k * 3 + i) % 7, h = (k * 5 + i * 2) % 6, len = 1 + (k % 3);
       round(32 + d * 50, 48 + h * 21, 46, len * 21 - 3, 4, ev[k % ev.length]); rect(37 + d * 50, 53 + h * 21, 26, 4, 'rgba(0,0,0,.35)');
     }
+    // 引き伸ばして置く予定（空いている所を選ぶ。置き終えたら名前が入る）
+    const r = rng(n * 41 + i), d = Math.floor(r() * 7), h = 2 + Math.floor(r() * 4), len = 1 + Math.floor(r() * 2);
+    const grow = ease((ph - 0.5) / 1.5);
+    if (grow > 0) {
+      round(33 + d * 50, 49 + h * 21, 44, Math.max(4, (len * 21 - 5) * grow), 4, '#7986cb');
+      if (ph > 2.3) rect(38 + d * 50, 54 + h * 21, 26 * clamp01((ph - 2.3) / 0.8), 4, '#ffffff');
+    }
+    const now = 46 + ((t * 2.5 + i * 40) % 168);
+    rect(30, now, 354, 2, '#e53935'); g.fillStyle = '#e53935'; g.beginPath(); g.arc(30, now + 1, 4, 0, Math.PI * 2); g.fill();
   } else {
-    rect(0, 0, 384, 216, '#fff8e1'); rect(0, 0, 384, 26, '#f9a825'); label('TODO', 12, 18, 14, '#3e2723');
-    for (let r = 0; r < 7; r++) {
-      const y = 36 + r * 22, done = r < 2 + (i % 3);
+    const per = 2.4, items = 7, cyc = per * items + 3, n = Math.floor(t / cyc), ph = t - n * cyc;
+    rect(0, 0, SCREEN_W, SCREEN_H, '#fff8e1'); rect(0, 0, SCREEN_W, 26, '#f9a825'); label('TODO', 12, 18, 14, '#3e2723');
+    const r = rng(n * 23 + i * 3);
+    let doneCount = 0;
+    for (let k = 0; k < items; k++) {
+      const y = 36 + k * 22, f = clamp01((ph - (k + 1) * per) / 0.4), done = f > 0;
+      if (done) doneCount += f;
       round(16, y, 14, 14, 3, done ? '#f9a825' : '#ffffff'); g.strokeStyle = '#c49000'; g.lineWidth = 1.5; g.strokeRect(16, y, 14, 14);
       if (done) { g.strokeStyle = '#ffffff'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(19, y + 7); g.lineTo(22, y + 11); g.lineTo(28, y + 3); g.stroke(); }
-      const w = 150 + (r * 37 + i * 11) % 120; rect(40, y + 5, w, 5, done ? '#c8b98a' : '#5d4037');
-      if (done) rect(38, y + 7, w + 4, 1.5, '#8d6e63');
+      const w = 150 + r() * 120; rect(40, y + 5, w, 5, done ? '#c8b98a' : '#5d4037');
+      if (done) rect(38, y + 7, (w + 4) * f, 1.5, '#8d6e63');
     }
-    round(16, 196, 352, 10, 5, '#ffe082'); round(16, 196, 120 + i * 40, 10, 5, '#f9a825');
+    round(16, 196, 352, 10, 5, '#ffe082'); round(16, 196, 352 * doneCount / items, 10, 5, '#f9a825');
   }
-}); }
-// 画面の絵は、使うときに作って覚えておく（6 種類 × 4 台 × 左右を最初から作ると重い）
-const SCREEN_ART = { code: displayArt, mail: mailArt, chat: chatArt, meet: meetArt, sheet: sheetArt, slide: slideArt, plan: planArt };
-const screenCache = new Map();
-function screenArt(mode, i, right) {
-  const key = `${mode}:${i}:${right ? 1 : 0}`;
-  let t = screenCache.get(key);
-  if (!t) { t = SCREEN_ART[mode](i, right); screenCache.set(key, t); }
-  return t;
+}
+
+const SCREEN_DRAW = { code: drawCode, mail: drawMail, chat: drawChat, meet: drawMeet, sheet: drawSheet, slide: drawSlide, plan: drawPlan };
+// 画面 1 枚分の canvas とテクスチャ
+function makeScreenCanvas() {
+  const c = document.createElement('canvas'); c.width = SCREEN_W; c.height = SCREEN_H;
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  return { c, g: c.getContext('2d'), tex };
+}
+function paintScreen(s, mode, i, right, t) {
+  s.g.save(); SCREEN_DRAW[mode](s.g, i, right, t); s.g.restore(); s.tex.needsUpdate = true;
 }
 
 for (let i = 0; i < SEATS; i++) {
@@ -609,12 +768,12 @@ for (let i = 0; i < SEATS; i++) {
   box(g, 'partition', 1.6, 0.42, 0.05, 0, 0.77, -0.43);
   box(g, 'partitionTop', 1.62, 0.03, 0.07, 0, 1.19, -0.43);
   // モニター
-  const screens=[];
+  const screens=[], canvases=[makeScreenCanvas(),makeScreenCanvas()];   // 画面は席ごとに左右 1 枚ずつ（描き直して動かす）
   for(const side of [-1,1]){
     const arm=new THREE.Group();g.add(arm);arm.position.set(side*.405,0,-.245);arm.rotation.y=-side*.15;
     box(arm,'monitor',.22,.025,.16,0,.77,0);box(arm,'steel',.054,.29,.055,0,.79,0);
     box(arm,'monitor',.78,.46,.045,0,1.025,0);
-    const scr=new THREE.Mesh(new THREE.PlaneGeometry(.739,.414),new THREE.MeshBasicMaterial({map:screenArt('code',i,side>0)}));
+    const scr=new THREE.Mesh(new THREE.PlaneGeometry(.739,.414),new THREE.MeshBasicMaterial({map:canvases[side>0?1:0].tex}));
     arm.updateWorldMatrix(true,false);scr.position.set(0,1.255,.025).applyMatrix4(arm.matrixWorld);scr.rotation.y=arm.rotation.y;scene.add(scr);screens.push(scr);
   }
   box(g, 'keyboard', 0.46, 0.022, 0.15, 0, 0.77, 0.06);
@@ -637,7 +796,7 @@ for (let i = 0; i < SEATS; i++) {
   // 画面と照り返し（状態で変わるので、まとめる対象の外に置く）
 
   const glow = new THREE.PointLight('#9cc8ff', 0, 2.6, 2); glow.position.set(x, 1.05, z + 0.1); glow.userData.on = 2.2; scene.add(glow);
-  desks.push({ screens, mode: 'code', glow, seat: new THREE.Vector3(x, 0.07, z + 0.72), stand: new THREE.Vector3(x, 0, z + 1.4), on: false });
+  desks.push({ screens, canvases, mode: 'code', shown: null, since: 0, paintedAt: -Infinity, glow, seat: new THREE.Vector3(x, 0.07, z + 0.72), stand: new THREE.Vector3(x, 0, z + 1.4), on: false });
 }
 
 // --- 仮眠室（ガラスの仕切り。ベッドは 2×2、真ん中が通路）
@@ -1469,6 +1628,13 @@ function chooseNext(p) {
   else if (was === 'desk') arrived(p);   // 続けてデスク: 座ったまま
   else goTo(p, spotDesk(p.slot));
 }
+// 画面のコマ送り（update が進める時計。秒）
+let screenClock = 0;
+function paintDesk(d, i, now) {
+  const t = reduced ? SCREEN_STILL_T : now - d.since;
+  d.canvases.forEach((c, k) => paintScreen(c, d.mode, i, k === 1, t));
+  d.paintedAt = now; dirty = true;
+}
 function refreshFurniture() {
   desks.forEach((d) => { d.on = false; d.mode = 'code'; }); beds.forEach((b) => (b.used = false));
   for (const p of people.values()) {
@@ -1476,12 +1642,11 @@ function refreshFurniture() {
     if (p.place === 'bed') beds[p.slot].used = true;
   }
   desks.forEach((d, i) => {
-    d.screens.forEach((s, k) => {
-      s.visible = d.on;
-      if (!d.on) return;   // 消えている画面の絵は作らない
-      const map = screenArt(d.mode, i, k === 1);
-      if (s.material.map !== map) { s.material.map = map; s.material.needsUpdate = true; }
-    });
+    d.screens.forEach((s) => (s.visible = d.on));
+    // 画面が替わったら、頭から描き直す（消えている画面は描かない）
+    // 座った瞬間に真っ白にならないよう、少し進んだ所（[SCREEN_HEAD_START] 秒）から始める
+    if (d.on && d.shown !== d.mode) { d.shown = d.mode; d.since = screenClock - SCREEN_HEAD_START; paintDesk(d, i, screenClock); }
+    if (!d.on) d.shown = null;
     d.glow.intensity = d.on && theme.night ? d.glow.userData.on : 0;
   });
   beds.forEach((b) => { b.blanket.position.y = b.used ? 0.7 : 0.49; b.blanket.scale.y = b.used ? 0.12 : 0.06; });
@@ -1537,6 +1702,9 @@ function setTheme({ dark = false, accent } = {}) {
 const tmp = new THREE.Vector3();
 function update(dt, t) {
   simT += dt;
+  screenClock = t;
+  // 座っている席の画面を [SCREEN_FPS] で描き直す（動きを止める設定では描き直さない）
+  if (!reduced) desks.forEach((d, i) => { if (d.on && t - d.paintedAt >= 1 / SCREEN_FPS) paintDesk(d, i, t); });
   for (const p of people.values()) {
     const c = p.c;
     if (p.walk && p.walk.wait > 0) {
@@ -1832,7 +2000,7 @@ document.getElementById('dark').checked = sysDark.matches;
 layout();
 if (!embed) { push(); }
 // 試作の確かめ用（?debug のときだけ。アプリの埋め込みでは使わない）
-if (params.has('debug')) window.__officeDebug = { people, held, desks, screenArt, choose: chooseNext, skip(sec) { simT += sec; }, get simT() { return simT; } };
+if (params.has('debug')) window.__officeDebug = { people, held, desks, SCREEN_DRAW, choose: chooseNext, skip(sec) { simT += sec; }, get simT() { return simT; } };
 // 描画回数の計測は試作の画面だけ（アプリの中では動かさない。CJ レビュー 2026-11-28）
 if (!embed) setInterval(() => { const el = document.getElementById('fpsV'); if (el) el.textContent = `${fpsCount} fps`; fpsCount = 0; }, 1000);
 invalidate();

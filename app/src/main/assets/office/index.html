@@ -443,6 +443,162 @@ function mailArt(i,right){return canvasTexture(384,216,g=>{
   rect(96,186,4,12,accent);}
  });}
 
+// 未読があって手が空いているときの画面（マスター指定 2026-12-08）。座るたびに 1 つ選ぶ。左右のモニターで 1 組
+//   mail: 受信箱と文書 / chat: チャット（チャンネルと DM）/ meet: Web 会議（4 分割の顔と共有画面）
+//   sheet: 表計算と集計グラフ / slide: スライド作り（一覧と発表者メモ）/ plan: 週の予定と ToDo
+const UNREAD_SCREENS = ['mail', 'chat', 'meet', 'sheet', 'slide', 'plan'];
+function screenPen(g) {
+  return {
+    rect: (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); },
+    round: (x, y, w, h, r, c) => { g.fillStyle = c; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); },
+    dot: (x, y, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); },
+    label: (t, x, y, n, c) => { g.fillStyle = c; g.font = 'bold ' + n + 'px sans-serif'; g.fillText(t, x, y); },
+    stroke: (x, y, w, h, c, lw = 2) => { g.strokeStyle = c; g.lineWidth = lw; g.strokeRect(x, y, w, h); },
+  };
+}
+function chatArt(i, right) { return canvasTexture(384, 216, (g) => {
+  const { rect, round, dot, label } = screenPen(g);
+  const av = ['#e0a66b', '#6aa7c8', '#9b8fd6', '#7cbf8e', '#d98b8b'];
+  if (!right) {
+    rect(0, 0, 384, 216, '#ffffff'); rect(0, 0, 100, 216, '#3f1d4a'); label('TEAM', 10, 22, 15, '#ffffff');
+    for (let r = 0; r < 8; r++) {
+      const y = 38 + r * 21;
+      if (r === 1) round(4, y - 6, 92, 19, 4, '#6b3a7d');
+      rect(12, y, 6, 7, '#a58fb0'); rect(24, y + 1, 34 + (r * 13 + i * 7) % 34, 6, r === 1 || r === 3 ? '#ffffff' : '#bfa9c9');
+      if (r === 3) round(78, y - 2, 14, 11, 5, '#e01e5a');
+    }
+    rect(100, 0, 284, 28, '#f8f8f8'); label('# general', 110, 19, 14, '#1d1c1d'); rect(100, 28, 284, 1, '#e2e2e2');
+    for (let m = 0; m < 4; m++) {
+      const y = 38 + m * 36;
+      round(110, y, 22, 22, 5, av[(m + i) % av.length]);
+      rect(140, y + 2, 38 + (m * 17) % 30, 6, '#1d1c1d'); rect(186 + (m * 17) % 30, y + 3, 22, 4, '#b4b4b4');
+      rect(140, y + 13, 150 + (m * 37 + i * 11) % 80, 5, '#616061');
+      if (m % 2) rect(140, y + 22, 90 + (m * 23) % 60, 5, '#616061');
+    }
+    round(110, 186, 264, 22, 6, '#ffffff'); g.strokeStyle = '#c9c9c9'; g.lineWidth = 2; g.strokeRect(110, 186, 264, 22);
+  } else {
+    rect(0, 0, 384, 216, '#f4f1f7'); rect(0, 0, 384, 28, '#4a154b'); label('DM', 14, 19, 14, '#ffffff'); dot(50, 14, 4, '#2bac76');
+    for (let k = 0; k < 5; k++) {
+      const y = 38 + k * 32, w = 120 + (k * 41 + i * 13) % 100, mine = k % 2 === 1;
+      round(mine ? 370 - w : 14, y, w, 24, 10, mine ? '#8e6bb0' : '#ffffff');
+      rect((mine ? 370 - w : 14) + 12, y + 9, w - 24 - (k * 19) % 30, 5, mine ? '#efe6f7' : '#8a8a8a');
+    }
+    for (let k = 0; k < 3; k++) dot(26 + k * 11, 204, 3.5, '#9a8aa8');
+  }
+}); }
+function meetArt(i, right) { return canvasTexture(384, 216, (g) => {
+  const { rect, round, dot } = screenPen(g);
+  rect(0, 0, 384, 216, '#202124');
+  const face = (x, y, s, skin, hair, top) => {
+    round(x - s * 1.1, y + s * 0.9, s * 2.2, s * 1.4, s * 0.6, top);
+    dot(x, y, s * 0.75, skin); g.fillStyle = hair; g.beginPath(); g.arc(x, y - s * 0.1, s * 0.78, Math.PI, 0); g.fill();
+  };
+  const people = [['#f1c9a5', '#3b2a20', '#4f81bd'], ['#e0b08c', '#1f1f1f', '#c0504d'], ['#f6d7bd', '#a0622d', '#9bbb59'], ['#c98e66', '#2b2b2b', '#8064a2']];
+  if (!right) {
+    const tiles = ['#3c4a5a', '#4a3c52', '#3a5045', '#55483a'];
+    for (let k = 0; k < 4; k++) {
+      const x = 8 + (k % 2) * 188, y = 6 + Math.floor(k / 2) * 90;
+      round(x, y, 180, 84, 8, tiles[k]);
+      g.save(); g.beginPath(); g.roundRect(x, y, 180, 84, 8); g.clip();
+      const [skin, hair, top] = people[(k + i) % 4]; face(x + 90, y + 38, 18, skin, hair, top); g.restore();
+      round(x + 8, y + 68, 46, 10, 4, 'rgba(0,0,0,.45)');
+      if (k === (i + 1) % 4) { g.strokeStyle = '#8ab4f8'; g.lineWidth = 3; g.beginPath(); g.roundRect(x + 1.5, y + 1.5, 177, 81, 7); g.stroke(); }
+    }
+    for (let k = 0; k < 4; k++) dot(150 + k * 26, 199, 9, '#3c4043');
+    round(256, 190, 34, 18, 9, '#ea4335');
+  } else {
+    round(12, 10, 360, 160, 6, '#ffffff'); rect(12, 10, 360, 26, '#3c4043'); rect(24, 20, 90, 7, '#e8eaed');
+    for (let k = 0; k < 6; k++) { const h = 20 + (k * 23 + i * 11) % 80; rect(36 + k * 28, 156 - h, 18, h, k === 4 ? '#fbbc04' : '#4285f4'); }
+    for (let r = 0; r < 4; r++) rect(230, 56 + r * 22, 110 - (r * 17) % 40, 6, '#9aa0a6');
+    for (let k = 0; k < 4; k++) {
+      round(12 + k * 92, 178, 84, 32, 5, '#3c4043');
+      const [skin, hair, top] = people[(k + i + 2) % 4]; g.save(); g.beginPath(); g.rect(12 + k * 92, 178, 84, 32); g.clip(); face(54 + k * 92, 192, 8, skin, hair, top); g.restore();
+    }
+  }
+}); }
+function sheetArt(i, right) { return canvasTexture(384, 216, (g) => {
+  const { rect, round, label, stroke } = screenPen(g);
+  if (!right) {
+    rect(0, 0, 384, 216, '#ffffff'); rect(0, 0, 384, 24, '#1e7145'); label('SHEET', 12, 17, 13, '#ffffff');
+    rect(0, 24, 384, 14, '#f1f3f4'); rect(8, 28, 26, 6, '#80868b'); rect(42, 28, 120, 6, '#bdc1c6');
+    rect(0, 38, 384, 14, '#e8eaed'); rect(0, 38, 22, 178, '#e8eaed');
+    for (let c = 0; c < 7; c++) rect(22 + c * 52, 38, 1, 178, '#dadce0');
+    for (let r = 0; r < 11; r++) rect(0, 52 + r * 15, 384, 1, '#dadce0');
+    for (let r = 0; r < 10; r++) for (let c = 0; c < 7; c++) {
+      const y = 52 + r * 15, x = 22 + c * 52;
+      if (r === 0) { rect(x + 6, y + 5, 30, 5, '#202124'); continue; }
+      if ((r + c + i) % 5 === 0) rect(x + 1, y + 1, 51, 14, '#ceead6');
+      if (c === 0) rect(x + 6, y + 5, 22 + (r * 7) % 18, 5, '#5f6368');
+      else rect(x + 50 - 8 - (14 + (r * c * 7 + i) % 22), y + 5, 14 + (r * c * 7 + i) % 22, 5, '#5f6368');
+    }
+    stroke(22 + 52 * 3, 52 + 15 * (3 + i % 4), 52, 15, '#1e8e3e', 2.5);
+  } else {
+    rect(0, 0, 384, 216, '#f8faf9'); rect(0, 0, 384, 26, '#e6f4ea'); label('REPORT', 12, 18, 14, '#137333');
+    for (let k = 0; k < 3; k++) { round(12 + k * 122, 34, 114, 40, 6, '#ffffff'); rect(22 + k * 122, 44, 40, 5, '#80868b'); rect(22 + k * 122, 56, 64 - k * 9, 9, k === 1 ? '#d93025' : '#188038'); }
+    round(12, 82, 220, 124, 6, '#ffffff');
+    g.strokeStyle = '#1e8e3e'; g.lineWidth = 3; g.beginPath();
+    for (let k = 0; k < 9; k++) { const x = 24 + k * 25, y = 186 - ((k * 37 + i * 19) % 70 + k * 5); k ? g.lineTo(x, y) : g.moveTo(x, y); }
+    g.stroke();
+    round(240, 82, 132, 124, 6, '#ffffff');
+    for (let k = 0; k < 5; k++) { const w = 30 + (k * 29 + i * 13) % 80; rect(252, 98 + k * 21, w, 11, k === 0 ? '#34a853' : '#a8dab5'); }
+  }
+}); }
+function slideArt(i, right) { return canvasTexture(384, 216, (g) => {
+  const { rect, round, dot, label, stroke } = screenPen(g);
+  const brand = ['#e8743b', '#d9534f', '#e0a33b', '#c8643b'][i];
+  if (!right) {
+    rect(0, 0, 384, 216, '#e9e6e2'); rect(0, 0, 384, 22, '#c55a2b'); label('SLIDES', 10, 16, 12, '#ffffff');
+    for (let k = 0; k < 4; k++) {
+      const y = 30 + k * 46; rect(8, y, 60, 36, '#ffffff'); rect(8, y, 60, 9, brand); rect(13, y + 15, 34, 4, '#b9b2aa'); rect(13, y + 23, 26, 4, '#d4cec7');
+      if (k === 1) stroke(7, y - 1, 62, 38, brand, 2.5);
+    }
+    rect(80, 30, 294, 176, '#ffffff'); rect(80, 30, 294, 44, brand); rect(96, 44, 150, 14, '#ffffff');
+    for (let r = 0; r < 4; r++) { dot(102, 96 + r * 24, 4, brand); rect(112, 93 + r * 24, 100 - (r * 19) % 40, 6, '#6d6862'); }
+    rect(252, 86, 108, 104, '#f6d8c2'); g.fillStyle = '#e08a57'; g.beginPath(); g.moveTo(258, 184); g.lineTo(296, 122); g.lineTo(326, 160); g.lineTo(340, 144); g.lineTo(356, 184); g.fill(); dot(336, 108, 9, '#fff3c4');
+  } else {
+    rect(0, 0, 384, 216, '#fdf7f2'); rect(0, 0, 384, 24, '#3a3330'); label('NOTES', 12, 17, 13, '#ffffff'); round(300, 6, 72, 12, 6, brand);
+    rect(14, 34, 176, 100, '#ffffff'); rect(14, 34, 176, 18, brand);
+    g.fillStyle = brand; g.beginPath(); g.moveTo(70, 96); g.arc(70, 96, 32, -Math.PI / 2, Math.PI * (0.6 + i * 0.1)); g.fill();
+    g.fillStyle = '#f2c4a6'; g.beginPath(); g.moveTo(70, 96); g.arc(70, 96, 32, Math.PI * (0.6 + i * 0.1), Math.PI * 1.5); g.fill();
+    for (let r = 0; r < 3; r++) rect(118, 72 + r * 16, 58 - r * 10, 6, '#b9b2aa');
+    for (let r = 0; r < 7; r++) rect(206, 38 + r * 16, 150 - (r * 23 + i * 7) % 60, 5, '#7b746d');
+    for (let k = 0; k < 4; k++) { rect(14 + k * 92, 148, 84, 50, '#ffffff'); rect(14 + k * 92, 148, 84, 10, k === 0 ? brand : '#d8d0c8'); }
+  }
+}); }
+function planArt(i, right) { return canvasTexture(384, 216, (g) => {
+  const { rect, round, label } = screenPen(g);
+  if (!right) {
+    rect(0, 0, 384, 216, '#ffffff'); rect(0, 0, 384, 26, '#c2185b'); label('WEEK', 12, 18, 14, '#ffffff');
+    rect(0, 26, 384, 20, '#fce4ec');
+    for (let d = 0; d < 7; d++) { rect(30 + d * 50, 26, 1, 190, '#eceff1'); rect(40 + d * 50, 33, 24, 6, d === 2 ? '#c2185b' : '#90a4ae'); }
+    for (let h = 0; h < 8; h++) { rect(30, 46 + h * 21, 354, 1, '#eceff1'); rect(6, 48 + h * 21, 16, 5, '#b0bec5'); }
+    const ev = ['#f48fb1', '#ffd54f', '#81d4fa', '#a5d6a7', '#ce93d8'];
+    for (let k = 0; k < 9; k++) {
+      const d = (k * 3 + i) % 7, h = (k * 5 + i * 2) % 6, len = 1 + (k % 3);
+      round(32 + d * 50, 48 + h * 21, 46, len * 21 - 3, 4, ev[k % ev.length]); rect(37 + d * 50, 53 + h * 21, 26, 4, 'rgba(0,0,0,.35)');
+    }
+  } else {
+    rect(0, 0, 384, 216, '#fff8e1'); rect(0, 0, 384, 26, '#f9a825'); label('TODO', 12, 18, 14, '#3e2723');
+    for (let r = 0; r < 7; r++) {
+      const y = 36 + r * 22, done = r < 2 + (i % 3);
+      round(16, y, 14, 14, 3, done ? '#f9a825' : '#ffffff'); g.strokeStyle = '#c49000'; g.lineWidth = 1.5; g.strokeRect(16, y, 14, 14);
+      if (done) { g.strokeStyle = '#ffffff'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(19, y + 7); g.lineTo(22, y + 11); g.lineTo(28, y + 3); g.stroke(); }
+      const w = 150 + (r * 37 + i * 11) % 120; rect(40, y + 5, w, 5, done ? '#c8b98a' : '#5d4037');
+      if (done) rect(38, y + 7, w + 4, 1.5, '#8d6e63');
+    }
+    round(16, 196, 352, 10, 5, '#ffe082'); round(16, 196, 120 + i * 40, 10, 5, '#f9a825');
+  }
+}); }
+// 画面の絵は、使うときに作って覚えておく（6 種類 × 4 台 × 左右を最初から作ると重い）
+const SCREEN_ART = { code: displayArt, mail: mailArt, chat: chatArt, meet: meetArt, sheet: sheetArt, slide: slideArt, plan: planArt };
+const screenCache = new Map();
+function screenArt(mode, i, right) {
+  const key = `${mode}:${i}:${right ? 1 : 0}`;
+  let t = screenCache.get(key);
+  if (!t) { t = SCREEN_ART[mode](i, right); screenCache.set(key, t); }
+  return t;
+}
+
 for (let i = 0; i < SEATS; i++) {
   const col = i % 2, row = Math.floor(i / 2);
   const x = -3.65 + col * 2.1, z = -2.25 + row * 2.7;   // 仮眠室の横（マスター指定 2026-11-28: 右上の空きへ寄せ、横並びに近づける）
@@ -454,13 +610,11 @@ for (let i = 0; i < SEATS; i++) {
   box(g, 'partitionTop', 1.62, 0.03, 0.07, 0, 1.19, -0.43);
   // モニター
   const screens=[];
-  // 画面の絵: 仕事中はコーディング、メール・文章のときは受信箱と文書（左・右）
-  const art={code:[displayArt(i,false),displayArt(i,true)],mail:[mailArt(i,false),mailArt(i,true)]};
   for(const side of [-1,1]){
     const arm=new THREE.Group();g.add(arm);arm.position.set(side*.405,0,-.245);arm.rotation.y=-side*.15;
     box(arm,'monitor',.22,.025,.16,0,.77,0);box(arm,'steel',.054,.29,.055,0,.79,0);
     box(arm,'monitor',.78,.46,.045,0,1.025,0);
-    const scr=new THREE.Mesh(new THREE.PlaneGeometry(.739,.414),new THREE.MeshBasicMaterial({map:art.code[side>0?1:0]}));
+    const scr=new THREE.Mesh(new THREE.PlaneGeometry(.739,.414),new THREE.MeshBasicMaterial({map:screenArt('code',i,side>0)}));
     arm.updateWorldMatrix(true,false);scr.position.set(0,1.255,.025).applyMatrix4(arm.matrixWorld);scr.rotation.y=arm.rotation.y;scene.add(scr);screens.push(scr);
   }
   box(g, 'keyboard', 0.46, 0.022, 0.15, 0, 0.77, 0.06);
@@ -483,7 +637,7 @@ for (let i = 0; i < SEATS; i++) {
   // 画面と照り返し（状態で変わるので、まとめる対象の外に置く）
 
   const glow = new THREE.PointLight('#9cc8ff', 0, 2.6, 2); glow.position.set(x, 1.05, z + 0.1); glow.userData.on = 2.2; scene.add(glow);
-  desks.push({ screens, art, mode: 'code', glow, seat: new THREE.Vector3(x, 0.07, z + 0.72), stand: new THREE.Vector3(x, 0, z + 1.4), on: false });
+  desks.push({ screens, mode: 'code', glow, seat: new THREE.Vector3(x, 0.07, z + 0.72), stand: new THREE.Vector3(x, 0, z + 1.4), on: false });
 }
 
 // --- 仮眠室（ガラスの仕切り。ベッドは 2×2、真ん中が通路）
@@ -1223,7 +1377,7 @@ const DESK_WEIGHT = 8, BREAK_WEIGHT = 2;
 function placeAt(p, spot) {
   const c = p.c;
   // 姿勢を先に決めてから置く（姿勢を戻すときに高さを 0 に戻すので、逆だとベッドの中に沈む）
-  if (spot.kind === 'desk') { poseSit(c); c.root.position.copy(desks[p.slot].seat); c.root.position.y += c.sitDy; c.root.rotation.y = 0; }
+  if (spot.kind === 'desk') { poseSit(c); p.headBase = c.head.rotation.x; c.root.position.copy(desks[p.slot].seat); c.root.position.y += c.sitDy; c.root.rotation.y = 0; }
   else if (spot.kind === 'bed') {
     poseLie(c); c.root.position.copy(beds[p.slot].lie);
     c.root.position.y += c.lieDy; c.root.position.z += c.lieDz; c.root.rotation.y = c.lieRot;
@@ -1274,7 +1428,14 @@ function goTo(p, spot) {
 function arrived(p) {
   const kind = p.place;
   if (p.agent.working || kind === 'bed') { p.until = Infinity; return; }   // 仕事中はデスクに、寝ている人は未読が来るまでベッドに
-  if (kind === 'desk') p.until = simT + rand(40, 50);
+  if (kind === 'desk') {
+    // 座るたびに（座ったまま続けるときも）画面を選び直す。直前と同じものは選ばない
+    const pool = UNREAD_SCREENS.filter((k) => k !== p.screen);
+    p.screen = pool[Math.floor(Math.random() * pool.length)];
+    if (p.headBase !== undefined) p.c.head.rotation.x = p.headBase;   // Web 会議でうなずいていた首を戻す
+    p.until = simT + rand(40, 50);
+    refreshFurniture();
+  }
   else if (kind === 'sofa') p.until = simT + rand(30, 40);
   else if (kind === 'coffee') p.until = simT + rand(5, 8);
   else p.until = simT;
@@ -1311,13 +1472,14 @@ function chooseNext(p) {
 function refreshFurniture() {
   desks.forEach((d) => { d.on = false; d.mode = 'code'; }); beds.forEach((b) => (b.used = false));
   for (const p of people.values()) {
-    if (p.place === 'desk') { const d = desks[p.slot]; d.on = true; d.mode = p.agent.working ? 'code' : 'mail'; }
+    if (p.place === 'desk') { const d = desks[p.slot]; d.on = true; d.mode = p.agent.working ? 'code' : (p.screen ?? 'mail'); }
     if (p.place === 'bed') beds[p.slot].used = true;
   }
-  desks.forEach((d) => {
+  desks.forEach((d, i) => {
     d.screens.forEach((s, k) => {
       s.visible = d.on;
-      const map = d.art[d.mode][k];
+      if (!d.on) return;   // 消えている画面の絵は作らない
+      const map = screenArt(d.mode, i, k === 1);
       if (s.material.map !== map) { s.material.map = map; s.material.needsUpdate = true; }
     });
     d.glow.intensity = d.on && theme.night ? d.glow.userData.on : 0;
@@ -1344,7 +1506,7 @@ function setAgents(all) {
       placeAt(p, working || roaming(p) ? spotDesk(index) : spotBed(index));
       arrived(p);
     } else if (working) {
-      if (p.place === 'desk') p.until = Infinity;
+      if (p.place === 'desk') { p.until = Infinity; if (p.headBase !== undefined) p.c.head.rotation.x = p.headBase; }
       else if (!walkingTo(p, 'desk')) { release(p); p.mug = false; goTo(p, spotDesk(index)); }
     } else if (roaming(p)) {
       if (p.place === 'bed' || walkingTo(p, 'bed')) chooseNext(p);          // 未読が来た: 起きる
@@ -1397,12 +1559,18 @@ function update(dt, t) {
         c.root.position.y = Math.abs(Math.sin(w.phase)) * 0.04;
       }
     } else if (!reduced && p.place === 'desk') {
-      // 仕事中は速く打つ。メール・文章は、読む間を挟みながらゆっくり打つ
+      // 仕事中は速く打つ。未読の画面は、読む間を挟みながらゆっくり打つ。Web 会議は打たずに、ときどきうなずく
       const mail = !p.agent.working, k = t * (mail ? 8 : 14) + p.slot;
-      const typing = mail ? Math.max(0, Math.sin(t * 0.5 + p.slot * 1.9)) > 0.2 : true;
-      const a = typing ? 0.12 : 0;
-      c.arms[0].rotation.x = c.typeBase + Math.sin(k) * a; c.arms[1].rotation.x = c.typeBase + Math.sin(k + 1.7) * a;
-      c.head.rotation.y = Math.sin(t * (mail ? 0.35 : 0.7) + p.slot) * (mail ? 0.2 : 0.12);
+      if (mail && p.screen === 'meet') {
+        c.arms[0].rotation.x = c.arms[1].rotation.x = c.typeBase;
+        c.head.rotation.y = Math.sin(t * 0.3 + p.slot) * 0.08;
+        c.head.rotation.x = (p.headBase ?? 0) + Math.pow(Math.max(0, Math.sin(t * 1.4 + p.slot * 2.1)), 6) * 0.2;
+      } else {
+        const typing = mail ? Math.max(0, Math.sin(t * 0.5 + p.slot * 1.9)) > 0.2 : true;
+        const a = typing ? 0.12 : 0;
+        c.arms[0].rotation.x = c.typeBase + Math.sin(k) * a; c.arms[1].rotation.x = c.typeBase + Math.sin(k + 1.7) * a;
+        c.head.rotation.y = Math.sin(t * (mail ? 0.35 : 0.7) + p.slot) * (mail ? 0.2 : 0.12);
+      }
     } else if (!reduced && p.place === 'bed') {
       c.body.scale.y = 1 + Math.sin(t * 2 + p.slot) * 0.015;
     } else if (!reduced && p.place === 'coffee') {
@@ -1664,7 +1832,7 @@ document.getElementById('dark').checked = sysDark.matches;
 layout();
 if (!embed) { push(); }
 // 試作の確かめ用（?debug のときだけ。アプリの埋め込みでは使わない）
-if (params.has('debug')) window.__officeDebug = { people, held, desks, choose: chooseNext, skip(sec) { simT += sec; }, get simT() { return simT; } };
+if (params.has('debug')) window.__officeDebug = { people, held, desks, screenArt, choose: chooseNext, skip(sec) { simT += sec; }, get simT() { return simT; } };
 // 描画回数の計測は試作の画面だけ（アプリの中では動かさない。CJ レビュー 2026-11-28）
 if (!embed) setInterval(() => { const el = document.getElementById('fpsV'); if (el) el.textContent = `${fpsCount} fps`; fpsCount = 0; }, 1000);
 invalidate();

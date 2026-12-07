@@ -158,6 +158,13 @@
     <string name="automation_section_last_error">前回のエラー</string>
     <string name="automation_section_payload">実行内容</string>
     <string name="automation_section_schedule">スケジュール</string>
+    <string name="automation_sort_cd">並び替え</string>
+    <string name="automation_sort_grouping">カテゴリ</string>
+    <string name="automation_sort_grouping_enabled">有効／無効</string>
+    <string name="automation_sort_grouping_none">なし</string>
+    <string name="automation_sort_order">並び順</string>
+    <string name="automation_sort_order_custom">カスタム</string>
+    <string name="automation_sort_order_run">実行順</string>
     <string name="automation_status_error">失敗</string>
     <string name="automation_status_ok">成功</string>
     <string name="automation_status_skipped">スキップ</string>

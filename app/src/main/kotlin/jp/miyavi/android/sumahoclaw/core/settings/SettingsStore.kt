@@ -211,6 +211,16 @@ class SettingsStore(context: Context) {
         p[SESSION_GROUPING_BY_AGENT] = json.encodeToString(current + (agentId to v.name))
     }
 
+    /** 自動化の一覧の並び替え（マスター指定 2026-12-08）。 */
+    val automationSort: Flow<AutomationSort> = store.data.map { p ->
+        p[AUTOMATION_SORT]?.let { runCatching { json.decodeFromString<AutomationSort>(it) }.getOrNull() } ?: AutomationSort()
+    }.distinctUntilChanged()
+
+    suspend fun updateAutomationSort(change: (AutomationSort) -> AutomationSort) = store.edit { p ->
+        val current = p[AUTOMATION_SORT]?.let { runCatching { json.decodeFromString<AutomationSort>(it) }.getOrNull() } ?: AutomationSort()
+        p[AUTOMATION_SORT] = json.encodeToString(change(current))
+    }
+
     /** コードを折り返すか（spec 005 FR-053。既定は折り返さない）。 */
     val codeWrap: Flow<Boolean> = store.data.map { it[CODE_WRAP] ?: false }.distinctUntilChanged()
 
@@ -343,6 +353,7 @@ class SettingsStore(context: Context) {
         val SELECTED_SESSIONS = stringPreferencesKey("selected_sessions")
         val AGENT_LAYOUT = stringPreferencesKey("agent_layout")
         val SESSION_GROUPING_BY_AGENT = stringPreferencesKey("session_grouping_by_agent")
+        val AUTOMATION_SORT = stringPreferencesKey("automation_sort")
         val CODE_WRAP = booleanPreferencesKey("code_wrap")
         val EDITOR_WRAP_CODE = booleanPreferencesKey("editor_wrap_code")
         val EDITOR_WRAP_PROSE = booleanPreferencesKey("editor_wrap_prose")

@@ -159,6 +159,13 @@
     <string name="automation_section_last_error">Letzter Fehler</string>
     <string name="automation_section_payload">Was ausgeführt wird</string>
     <string name="automation_section_schedule">Zeitplan</string>
+    <string name="automation_sort_cd">Sortieren</string>
+    <string name="automation_sort_grouping">Kategorie</string>
+    <string name="automation_sort_grouping_enabled">Aktiviert / Deaktiviert</string>
+    <string name="automation_sort_grouping_none">Keine</string>
+    <string name="automation_sort_order">Sortierreihenfolge</string>
+    <string name="automation_sort_order_custom">Benutzerdefiniert</string>
+    <string name="automation_sort_order_run">Ausführungsreihenfolge</string>
     <string name="automation_status_error">Fehlgeschlagen</string>
     <string name="automation_status_ok">Erfolgreich</string>
     <string name="automation_status_skipped">Übersprungen</string>

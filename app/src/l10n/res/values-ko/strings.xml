@@ -158,6 +158,13 @@
     <string name="automation_section_last_error">마지막 오류</string>
     <string name="automation_section_payload">실행 내용</string>
     <string name="automation_section_schedule">일정</string>
+    <string name="automation_sort_cd">정렬</string>
+    <string name="automation_sort_grouping">카테고리</string>
+    <string name="automation_sort_grouping_enabled">사용 / 사용 안 함</string>
+    <string name="automation_sort_grouping_none">없음</string>
+    <string name="automation_sort_order">정렬 순서</string>
+    <string name="automation_sort_order_custom">사용자 지정</string>
+    <string name="automation_sort_order_run">실행 순서</string>
     <string name="automation_status_error">실패</string>
     <string name="automation_status_ok">성공</string>
     <string name="automation_status_skipped">건너뜀</string>

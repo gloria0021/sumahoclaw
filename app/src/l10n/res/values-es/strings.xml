@@ -160,6 +160,13 @@
     <string name="automation_section_last_error">Último error</string>
     <string name="automation_section_payload">Qué se ejecuta</string>
     <string name="automation_section_schedule">Programación</string>
+    <string name="automation_sort_cd">Ordenar</string>
+    <string name="automation_sort_grouping">Categoría</string>
+    <string name="automation_sort_grouping_enabled">Activadas / Desactivadas</string>
+    <string name="automation_sort_grouping_none">Ninguna</string>
+    <string name="automation_sort_order">Orden</string>
+    <string name="automation_sort_order_custom">Personalizado</string>
+    <string name="automation_sort_order_run">Orden de ejecución</string>
     <string name="automation_status_error">Fallida</string>
     <string name="automation_status_ok">Correcta</string>
     <string name="automation_status_skipped">Omitida</string>

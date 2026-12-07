@@ -499,7 +499,13 @@ private fun MainNavigation(container: AppContainer) {
                 val automations = remember { jp.miyavi.android.sumahoclaw.core.data.AutomationsRepository(container.gateway) }
                 val vm: jp.miyavi.android.sumahoclaw.feature.automation.AutomationsViewModel = viewModel(
                     factory = viewModelFactory {
-                        initializer { jp.miyavi.android.sumahoclaw.feature.automation.AutomationsViewModel(automations, route.agentId) }
+                        initializer {
+                            jp.miyavi.android.sumahoclaw.feature.automation.AutomationsViewModel(
+                                automations, route.agentId,
+                                sorts = container.settings.automationSort,
+                                saveSort = { change -> container.settings.updateAutomationSort(change) },
+                            )
+                        }
                     },
                 )
                 AutomationsScreen(

@@ -7,7 +7,10 @@ import jp.miyavi.android.sumahoclaw.core.data.AutomationDraft
 import jp.miyavi.android.sumahoclaw.core.data.AutomationRun
 import jp.miyavi.android.sumahoclaw.core.data.AutomationSource
 import jp.miyavi.android.sumahoclaw.core.data.buildAutomationPatch
-import jp.miyavi.android.sumahoclaw.core.data.sortedForList
+import jp.miyavi.android.sumahoclaw.core.settings.AutomationGrouping
+import jp.miyavi.android.sumahoclaw.core.settings.AutomationOrder
+import jp.miyavi.android.sumahoclaw.core.settings.AutomationSort
+import jp.miyavi.android.sumahoclaw.core.settings.withCustom
 import jp.miyavi.android.sumahoclaw.core.gateway.GatewayRpcException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -18,6 +21,8 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -39,16 +44,36 @@ private fun Exception.problem(default: AutomationProblem): AutomationProblem =
 data class AutomationListUi(
     val loading: Boolean = true,
     val failed: Boolean = false,
+    /** Gateway から読んだ一覧（並べる前）。 */
     val jobs: List<Automation> = emptyList(),
+    val sort: AutomationSort = AutomationSort(),
+    /** 並び替えの設定で並べた一覧（見出しごとのまとまり）。 */
+    val sections: List<AutomationSection> = emptyList(),
 )
 
-/** エージェントの自動化の一覧。有効・無効はその場で切り替え、失敗したら戻す。 */
-class AutomationsViewModel(private val source: AutomationSource, private val agentId: String) : ViewModel() {
+/**
+ * エージェントの自動化の一覧。有効・無効はその場で切り替え、失敗したら戻す。
+ * 並び替え（カテゴリ・並び順・手で並べた順）は [sorts] から受け、変えたら [saveSort] で覚える（マスター指定 2026-12-08）。
+ * 並べ直すのは、読み込んだとき・有効と無効を切り替えたとき・並び替えを変えたときだけ（読んでいる最中に動かさない）。
+ */
+class AutomationsViewModel(
+    private val source: AutomationSource,
+    private val agentId: String,
+    sorts: Flow<AutomationSort> = flowOf(AutomationSort()),
+    private val saveSort: suspend ((AutomationSort) -> AutomationSort) -> Unit = {},
+) : ViewModel() {
     private val _state = MutableStateFlow(AutomationListUi())
     val state: StateFlow<AutomationListUi> = _state.asStateFlow()
     private val _events = MutableSharedFlow<AutomationEvent>(extraBufferCapacity = 4)
     val events: SharedFlow<AutomationEvent> = _events.asSharedFlow()
     private var loadJob: Job? = null
+
+    init {
+        viewModelScope.launch { sorts.collect { sort -> _state.update { it.copy(sort = sort).arranged() } } }
+    }
+
+    private fun AutomationListUi.arranged() =
+        copy(sections = arrangeAutomations(jobs, sort.grouping, sort.order, sort.custom[agentId].orEmpty()))
 
     /** 画面に出るたびに読み直す（詳細で変えた内容を映す）。読み込み済みなら表示はそのまま。 */
     fun refresh() {
@@ -63,7 +88,7 @@ class AutomationsViewModel(private val source: AutomationSource, private val age
                 null
             }
             _state.update {
-                if (jobs != null) AutomationListUi(loading = false, failed = false, jobs = jobs.sortedForList())
+                if (jobs != null) it.copy(loading = false, failed = false, jobs = jobs).arranged()
                 else it.copy(loading = false, failed = it.jobs.isEmpty())
             }
         }
@@ -84,7 +109,27 @@ class AutomationsViewModel(private val source: AutomationSource, private val age
         }
     }
 
-    private fun replace(job: Automation) = _state.update { s -> s.copy(jobs = s.jobs.map { if (it.id == job.id) job else it }.sortedForList()) }
+    fun setGrouping(grouping: AutomationGrouping) = changeSort { it.copy(grouping = grouping) }
+
+    /** 並び順を変える。初めてカスタムにするときは、今見えている並びから始める。 */
+    fun setOrder(order: AutomationOrder) {
+        val shown = _state.value.sections.flatMap { s -> s.jobs.map(Automation::id) }
+        changeSort { sort ->
+            val base = sort.copy(order = order)
+            if (order == AutomationOrder.CUSTOM && sort.custom[agentId] == null) base.withCustom(agentId, shown) else base
+        }
+    }
+
+    /** 手で並べた順（[ids] は一覧の上からの並び）を覚える。 */
+    fun reorder(ids: List<String>) = changeSort { it.withCustom(agentId, ids) }
+
+    private fun changeSort(change: (AutomationSort) -> AutomationSort) {
+        // 画面は先に変え、覚えるのはあとから（届いた設定で同じ並びになる）
+        _state.update { it.copy(sort = change(it.sort)).arranged() }
+        viewModelScope.launch { saveSort(change) }
+    }
+
+    private fun replace(job: Automation) = _state.update { s -> s.copy(jobs = s.jobs.map { if (it.id == job.id) job else it }).arranged() }
 }
 
 // ---- 詳細 ----

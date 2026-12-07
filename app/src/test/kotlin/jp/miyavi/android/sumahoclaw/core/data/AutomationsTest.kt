@@ -94,21 +94,36 @@ class AutomationsTest {
         assertNull(ScheduleDraft.of(CronSchedule.Other("event")).toSchedule())
     }
 
-    @Test fun sortedForList_enabledFirstThenLatestActivity() {
-        fun job(id: String, enabled: Boolean, lastRun: Long?, updated: Long?, name: String = id) =
-            parseAutomation(sample)!!.copy(id = id, name = name, enabled = enabled, lastRunAtMs = lastRun, updatedAtMs = updated)
+    @Test fun arrange_runOrderGroupsAndCustom() {
+        fun job(id: String, enabled: Boolean, next: Long?, lastRun: Long? = null) =
+            parseAutomation(sample)!!.copy(id = id, name = id, enabled = enabled, nextRunAtMs = next, lastRunAtMs = lastRun, updatedAtMs = null)
         val list = listOf(
-            job("offRecent", enabled = false, lastRun = 9_000, updated = null),
-            job("onOld", enabled = true, lastRun = 1_000, updated = 500),
-            job("onNever", enabled = true, lastRun = null, updated = null),
-            job("onEdited", enabled = true, lastRun = 2_000, updated = 8_000),
-            job("onRan", enabled = true, lastRun = 5_000, updated = 100),
-            job("offOld", enabled = false, lastRun = 3_000, updated = null),
+            job("offNext", enabled = false, next = 1, lastRun = 9_000),
+            job("onLater", enabled = true, next = 5_000),
+            job("onSoon", enabled = true, next = 2_000),
+            job("onNoNext", enabled = true, next = null, lastRun = 7_000),
+            job("offOld", enabled = false, next = null, lastRun = 3_000),
         )
-        assertEquals(
-            listOf("onEdited", "onRan", "onOld", "onNever", "offRecent", "offOld"),
-            list.sortedForList().map { it.id },
+        // 実行順・カテゴリなし: 次の実行が近い順（無効は次の予定が無いものとして後ろ。最後に動いた新しい順）
+        val flat = jp.miyavi.android.sumahoclaw.feature.automation.arrangeAutomations(
+            list, jp.miyavi.android.sumahoclaw.core.settings.AutomationGrouping.NONE, jp.miyavi.android.sumahoclaw.core.settings.AutomationOrder.RUN, emptyList(),
         )
+        assertEquals(listOf(null), flat.map { it.enabled })
+        assertEquals(listOf("onSoon", "onLater", "offNext", "onNoNext", "offOld"), flat.single().jobs.map { it.id })
+        // 有効・無効で分ける
+        val grouped = jp.miyavi.android.sumahoclaw.feature.automation.arrangeAutomations(
+            list, jp.miyavi.android.sumahoclaw.core.settings.AutomationGrouping.ENABLED, jp.miyavi.android.sumahoclaw.core.settings.AutomationOrder.RUN, emptyList(),
+        )
+        assertEquals(listOf(true, false), grouped.map { it.enabled })
+        assertEquals(listOf("onSoon", "onLater", "onNoNext"), grouped[0].jobs.map { it.id })
+        assertEquals(listOf("offNext", "offOld"), grouped[1].jobs.map { it.id })
+        // カスタム: 手で並べた順。並べていない新しいものは後ろに実行順で
+        val custom = jp.miyavi.android.sumahoclaw.feature.automation.arrangeAutomations(
+            list, jp.miyavi.android.sumahoclaw.core.settings.AutomationGrouping.ENABLED, jp.miyavi.android.sumahoclaw.core.settings.AutomationOrder.CUSTOM,
+            listOf("offOld", "onNoNext", "onLater", "gone"),
+        )
+        assertEquals(listOf("onNoNext", "onLater", "onSoon"), custom[0].jobs.map { it.id })
+        assertEquals(listOf("offOld", "offNext"), custom[1].jobs.map { it.id })
     }
 
     @Test fun parse_readsUpdatedAt() {

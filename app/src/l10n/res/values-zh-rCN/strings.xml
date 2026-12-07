@@ -158,6 +158,13 @@
     <string name="automation_section_last_error">上次错误</string>
     <string name="automation_section_payload">运行内容</string>
     <string name="automation_section_schedule">计划</string>
+    <string name="automation_sort_cd">排序</string>
+    <string name="automation_sort_grouping">分类</string>
+    <string name="automation_sort_grouping_enabled">已启用／已停用</string>
+    <string name="automation_sort_grouping_none">无</string>
+    <string name="automation_sort_order">排序方式</string>
+    <string name="automation_sort_order_custom">自定义</string>
+    <string name="automation_sort_order_run">运行顺序</string>
     <string name="automation_status_error">失败</string>
     <string name="automation_status_ok">成功</string>
     <string name="automation_status_skipped">已跳过</string>

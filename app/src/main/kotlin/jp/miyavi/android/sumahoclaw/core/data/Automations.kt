@@ -68,16 +68,6 @@ data class Automation(
 /** 最後に動いた・変わった時刻（前回の実行と定義の変更の新しい方）。どちらも無ければ null。 */
 val Automation.lastActivityAtMs: Long? get() = listOfNotNull(lastRunAtMs, updatedAtMs).maxOrNull()
 
-/**
- * 一覧の並び: 有効なものを先に、その中は最後に動いた・変わった順（新しいものが上）。時刻が無いものは下、同じなら名前順。
- * 有効・無効の切り替えや実行のたびに並べ直す（マスター指定 2026-12-06）。
- */
-fun List<Automation>.sortedForList(): List<Automation> = sortedWith(
-    compareByDescending<Automation> { it.enabled }
-        .thenByDescending { it.lastActivityAtMs ?: Long.MIN_VALUE }
-        .thenBy(String.CASE_INSENSITIVE_ORDER) { it.name },
-)
-
 /** 実行履歴の 1 行（`cron.ts` の CronRunLogEntry）。 */
 data class AutomationRun(
     val key: String,

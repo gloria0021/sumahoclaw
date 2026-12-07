@@ -159,6 +159,13 @@
     <string name="automation_section_last_error">Last error</string>
     <string name="automation_section_payload">What runs</string>
     <string name="automation_section_schedule">Schedule</string>
+    <string name="automation_sort_cd">Sort</string>
+    <string name="automation_sort_grouping">Category</string>
+    <string name="automation_sort_grouping_enabled">Enabled / Disabled</string>
+    <string name="automation_sort_grouping_none">None</string>
+    <string name="automation_sort_order">Sort order</string>
+    <string name="automation_sort_order_custom">Custom</string>
+    <string name="automation_sort_order_run">Run order</string>
     <string name="automation_status_error">Failed</string>
     <string name="automation_status_ok">Succeeded</string>
     <string name="automation_status_skipped">Skipped</string>

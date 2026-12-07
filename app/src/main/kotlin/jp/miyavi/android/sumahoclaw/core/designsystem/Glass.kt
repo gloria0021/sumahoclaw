@@ -49,6 +49,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -414,6 +416,17 @@ fun AppBottomSheet(
 @Composable
 fun GlassMenuDivider() {
     HorizontalDivider(Modifier.padding(vertical = Spacing.xs), color = MaterialTheme.colorScheme.outline)
+}
+
+/** ガラスのメニューの中の群の見出し（並び替えの「並びの基準」など。サピエンスと同じ形。2026-12-08）。 */
+@Composable
+fun GlassMenuGroupLabel(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(horizontal = Spacing.l, vertical = Spacing.s).semantics { heading() },
+    )
 }
 
 /** 透過効果のメニュー（AGENTS.md 2.7）。透かす元が無い画面では M3 標準の色で描く。 */

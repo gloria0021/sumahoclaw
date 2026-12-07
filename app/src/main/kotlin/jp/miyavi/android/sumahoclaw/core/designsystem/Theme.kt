@@ -323,6 +323,19 @@ fun bodyContainerColor(): Color {
     return c.onSurface.copy(alpha = alpha).compositeOver(c.surface)
 }
 
+/**
+ * 会話の画面の背景。応答の吹き出しと入れ替えて、一段沈めた `surfaceContainerHigh` にする（試し。マスター指定 2026-12-07。以前は `surface`）。
+ * 上端のフェードとサイドパネルのもやも、この色で溶かす。
+ */
+@Composable
+@ReadOnlyComposable
+fun chatBackgroundColor(): Color = MaterialTheme.colorScheme.surfaceContainerHigh
+
+/** 応答の吹き出しの面。会話の背景と入れ替えて `surface`（試し。マスター指定 2026-12-07。以前は `surfaceContainerHigh`）。 */
+@Composable
+@ReadOnlyComposable
+fun assistantBubbleColor(): Color = MaterialTheme.colorScheme.surface
+
 /** シートの中で読む・書く部分の面（AGENTS.md 2.5）。 */
 @Composable
 @ReadOnlyComposable

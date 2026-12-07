@@ -244,7 +244,7 @@
     <string name="chat_notice_task">Aviso de tarea en segundo plano</string>
     <string name="chat_older_failed">No se pudieron cargar los mensajes anteriores. Toca para reintentar</string>
     <string name="chat_output_tokens_estimated">· Tokens: ≈%1$s</string>
-    <string name="chat_output_tokens_live">· Tokens: %1$s</string>
+    <string name="chat_output_tokens_live">Tokens: %1$s</string>
     <string name="chat_pending_already_taken">Ya se envió, no se puede cancelar</string>
     <string name="chat_pending_cancel_cd">Cancelar este envío</string>
     <string name="chat_pending_label">Esperando para enviar</string>

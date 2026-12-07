@@ -243,7 +243,7 @@
     <string name="chat_notice_task">Background task update</string>
     <string name="chat_older_failed">Couldn\'t load older messages. Tap to retry</string>
     <string name="chat_output_tokens_estimated">· Tokens: ≈%1$s</string>
-    <string name="chat_output_tokens_live">· Tokens: %1$s</string>
+    <string name="chat_output_tokens_live">Tokens: %1$s</string>
     <string name="chat_pending_already_taken">Already sent, so it can\'t be canceled</string>
     <string name="chat_pending_cancel_cd">Cancel this message</string>
     <string name="chat_pending_label">Waiting to send</string>

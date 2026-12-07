@@ -13,13 +13,12 @@ import androidx.compose.ui.graphics.Brush
 private const val STATUS_FADE_ALPHA = 0.85f
 
 /**
- * 上端のフェード（会話の画面。マスター指定 2026-11-23）。付けた要素の後ろに、背景色（`surface`）を上から溶かして敷く。
+ * 上端のフェード（会話の画面。マスター指定 2026-11-23）。付けた要素の後ろに、背景色（既定は `surface`）を上から溶かして敷く。
  * ステータスバーの下端までは濃く（85%）、要素の下端で透明になる。色は足さず不透明度だけ。
  * 描画の中で作るので、下でスクロールしても組み立て直さない。ステータスバーの余白は付けた要素の側で取る。
  */
 @Composable
-fun Modifier.statusBarFade(): Modifier {
-    val color = MaterialTheme.colorScheme.surface
+fun Modifier.statusBarFade(color: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.surface): Modifier {
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     return drawBehind {
         val statusEnd = (statusTop.toPx() / size.height).coerceIn(0f, 1f)

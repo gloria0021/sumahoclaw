@@ -244,7 +244,7 @@
     <string name="chat_notice_task">Mise à jour d\'une tâche en arrière-plan</string>
     <string name="chat_older_failed">Impossible de charger les anciens messages. Appuyez pour réessayer</string>
     <string name="chat_output_tokens_estimated">· Jetons : ≈%1$s</string>
-    <string name="chat_output_tokens_live">· Jetons : %1$s</string>
+    <string name="chat_output_tokens_live">Jetons : %1$s</string>
     <string name="chat_pending_already_taken">Déjà envoyé, annulation impossible</string>
     <string name="chat_pending_cancel_cd">Annuler cet envoi</string>
     <string name="chat_pending_label">En attente d\'envoi</string>

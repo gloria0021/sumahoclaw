@@ -347,24 +347,16 @@ fun LiveAssistantMessage(
     modifier: Modifier = Modifier,
     /** コンテキストを圧縮しているあいだは、ネタの言い回しの代わりにそう出す。 */
     compacting: Boolean = false,
-    /** この実行で続いているツールの実行。考え中の表示の頭にアイコンと件数で出し、押すとその下に開く（マスター指定 2026-12-07）。 */
+    /** この実行で続いているツールの実行。考え中の下の段にアイコンと件数で出し、押すとその下に開く（マスター指定 2026-12-07）。 */
     tools: List<MessagePart.ToolCall> = emptyList(),
 ) {
     var toolsOpen by rememberSaveable { mutableStateOf(false) }
+    // 考え中は 2 段（マスター指定 2026-12-07）。言い回しは吹き出しの上、経過時間 ｜ ツールの開閉 ｜ トークン数は吹き出しの下の 1 行と同じ所。
+    // 応答が届くと言い回しの段が吹き出しに置き換わり、下の段は応答の下の 1 行として同じ所に残る
     ReplyLayout(
         modifier,
-        header = if (!running && tools.isEmpty()) null else {
-            {
-                if (running) {
-                    ThinkingIndicator(
-                        startedAt,
-                        reportedOutputTokens = reportedOutputTokens,
-                        label = if (compacting) stringResource(R.string.chat_compacting) else null,
-                        beforePhrase = { if (tools.isNotEmpty()) ToolToggle(tools, toolsOpen, compact = true) { toolsOpen = !toolsOpen } },
-                    )
-                } else ToolToggle(tools, toolsOpen, compact = true) { toolsOpen = !toolsOpen }
-                if (tools.isNotEmpty()) ToolDetails(tools, toolsOpen)
-            }
+        header = if (!running) null else {
+            { ThinkingPhrase(startedAt, label = if (compacting) stringResource(R.string.chat_compacting) else null) }
         },
     ) {
         // 未完の Markdown をチャンクごとに再解析せず、確定後に Markdown として描画する。届いた文字は 1 文字ずつフェードで出す
@@ -374,6 +366,11 @@ fun LiveAssistantMessage(
         val blank = text.isBlank()
         LaunchedEffect(blank) { if (blank) reveal.floatValue = 0f }
         if (!blank) ReplyBubble { StreamingText(text, style = bodyTextStyle(), revealed = reveal) }
+        val toolToggle: @Composable () -> Unit = { if (tools.isNotEmpty()) ToolToggle(tools, toolsOpen, compact = true) { toolsOpen = !toolsOpen } }
+        if (running) ThinkingMeta(startedAt, reportedOutputTokens = reportedOutputTokens, tools = toolToggle)
+        else toolToggle()
+        // 開いたツールの実行は、その行の下に出す
+        if (tools.isNotEmpty()) ToolDetails(tools, toolsOpen)
     }
 }
 
@@ -394,13 +391,13 @@ private fun ReplyLayout(
 }
 
 /**
- * 応答の本文の吹き出し。`surfaceContainerHigh` の角丸の面（影なし。本文の下地の色では淡すぎた。マスター指定 2026-12-07）。左に寄せ、右に [ASSISTANT_BUBBLE_END_INSET]
+ * 応答の本文の吹き出し。[assistantBubbleColor]（会話の背景と入れ替えた `surface`。試し。マスター指定 2026-12-07）の角丸の面（影なし）。左に寄せ、右に [ASSISTANT_BUBBLE_END_INSET]
  * だけ空けて利用者の吹き出しと見分ける（Muse と同じ仕切り方。マスター指定 2026-12-07）。
  */
 @Composable
 private fun ReplyBubble(content: @Composable ColumnScope.() -> Unit) {
     Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        color = jp.miyavi.android.sumahoclaw.core.designsystem.assistantBubbleColor(),
         shape = MessageBubbleShape,
         modifier = Modifier.fillMaxWidth().padding(end = ASSISTANT_BUBBLE_END_INSET),
     ) {

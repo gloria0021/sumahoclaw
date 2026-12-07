@@ -243,7 +243,7 @@
     <string name="chat_notice_task">Meldung zu einer Hintergrundaufgabe</string>
     <string name="chat_older_failed">Ältere Nachrichten konnten nicht geladen werden. Tippen, um es erneut zu versuchen</string>
     <string name="chat_output_tokens_estimated">· Tokens: ≈%1$s</string>
-    <string name="chat_output_tokens_live">· Tokens: %1$s</string>
+    <string name="chat_output_tokens_live">Tokens: %1$s</string>
     <string name="chat_pending_already_taken">Bereits gesendet, kann nicht abgebrochen werden</string>
     <string name="chat_pending_cancel_cd">Senden abbrechen</string>
     <string name="chat_pending_label">Wartet auf Versand</string>

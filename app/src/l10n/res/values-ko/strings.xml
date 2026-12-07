@@ -242,7 +242,7 @@
     <string name="chat_notice_task">백그라운드 작업 알림</string>
     <string name="chat_older_failed">이전 메시지를 불러오지 못했어요. 탭하면 다시 시도합니다</string>
     <string name="chat_output_tokens_estimated">· 토큰: ≈%1$s</string>
-    <string name="chat_output_tokens_live">· 토큰: %1$s</string>
+    <string name="chat_output_tokens_live">토큰: %1$s</string>
     <string name="chat_pending_already_taken">이미 전송되어 취소할 수 없습니다</string>
     <string name="chat_pending_cancel_cd">이 전송 취소</string>
     <string name="chat_pending_label">전송 대기 중</string>

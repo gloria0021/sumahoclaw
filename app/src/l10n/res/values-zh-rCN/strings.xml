@@ -242,7 +242,7 @@
     <string name="chat_notice_task">后台任务通知</string>
     <string name="chat_older_failed">无法加载更早的消息。点按即可重试</string>
     <string name="chat_output_tokens_estimated">· Token：≈%1$s</string>
-    <string name="chat_output_tokens_live">· Token：%1$s</string>
+    <string name="chat_output_tokens_live">Token:%1$s</string>
     <string name="chat_pending_already_taken">已发送，无法撤销</string>
     <string name="chat_pending_cancel_cd">撤销此次发送</string>
     <string name="chat_pending_label">等待发送</string>

@@ -244,7 +244,7 @@
     <string name="chat_notice_task">Atualização de tarefa em segundo plano</string>
     <string name="chat_older_failed">Não foi possível carregar as mensagens mais antigas. Toque para tentar novamente</string>
     <string name="chat_output_tokens_estimated">· Tokens: ≈%1$s</string>
-    <string name="chat_output_tokens_live">· Tokens: %1$s</string>
+    <string name="chat_output_tokens_live">Tokens: %1$s</string>
     <string name="chat_pending_already_taken">Já enviada, não é possível cancelar</string>
     <string name="chat_pending_cancel_cd">Cancelar este envio</string>
     <string name="chat_pending_label">Aguardando envio</string>

@@ -730,7 +730,7 @@
     <string name="approval_always_warning">今後も同じ操作を承認なしで許可します。</string>
     <string name="approval_failed">承認結果を送れませんでした。接続を確認して再試行してください。</string>
     <string name="chat_output_tokens_estimated">· トークン: ≈%1$s</string>
-    <string name="chat_output_tokens_live">· トークン: %1$s</string>
+    <string name="chat_output_tokens_live">トークン: %1$s</string>
     <string name="settings_font">フォント</string>
     <string name="settings_font_size">文字サイズ</string>
     <string name="settings_font_size_value" translatable="false">%1$d sp</string>

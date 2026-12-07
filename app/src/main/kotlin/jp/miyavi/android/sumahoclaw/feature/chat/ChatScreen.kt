@@ -544,7 +544,7 @@ fun ChatContent(
     ProvideScreenHaze(hazeState) {
         // 会話の上に重ねず、会話を右へ押し出して横から出す（Gemini 型。暗くしない）。M3 の標準部品のまま
         // （マスター指定 2026-11-26。以前は ModalNavigationDrawer で上に重ねていた）
-        val panelVeil = MaterialTheme.colorScheme.surface
+        val panelVeil = jp.miyavi.android.sumahoclaw.core.designsystem.chatBackgroundColor()
         // 初回だけ、パネルを 1/3 まで引き出して止め、説明を出す。「了解」を押すまで引き出したまま保ち、押したら閉じる
         // （どこにあるかを伝える動き。一度きり。AGENTS.md 2.8。マスター指定 2026-11-26）。デバッグ版はメニューから何度でも流せる。
         // 本物の引き出しを途中まで動かす。M3 の部品は閉じ切っているあいだパネルを置かない（会話の位置が 0 のときは描かない）ため、
@@ -746,7 +746,7 @@ fun ChatContent(
                 snapAnimationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
             )
             Scaffold(
-                containerColor = MaterialTheme.colorScheme.surface,
+                containerColor = jp.miyavi.android.sumahoclaw.core.designsystem.chatBackgroundColor(),
                 topBar = {
                     Column {
                         SessionTitleBar(
@@ -1072,7 +1072,7 @@ private fun SessionTitleBar(
     Row(
         Modifier
             .fillMaxWidth()
-            .statusBarFade()
+            .statusBarFade(jp.miyavi.android.sumahoclaw.core.designsystem.chatBackgroundColor())
             .windowInsetsPadding(WindowInsets.statusBars)
             .padding(start = Spacing.m, end = Spacing.m, top = Spacing.s, bottom = Spacing.s),
         verticalAlignment = Alignment.CenterVertically,

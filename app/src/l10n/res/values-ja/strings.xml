@@ -242,7 +242,7 @@
     <string name="chat_notice_task">バックグラウンドのタスクの知らせ</string>
     <string name="chat_older_failed">古いメッセージを読み込めませんでした。押すと再試行します</string>
     <string name="chat_output_tokens_estimated">· トークン: ≈%1$s</string>
-    <string name="chat_output_tokens_live">· トークン: %1$s</string>
+    <string name="chat_output_tokens_live">トークン: %1$s</string>
     <string name="chat_pending_already_taken">もう送信済みのため取り消せません</string>
     <string name="chat_pending_cancel_cd">この送信を取り消す</string>
     <string name="chat_pending_label">送信待ち</string>

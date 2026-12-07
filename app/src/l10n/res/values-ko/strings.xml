@@ -593,7 +593,7 @@
     <string name="haptics_reply_done">응답 완료</string>
     <string name="haptics_reply_done_desc">전송 후 화면을 만지지 않고 기다리는 동안 응답이 끝났을 때</string>
     <string name="haptics_toggle">스위치 및 전환</string>
-    <string name="haptics_toggle_desc">스위치를 전환했을 때, 나란히 놓인 버튼에서 선택했을 때</string>
+    <string name="haptics_toggle_desc">스위치를 전환할 때, 버튼 그룹에서 항목을 선택할 때, 길게 눌러 전환하는 동안</string>
     <string name="host_amount">%1$s / %2$s</string>
     <string name="host_bytes_gb">%1$s GiB</string>
     <string name="host_bytes_mb">%1$s MiB</string>

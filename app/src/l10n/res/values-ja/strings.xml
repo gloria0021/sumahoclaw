@@ -593,7 +593,7 @@
     <string name="haptics_reply_done">応答の完了</string>
     <string name="haptics_reply_done_desc">送ったあと画面に触れずに待っていて、応答が終わったとき</string>
     <string name="haptics_toggle">スイッチと切り替え</string>
-    <string name="haptics_toggle_desc">スイッチを切り替えたとき、並んだボタンから選んだとき</string>
+    <string name="haptics_toggle_desc">スイッチを切り替えたとき、並んだボタンから選んだとき、長押しで切り替えているあいだ</string>
     <string name="host_amount">%1$s / %2$s</string>
     <string name="host_bytes_gb">%1$s GiB</string>
     <string name="host_bytes_mb">%1$s MiB</string>

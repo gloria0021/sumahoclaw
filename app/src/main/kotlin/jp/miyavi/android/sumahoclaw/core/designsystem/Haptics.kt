@@ -48,6 +48,12 @@ class AppHaptics internal constructor(
     /** 1 つを選ぶ切り替えで、別のものを選んだ。 */
     fun select() = play(HapticKind.TOGGLE, HapticFeedbackType.SegmentTick)
 
+    /** 長押しで切り替えている途中の刻み（チャット ⇔ 開発。押しているあいだ一定の間隔で鳴らし、長押しが進んでいると伝える）。 */
+    fun holdTick() = play(HapticKind.TOGGLE, HapticFeedbackType.SegmentTick)
+
+    /** 長押しで切り替わった瞬間（途中の刻みより強く、終わったと分かる）。 */
+    fun holdDone() = play(HapticKind.TOGGLE, HapticFeedbackType.LongPress)
+
     /** 長押しでメニューが開いた。 */
     fun longPress() = play(HapticKind.LONG_PRESS, HapticFeedbackType.LongPress)
 

@@ -597,7 +597,7 @@
     <string name="haptics_reply_done">Reply finished</string>
     <string name="haptics_reply_done_desc">When a reply finishes while you wait without touching the screen after sending</string>
     <string name="haptics_toggle">Switches and toggles</string>
-    <string name="haptics_toggle_desc">When you flip a switch or pick from a row of buttons</string>
+    <string name="haptics_toggle_desc">When you flip a switch, pick from a button group, or hold to switch</string>
     <string name="host_amount">%1$s / %2$s</string>
     <string name="host_bytes_gb">%1$s GiB</string>
     <string name="host_bytes_mb">%1$s MiB</string>

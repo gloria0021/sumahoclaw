@@ -597,7 +597,7 @@
     <string name="haptics_reply_done">Antwort abgeschlossen</string>
     <string name="haptics_reply_done_desc">Wenn eine Antwort fertig ist, während du nach dem Senden wartest, ohne den Bildschirm zu berühren</string>
     <string name="haptics_toggle">Schalter und Umschalter</string>
-    <string name="haptics_toggle_desc">Wenn du einen Schalter umlegst oder aus einer Reihe von Schaltflächen wählst</string>
+    <string name="haptics_toggle_desc">Beim Umschalten eines Schalters, bei der Auswahl in einer Schaltflächengruppe und beim Wechseln per langem Drücken</string>
     <string name="host_amount">%1$s / %2$s</string>
     <string name="host_bytes_gb">%1$s GiB</string>
     <string name="host_bytes_mb">%1$s MiB</string>

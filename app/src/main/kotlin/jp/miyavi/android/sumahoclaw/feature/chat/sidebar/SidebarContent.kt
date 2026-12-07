@@ -1135,7 +1135,8 @@ internal fun groupByFolder(sessions: List<SessionSummary>): List<Pair<String?, L
 /**
  * 履歴の見え方の切り替え（チャット = 更新日時の順の一覧、開発 = プロジェクトごと）。誤って変えないよう、[HOLD_TO_SWITCH_MS] 長押しで入れ替える
  * （マスター指定 2026-12-07。以前は押すたびに入れ替わった）。押しているあいだボタンが横に回り、半分を過ぎると次の見え方の面が見え、
- * 回りきった所で切り替わる。途中で離すとばねで元の向きに戻る。TalkBack ではダブルタップで切り替わる。
+ * 回りきった所で切り替わる。押しているあいだは刻みの触感が [HOLD_TICKS] 回鳴り、切り替わった瞬間に強い 1 回を鳴らす（マスター指定 2026-12-07）。
+ * 途中で離すとばねで元の向きに戻る。TalkBack ではダブルタップで切り替わる。
  */
 @Composable
 private fun GroupingToggle(grouping: SessionGrouping, modifier: Modifier = Modifier, onChange: (SessionGrouping) -> Unit) {
@@ -1151,9 +1152,9 @@ private fun GroupingToggle(grouping: SessionGrouping, modifier: Modifier = Modif
     val currentNext by androidx.compose.runtime.rememberUpdatedState(next)
     val currentOnChange by androidx.compose.runtime.rememberUpdatedState(onChange)
     val currentSpring by androidx.compose.runtime.rememberUpdatedState(springBack)
-    // チャット ⇔ 開発 は 2 つを選ぶ切り替え（AGENTS.md 2.12）。鳴らすのは切り替わった瞬間だけ
-    fun switchNow() {
-        haptics.select()
+    // チャット ⇔ 開発 は 2 つを選ぶ切り替え（AGENTS.md 2.12）。長押しで回りきったときは holdDone、TalkBack のダブルタップは select
+    fun switchNow(byHold: Boolean) {
+        if (byHold) haptics.holdDone() else haptics.select()
         currentOnChange(currentNext)
     }
     val holdLabel = stringResource(R.string.panel_group_hold_label)
@@ -1165,7 +1166,7 @@ private fun GroupingToggle(grouping: SessionGrouping, modifier: Modifier = Modif
                 .indication(interaction, ripple())
                 .semantics(mergeDescendants = true) {
                     role = androidx.compose.ui.semantics.Role.Button
-                    onClick(label = holdLabel) { switchNow(); true }
+                    onClick(label = holdLabel) { switchNow(byHold = false); true }
                 }
                 .pointerInput(Unit) {
                     awaitEachGesture {
@@ -1176,12 +1177,19 @@ private fun GroupingToggle(grouping: SessionGrouping, modifier: Modifier = Modif
                         val hold = scope.launch {
                             val from = flip.value.coerceAtLeast(0f)
                             val start = androidx.compose.runtime.withFrameNanos { it }
+                            // 刻みは回り具合を [HOLD_TICKS] + 1 等分した境を越えたときに鳴らす（最後の境 = 切り替わりは holdDone）。回し直しは今の角度の段から
+                            var tick = (from * (HOLD_TICKS + 1)).toInt()
                             while (true) {
                                 val progress = from + (androidx.compose.runtime.withFrameNanos { it } - start) / NANOS_PER_MS / HOLD_TO_SWITCH_MS
                                 if (progress >= 1f) break
+                                val step = (progress * (HOLD_TICKS + 1)).toInt()
+                                if (step > tick) {
+                                    tick = step
+                                    haptics.holdTick()
+                                }
                                 flip.snapTo(progress)
                             }
-                            switchNow()
+                            switchNow(byHold = true)
                             // 切り替えたので、次の見え方が正面（0）になる
                             flip.snapTo(0f)
                         }
@@ -1220,7 +1228,9 @@ private fun GroupingToggle(grouping: SessionGrouping, modifier: Modifier = Modif
 }
 
 /** チャット ⇔ 開発 を切り替えるまでの長押しの長さ（マスター指定 2026-12-07）。 */
-private const val HOLD_TO_SWITCH_MS = 1_000f
+private const val HOLD_TO_SWITCH_MS = 600f
+/** 切り替わるまでに鳴らす刻みの数（0.6 秒を 6 等分して 100ms おき。切り替わりの 1 回は別）。 */
+private const val HOLD_TICKS = 5
 private const val NANOS_PER_MS = 1_000_000f
 /** 回りきるまでの角度（半回転で次の面）。 */
 private const val FLIP_DEGREES = 180f

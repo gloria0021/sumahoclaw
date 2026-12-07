@@ -601,7 +601,7 @@
     <string name="haptics_reply_done">Réponse terminée</string>
     <string name="haptics_reply_done_desc">Quand une réponse se termine pendant que vous attendez sans toucher l\'écran après l\'envoi</string>
     <string name="haptics_toggle">Interrupteurs et sélecteurs</string>
-    <string name="haptics_toggle_desc">Quand vous actionnez un interrupteur ou choisissez dans une rangée de boutons</string>
+    <string name="haptics_toggle_desc">Quand vous basculez un interrupteur, choisissez dans un groupe de boutons ou maintenez pour changer</string>
     <string name="host_amount">%1$s / %2$s</string>
     <string name="host_bytes_gb">%1$s Gio</string>
     <string name="host_bytes_mb">%1$s Mio</string>

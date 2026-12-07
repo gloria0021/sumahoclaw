@@ -364,7 +364,7 @@
     <string name="haptics_detent">目盛り</string>
     <string name="haptics_detent_desc">スライダーの段が変わったとき、スクロールバーで日時が変わったとき</string>
     <string name="haptics_toggle">スイッチと切り替え</string>
-    <string name="haptics_toggle_desc">スイッチを切り替えたとき、並んだボタンから選んだとき</string>
+    <string name="haptics_toggle_desc">スイッチを切り替えたとき、並んだボタンから選んだとき、長押しで切り替えているあいだ</string>
     <string name="haptics_long_press">長押し</string>
     <string name="haptics_long_press_desc">長押しでメニューが開いたとき</string>
     <string name="haptics_approval">承認と拒否</string>

@@ -593,7 +593,7 @@
     <string name="haptics_reply_done">回覆完成</string>
     <string name="haptics_reply_done_desc">傳送後未觸碰螢幕等待，回覆完成時</string>
     <string name="haptics_toggle">開關與切換</string>
-    <string name="haptics_toggle_desc">切換開關，或從並排按鈕中選擇時</string>
+    <string name="haptics_toggle_desc">切換開關、從並排按鈕中選取，或長按切換時</string>
     <string name="host_amount">%1$s / %2$s</string>
     <string name="host_bytes_gb">%1$s GiB</string>
     <string name="host_bytes_mb">%1$s MiB</string>

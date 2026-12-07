@@ -1108,6 +1108,7 @@ private fun SessionTitleBar(
                         )
                         // 2 段: 上に「SumahoClaw」、下にセッション名（1 段小さい字。マスター指定 2026-12-01）
                         PillTitle(
+                            title = pillAgent?.name ?: stringResource(R.string.app_name),
                             sessionName = state.currentSession?.title ?: stringResource(R.string.session_untitled),
                             modifier = Modifier.padding(start = Spacing.xs),
                         )
@@ -1121,37 +1122,40 @@ private fun SessionTitleBar(
 
 
 /**
- * 右上のピルの文字。上に「SumahoClaw」、下にセッション名（1 段小さい `titleSmall`・`onSurfaceVariant`）。
- * ピルの幅は「SumahoClaw」の幅のまま変えず、入りきらないセッション名は右端を透明へ溶かして切る（省略記号にしない。
- * マスター指定 2026-12-01。`docs/design/screens.md` のグラデーション禁止の例外）。
+ * 右上のピルの文字。上にエージェント名（マスター指定 2026-12-07。以前は「SumahoClaw」）、下にセッション名
+ * （1 段小さい `titleSmall`・`onSurfaceVariant`）。幅は 2 段の長い方に合わせ、[Dimens.sessionPillTextMaxWidth] まで。
+ * 入りきらない段は右端を透明へ溶かして切る（省略記号にしない。`docs/design/screens.md` のグラデーション禁止の例外）。
  */
 @Composable
-internal fun PillTitle(sessionName: String, modifier: Modifier = Modifier) {
+internal fun PillTitle(title: String, sessionName: String, modifier: Modifier = Modifier) {
     androidx.compose.ui.layout.Layout(
-        modifier = modifier,
+        modifier = modifier.widthIn(max = Dimens.sessionPillTextMaxWidth),
         content = {
             // 段と段の間を詰める: 上の段は行の下の余白を、下の段は行の上の余白を落とす（マスター指定 2026-12-01）
-            Text(
-                stringResource(R.string.app_name),
-                style = MaterialTheme.typography.titleMedium.copy(lineHeightStyle = PillUpperLine),
-                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-                maxLines = 1,
+            FadingLine(
+                title,
+                MaterialTheme.typography.titleMedium.copy(lineHeightStyle = PillUpperLine, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold),
+                MaterialTheme.colorScheme.onSurface,
             )
             // 段の間の区切り（右へ溶ける線。マスター指定 2026-12-01）
             PillDivider()
-            FadingLine(sessionName)
+            FadingLine(sessionName, MaterialTheme.typography.titleSmall.copy(lineHeightStyle = PillLowerLine), MaterialTheme.colorScheme.onSurfaceVariant)
         },
     ) { measurables, constraints ->
-        // 幅は 1 段目で決め、区切りと 2 段目はその幅に収める
-        val title = measurables[0].measure(constraints.copy(minWidth = 0, minHeight = 0))
-        val divider = measurables[1].measure(androidx.compose.ui.unit.Constraints.fixedWidth(title.width))
-        val name = measurables[2].measure(androidx.compose.ui.unit.Constraints(maxWidth = title.width))
+        // 幅は 2 段の長い方（上限まで）。区切りはその幅いっぱい
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val width = maxOf(measurables[0].maxIntrinsicWidth(Int.MAX_VALUE), measurables[2].maxIntrinsicWidth(Int.MAX_VALUE))
+            .coerceAtMost(loose.maxWidth)
+        val line = androidx.compose.ui.unit.Constraints.fixedWidth(width)
+        val top = measurables[0].measure(line)
+        val divider = measurables[1].measure(line)
+        val name = measurables[2].measure(line)
         // 段の間は PILL_DIVIDER_GAP だけあけ、線はその真ん中に置く（線の太さも間に含める）
         val gap = PILL_DIVIDER_GAP.roundToPx()
-        layout(title.width, title.height + gap + name.height) {
-            title.place(0, 0)
-            divider.place(0, title.height + (gap - divider.height) / 2)
-            name.place(0, title.height + gap)
+        layout(width, top.height + gap + name.height) {
+            top.place(0, 0)
+            divider.place(0, top.height + (gap - divider.height) / 2)
+            name.place(0, top.height + gap)
         }
     }
 }
@@ -1178,12 +1182,12 @@ private fun PillDivider() {
 
 /** 1 行に収め、はみ出すときだけ右端を透明へ溶かす。 */
 @Composable
-private fun FadingLine(text: String) {
+private fun FadingLine(text: String, style: androidx.compose.ui.text.TextStyle, color: Color) {
     var overflow by remember(text) { mutableStateOf(false) }
     Text(
         text,
-        style = MaterialTheme.typography.titleSmall.copy(lineHeightStyle = PillLowerLine),
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = style,
+        color = color,
         maxLines = 1,
         softWrap = false,
         overflow = androidx.compose.ui.text.style.TextOverflow.Clip,

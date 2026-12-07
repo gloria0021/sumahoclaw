@@ -50,6 +50,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -148,7 +149,7 @@ fun UserMessage(
     }
 }
 
-/** エージェントの応答。角丸の吹き出し（本文の下地の色）に Markdown を載せる。上に見出し、下に操作行。 */
+/** エージェントの応答。角丸の吹き出しに Markdown を載せ、下の 1 行に 時刻・回答時間・ツールの開閉・コピー。 */
 @Composable
 fun AssistantMessage(
     message: ChatMessage,
@@ -167,15 +168,7 @@ fun AssistantMessage(
     val tools = remember(precedingTools, message.parts) { precedingTools + message.parts.filterIsInstance<MessagePart.ToolCall>() }
     var toolsOpen by rememberSaveable(message.id) { mutableStateOf(false) }
     androidx.compose.runtime.CompositionLocalProvider(jp.miyavi.android.sumahoclaw.core.data.LocalMessageScope provides message.id) {
-    ReplyLayout(
-        modifier,
-        // 吹き出しの上: 回答にかかった時間とツールの実行の開閉
-        header = if (elapsedMs != null || tools.isNotEmpty()) ({
-            elapsedMs?.let { ElapsedLabel(it) }
-            if (tools.isNotEmpty()) ToolToggle(tools, toolsOpen) { toolsOpen = !toolsOpen }
-        }) else null,
-    ) {
-        if (tools.isNotEmpty()) ToolDetails(tools, toolsOpen)
+    ReplyLayout(modifier) {
         var textIndex = 0
         // 続いて並ぶ画像は 1 行にまとめる（複数なら横にスクロール）。全画面ではメッセージの画像すべてを横にめくれる
         val allImages = remember(message.parts) { message.parts.filterIsInstance<MessagePart.Image>() }
@@ -208,30 +201,35 @@ fun AssistantMessage(
             )
         }
         }
+        // 吹き出しの下の 1 行に 時刻・回答時間・ツールの開閉・コピーをまとめる（マスター指定 2026-12-07）。
+        // 文字を大きくして入りきらないときだけ折り返す
         val text = message.text
-        if (timeLabel != null || text.isNotBlank()) {
+        if (timeLabel != null || elapsedMs != null || tools.isNotEmpty() || text.isNotBlank()) {
             val metadataColor = MaterialTheme.colorScheme.onSurfaceVariant
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
+            androidx.compose.foundation.layout.FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(Spacing.m),
+                itemVerticalAlignment = Alignment.CenterVertically,
             ) {
                 if (timeLabel != null) {
                     Text(
                         timeLabel,
-                        modifier = Modifier.weight(1f, fill = false).padding(end = Spacing.xs),
                         style = MaterialTheme.typography.labelMedium,
                         color = metadataColor,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
                     )
                 }
+                elapsedMs?.let { ElapsedLabel(it) }
+                if (tools.isNotEmpty()) ToolToggle(tools, toolsOpen, compact = true) { toolsOpen = !toolsOpen }
                 // 返信（入力欄へ引用）は外した。文字を選んで「プロンプトに入力」で足す（マスター指定 2026-11-25）
                 if (text.isNotBlank()) {
-                    IconButton(onClick = { onCopy(text) }) {
+                    IconButton(onClick = { onCopy(text) }, modifier = Modifier.offset(x = -Spacing.s)) {
                         Icon(painterResource(R.drawable.ic_huge_copy), contentDescription = stringResource(R.string.action_copy), tint = metadataColor, modifier = Modifier.size(Dimens.smallIcon))
                     }
                 }
             }
         }
+        // 開いたツールの実行は、その行の下に出す
+        if (tools.isNotEmpty()) ToolDetails(tools, toolsOpen)
     }
     }
 }
@@ -387,13 +385,13 @@ private fun ReplyLayout(
 }
 
 /**
- * 応答の本文の吹き出し。本文の下地の色の角丸の面（影なし。AGENTS.md 2.2・2.5）。左に寄せ、右に [ASSISTANT_BUBBLE_END_INSET]
+ * 応答の本文の吹き出し。`surfaceContainerHigh` の角丸の面（影なし。本文の下地の色では淡すぎた。マスター指定 2026-12-07）。左に寄せ、右に [ASSISTANT_BUBBLE_END_INSET]
  * だけ空けて利用者の吹き出しと見分ける（Muse と同じ仕切り方。マスター指定 2026-12-07）。
  */
 @Composable
 private fun ReplyBubble(content: @Composable ColumnScope.() -> Unit) {
     Surface(
-        color = bodyContainerColor(),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
         shape = MessageBubbleShape,
         modifier = Modifier.fillMaxWidth().padding(end = ASSISTANT_BUBBLE_END_INSET),
     ) {
@@ -412,7 +410,7 @@ internal val MessageBubbleShape: androidx.compose.ui.graphics.Shape
     @OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
     @Composable get() = MaterialTheme.shapes.largeIncreased
 
-/** 回答にかかった時間。 */
+/** 回答にかかった時間。タイマーのアイコンと時間だけ（読み上げは「回答まで約…」）。 */
 @Composable
 private fun ElapsedLabel(elapsedMs: Long) {
     val seconds = (elapsedMs / 1_000).coerceAtLeast(1)
@@ -421,11 +419,16 @@ private fun ElapsedLabel(elapsedMs: Long) {
     } else {
         stringResource(R.string.chat_elapsed_minutes_seconds, seconds / 60, seconds % 60)
     }
-    Text(
-        stringResource(R.string.chat_elapsed, duration),
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
+    val description = stringResource(R.string.chat_elapsed, duration)
+    val color = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(
+        Modifier.clearAndSetSemantics { contentDescription = description },
+        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(painterResource(R.drawable.ic_huge_timer), contentDescription = null, tint = color, modifier = Modifier.size(Dimens.smallIcon))
+        Text(duration, style = MaterialTheme.typography.labelMedium, color = color, maxLines = 1)
+    }
 }
 
 /** 連続したツール実行をひとつの行にまとめる。 */
@@ -440,23 +443,34 @@ fun ToolGroup(parts: List<MessagePart.ToolCall>, modifier: Modifier = Modifier) 
 
 /** ツールの実行の件数と開閉の矢印（押すと開閉）。 */
 @Composable
-fun ToolToggle(parts: List<MessagePart.ToolCall>, expanded: Boolean, modifier: Modifier = Modifier, onToggle: () -> Unit) {
+fun ToolToggle(
+    parts: List<MessagePart.ToolCall>,
+    expanded: Boolean,
+    modifier: Modifier = Modifier,
+    /** 応答の下の 1 行に収める形。アイコンと件数だけ（読み上げは「ツールの実行 n 件」）。 */
+    compact: Boolean = false,
+    onToggle: () -> Unit,
+) {
+    val full = pluralStringResource(R.plurals.chat_tools_count, parts.size, parts.size)
     Row(
         modifier.clip(MaterialTheme.shapes.medium)
             .clickable(onClick = onToggle)
-            .heightIn(min = Dimens.compactTouchTarget),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+            .heightIn(min = Dimens.compactTouchTarget)
+            .then(if (compact) Modifier.semantics(mergeDescendants = true) { contentDescription = full } else Modifier),
+        horizontalArrangement = Arrangement.spacedBy(if (compact) Spacing.xs else Spacing.s),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val tint = if (parts.any { it.isError }) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
-        Icon(painterResource(R.drawable.ic_huge_tool), null, Modifier.size(Spacing.l), tint = tint)
+        val iconSize = if (compact) Dimens.smallIcon else Spacing.l
+        Icon(painterResource(R.drawable.ic_huge_tool), null, Modifier.size(iconSize), tint = tint)
         // 件数だけを差分の数と同じ桁の回転で数え上げる（実行中に増えていく）。前後の文言は訳文の数字の位置で分ける
-        val label = pluralStringResource(R.plurals.chat_tools_count, parts.size, parts.size).split(parts.size.toString(), limit = 2)
+        val label = if (compact) listOf("", "") else full.split(parts.size.toString(), limit = 2)
         jp.miyavi.android.sumahoclaw.core.designsystem.RollingCounter(
-            parts.size, MaterialTheme.typography.labelLarge, tint,
+            parts.size, if (compact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge, tint,
+            modifier = if (compact) Modifier.clearAndSetSemantics { } else Modifier,
             prefix = label.first(), suffix = label.getOrElse(1) { "" }, animateFirst = false,
         )
-        Icon(painterResource(R.drawable.ic_huge_arrow_down), contentDescription = null, modifier = Modifier.size(Spacing.l).rotate(if (expanded) 180f else 0f), tint = tint)
+        Icon(painterResource(R.drawable.ic_huge_arrow_down), contentDescription = null, modifier = Modifier.size(iconSize).rotate(if (expanded) 180f else 0f), tint = tint)
     }
 }
 

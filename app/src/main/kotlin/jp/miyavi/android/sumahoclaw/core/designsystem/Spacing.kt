@@ -84,6 +84,8 @@ object Dimens {
     val messageImageRowHeight = 160.dp
     /** 入力欄のモデルのピルの最大幅（長いモデル名は省略記号）。 */
     val modelPillMaxWidth = 200.dp
+    /** 会話の右上のピルの文字（エージェント名とセッション名）の最大幅。超えた分は右端を溶かして切る。 */
+    val sessionPillTextMaxWidth = 200.dp
     /** 入力欄の上に出すスラッシュコマンドの候補の最大の高さ（超えると候補の中でスクロール）。 */
     val slashMenuMaxHeight = 280.dp
     /** 聞き取り中の声の波形の高さ・線の太さ・間隔。 */

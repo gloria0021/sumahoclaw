@@ -24,17 +24,26 @@ internal fun notificationText(message: ChatMessage, imageLabel: String, limit: I
     return if (text.length <= limit) text else text.take(limit).trimEnd() + "…"
 }
 
-/** Markdown の記号を落として 1 段落の文にする（通知は装飾を描けないため）。 */
+/**
+ * Markdown の記号を落とした文（通知は装飾を描けないため）。改行は残し、行の中の空白は 1 つに、空行は 1 つまでにまとめる
+ * （広げた通知は改行どおりに出る。マスター指定 2026-12-07）。push-sender の plainText と同じ。
+ */
 internal fun plainText(markdown: String): String = markdown
+    .replace(Regex("\\r\\n?"), "\n")
     .replace(Regex("```[^\\n]*\\n?"), "")
     .replace(Regex("`([^`]*)`"), "$1")
     .replace(Regex("!\\[([^\\]]*)]\\([^)]*\\)"), "$1")
     .replace(Regex("\\[([^\\]]*)]\\([^)]*\\)"), "$1")
-    .replace(Regex("(?m)^\\s{0,3}(#{1,6}|>+|[-*+]|\\d+\\.)\\s+"), "")
+    .replace(Regex("(?m)^[ \\t]{0,3}(#{1,6}|>+|[-*+]|\\d+\\.)[ \\t]+"), "")
     .replace(Regex("(\\*\\*|__|~~)(.+?)\\1"), "$2")
     .replace(Regex("(?<![\\w*])[*_](?!\\s)(.+?)(?<!\\s)[*_](?![\\w*])"), "$1")
     .replace(Regex("<[^>]+>"), "")
-    .replace(Regex("\\s+"), " ")
+    .replace(Regex("[^\\S\\n]+"), " ")
+    .replace(Regex(" ?\\n ?"), "\n")
+    .replace(Regex("\\n{3,}"), "\n\n")
     .trim()
+
+/** 閉じた通知の 1 行。改行を空白にする（広げた通知は改行のまま）。 */
+internal fun oneLine(text: String): String = text.replace(Regex("\\s*\\n\\s*"), " ")
 
 private const val REPLY_TEXT_LIMIT = 300

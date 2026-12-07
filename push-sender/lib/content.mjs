@@ -165,18 +165,21 @@ export function replyToNotify(messages) {
   return null;
 }
 
-/** Markdown の記号を落として 1 段落の文にする（アプリの plainText と同じ）。 */
+/** Markdown の記号を落とした文。改行は残し、行の中の空白は 1 つに、空行は 1 つまでにまとめる（アプリの plainText と同じ）。 */
 export function plainText(markdown) {
   return markdown
+    .replace(/\r\n?/g, '\n')
     .replace(/```[^\n]*\n?/g, '')
     .replace(/`([^`]*)`/g, '$1')
     .replace(/!\[([^\]]*)]\([^)]*\)/g, '$1')
     .replace(/\[([^\]]*)]\([^)]*\)/g, '$1')
-    .replace(/^\s{0,3}(#{1,6}|>+|[-*+]|\d+\.)\s+/gm, '')
+    .replace(/^[ \t]{0,3}(#{1,6}|>+|[-*+]|\d+\.)[ \t]+/gm, '')
     .replace(/(\*\*|__|~~)(.+?)\1/g, '$2')
     .replace(/(?<![\w*])[*_](?!\s)(.+?)(?<!\s)[*_](?![\w*])/g, '$1')
     .replace(/<[^>]+>/g, '')
-    .replace(/\s+/g, ' ')
+    .replace(/[^\S\n]+/g, ' ')
+    .replace(/ ?\n ?/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
     .trim();
 }
 

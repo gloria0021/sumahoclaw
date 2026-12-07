@@ -30,7 +30,8 @@ test('refOf matches per kind', () => {
 });
 
 test('plainText strips markdown like the app', () => {
-  assert.equal(plainText('# 見出し\n**太字** と `code` と [リンク](https://x)\n- 項目'), '見出し 太字 と code と リンク 項目');
+  assert.equal(plainText('# 見出し\n**太字** と `code` と [リンク](https://x)\n- 項目'), '見出し\n太字 と code と リンク\n項目');
+  assert.equal(plainText('  a \t b  \r\n\n\n\n- c '), 'a b\n\nc');
   assert.equal(plainText('```kotlin\nval a = 1\n```'), 'val a = 1');
 });
 

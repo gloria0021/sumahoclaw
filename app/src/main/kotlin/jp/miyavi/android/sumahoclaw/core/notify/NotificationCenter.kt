@@ -216,7 +216,7 @@ internal class NotificationCenter(private val context: Context) {
     ): Notification = base(channel, context.getString(R.string.notify_reply_hidden))
         .setContentTitle(title)
         .setSubText(agentName)
-        .setContentText(text)
+        .setContentText(oneLine(text))
         .setStyle(NotificationCompat.BigTextStyle().bigText(text))
         .setGroup(group)
         .setLargeIcon(avatar)

@@ -38,7 +38,10 @@ class NotificationLogicTest {
     @Test
     fun text_stripsMarkdownAndTrims() {
         val m = msg("a", ChatMessage.Role.ASSISTANT, "## Done\n- **built** the `app`\n[link](http://x)\n```kotlin\nval x = 1\n```")
-        assertEquals("Done built the app link val x = 1", notificationText(m, "画像"))
+        assertEquals("Done\nbuilt the app\nlink\nval x = 1", notificationText(m, "画像"))
+        assertEquals("a b\n\nc", plainText("  a \t b  \r\n\n\n\n- c "))
+        assertEquals("Done built the app link val x = 1", oneLine(notificationText(m, "画像")))
+        assertEquals("a b c", oneLine("a b\n\nc"))
         assertEquals("画像", notificationText(msg("b", ChatMessage.Role.ASSISTANT, image = true), "画像"))
         val long = notificationText(msg("c", ChatMessage.Role.ASSISTANT, "あ".repeat(400)), "画像")
         assertEquals(301, long.length)

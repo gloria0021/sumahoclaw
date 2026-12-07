@@ -18,7 +18,7 @@
 | `sessionKey` / `agentId` | String | 通知の id は `sessionKey` から作る（会話ごとに 1 つ） |
 | `agentName` / `sessionTitle` | String | 無ければ「エージェント」「新しいチャット」 |
 | `messageId` | String | 重複の判定 |
-| `text` | String | Markdown の記号を除いた冒頭（300 文字まで）。画像だけなら「画像」 |
+| `text` | String | Markdown の記号を除いた冒頭（300 文字まで。改行は残す）。画像だけなら「画像」 |
 | `at` | Long | |
 
 ## ApprovalNotification

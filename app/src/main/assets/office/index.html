@@ -422,11 +422,13 @@ const desks = [];
 //   draw の t は、その画面を出してからの秒。i は席（色や中身を席ごとに少し変える）。
 //   「アニメーションを削除」では、少し進んだ所（[SCREEN_STILL_T]）で止めて描く
 // ============================================================
-const UNREAD_SCREENS = ['mail', 'chat', 'meet', 'sheet', 'slide', 'plan'];
+// 作業中も未読のときも、座るたびに 7 種類からどれか（マスター指定 2026-12-08。以前は作業中はコーディングだけ）
+const DESK_SCREENS = ['code', 'mail', 'chat', 'meet', 'sheet', 'slide', 'plan'];
 const SCREEN_W = 384, SCREEN_H = 216;
 const SCREEN_FPS = 5;          // 画面のコマ送りの速さ（描き直しと転送の重さ・電池のため低め）
 const SCREEN_STILL_T = 24;     // 動きを止めるときに描く時点
 const SCREEN_HEAD_START = 4;   // 画面を出すとき、頭から何秒進めた所から始めるか
+const DESK_BUBBLE_Y = 2.0;     // PC の上の吹き出しの高さ
 const SEAT_ACCENT = ['#4bdac2', '#94cf68', '#ef9c88', '#a6a2ef'];
 const AVATAR_COLORS = ['#e0a66b', '#6aa7c8', '#9b8fd6', '#7cbf8e', '#d98b8b', '#c9b26a'];
 function screenPen(g) {
@@ -796,7 +798,7 @@ for (let i = 0; i < SEATS; i++) {
   // 画面と照り返し（状態で変わるので、まとめる対象の外に置く）
 
   const glow = new THREE.PointLight('#9cc8ff', 0, 2.6, 2); glow.position.set(x, 1.05, z + 0.1); glow.userData.on = 2.2; scene.add(glow);
-  desks.push({ screens, canvases, mode: 'code', shown: null, since: 0, paintedAt: -Infinity, glow, seat: new THREE.Vector3(x, 0.07, z + 0.72), stand: new THREE.Vector3(x, 0, z + 1.4), on: false });
+  desks.push({ screens, canvases, mode: 'code', shown: null, since: 0, paintedAt: -Infinity, top: new THREE.Vector3(x, DESK_BUBBLE_Y, z - 0.3), bubble: null, bubbleState: null, glow, seat: new THREE.Vector3(x, 0.07, z + 0.72), stand: new THREE.Vector3(x, 0, z + 1.4), on: false });
 }
 
 // --- 仮眠室（ガラスの仕切り。ベッドは 2×2、真ん中が通路）
@@ -970,36 +972,46 @@ function spriteFromCanvas(w, h, draw) {
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTexture(w, h, draw), transparent: true, depthTest: false }));
   s.renderOrder = 10; return s;
 }
-// Zzz はどちらのテーマでも白文字（薄い縁取りで、明るい床の上でも読める）。大きめに
-const zzzSprite = () => { const s = spriteFromCanvas(192, 112, (g) => {
-  g.lineJoin = 'round'; g.lineWidth = 7; g.strokeStyle = 'rgba(30,32,40,.55)'; g.fillStyle = '#ffffff';
-  for (const [t, size, x, y] of [['Z', 64, 8, 104], ['z', 46, 62, 74], ['z', 34, 104, 46]]) {   // 「Zzz」: 大きな Z から、小さな z が上へ流れていく
-    g.font = `900 ${size}px system-ui`; g.strokeText(t, x, y); g.fillText(t, x, y);
+// 吹き出し（マスター指定 2026-12-08）。白地に薄い縁取りで、どちらのテーマでも読める
+//   寝ている: 頭の上に「Zzz」の吹き出し（以前は白文字の Zzz が流れていた）
+//   PC の上: 未読があれば未読メール（封筒と赤い点）、セッションが動いていれば実行中（回る輪）。動いている方を先に出す
+//   （以前は、動いているあいだ頭の上から記号 # @ $ … が飛び出していた）
+function bubbleShape(g, x, y, w, h, tailX, tailToX) {
+  g.lineJoin = 'round'; g.lineWidth = 5; g.strokeStyle = 'rgba(30,32,40,.45)'; g.fillStyle = '#ffffff';
+  g.beginPath(); g.roundRect(x, y, w, h, 20);
+  g.moveTo(tailX - 9, y + h - 1); g.lineTo(tailToX, y + h + 20); g.lineTo(tailX + 9, y + h - 1);
+  g.fill(); g.stroke();
+  g.fillStyle = '#ffffff'; g.fillRect(tailX - 7, y + h - 6, 14, 6);   // 尾の付け根の線を消す
+}
+const zzzSprite = () => { const s = spriteFromCanvas(160, 112, (g) => {
+  bubbleShape(g, 6, 6, 148, 76, 40, 26);
+  g.fillStyle = '#5b6170';
+  for (const [t, size, x, y] of [['Z', 44, 28, 66], ['z', 34, 64, 62], ['z', 26, 94, 56]]) { g.font = `900 ${size}px system-ui`; g.fillText(t, x, y); }
+}); s.scale.set(0.92, 0.64, 1); return s; };
+const DESK_BUBBLE = { w: 128, h: 112, scaleX: 0.66, scaleY: 0.58 };
+const mailBubbleTexture = canvasTexture(DESK_BUBBLE.w, DESK_BUBBLE.h, (g) => {
+  bubbleShape(g, 6, 6, 116, 80, 64, 64);
+  g.lineJoin = 'round'; g.lineWidth = 5; g.strokeStyle = '#5b6170'; g.fillStyle = '#ffffff';
+  g.beginPath(); g.roundRect(30, 26, 68, 44, 5); g.fill(); g.stroke();
+  g.beginPath(); g.moveTo(32, 29); g.lineTo(64, 52); g.lineTo(96, 29); g.stroke();
+  g.fillStyle = '#e53935'; g.beginPath(); g.arc(98, 26, 11, 0, Math.PI * 2); g.fill();
+});
+const RUN_FRAMES = 12;   // 実行中の輪のコマ数（1 周）
+const runBubbleTextures = Array.from({ length: RUN_FRAMES }, (_, k) => canvasTexture(DESK_BUBBLE.w, DESK_BUBBLE.h, (g) => {
+  bubbleShape(g, 6, 6, 116, 80, 64, 64);
+  g.lineCap = 'round'; g.lineWidth = 9;
+  g.strokeStyle = '#dfe3ea'; g.beginPath(); g.arc(64, 46, 22, 0, Math.PI * 2); g.stroke();
+  const a = (k / RUN_FRAMES) * Math.PI * 2 - Math.PI / 2;
+  g.strokeStyle = '#3d7be0'; g.beginPath(); g.arc(64, 46, 22, a, a + Math.PI * 0.6); g.stroke();
+}));
+function deskBubble(d) {
+  if (!d.bubble) {
+    d.bubble = new THREE.Sprite(new THREE.SpriteMaterial({ map: mailBubbleTexture, transparent: true, depthTest: false }));
+    d.bubble.renderOrder = 10; d.bubble.scale.set(DESK_BUBBLE.scaleX, DESK_BUBBLE.scaleY, 1); d.bubble.visible = false; scene.add(d.bubble);
   }
-}); s.scale.set(0.95, 0.55, 1); return s; };
-// 作業中の印: 漫画で言葉にならない叫び・焦りを表す記号の並び（グロウリクス）。Zzz と同じ白文字・薄い縁取りで、
-// 頭の上から 1 つずつ飛び出しては上へ流れて消える。動いているあいだだけ（終わって 20 秒デスクで待つあいだは出さない）。
-// 小さくても形が崩れず、意味を持たない記号だけを選ぶ（数字・英字・顔文字に見えるものは避ける）
-const GRAWLIX = ['#', '@', '$', '%', '&', '!', '*', '?'];
-const GRAWLIX_SPAWN = 0.32;      // 次の記号が出るまで（秒）
-const GRAWLIX_SLOTS = 3;         // 同時に見えている記号の数（寿命 = 間隔 × 数）
-const glyphTextures = {};
-function glyphMaterial(ch) {
-  glyphTextures[ch] ??= canvasTexture(64, 64, (g) => {
-    g.font = '900 50px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.lineJoin = 'round'; g.lineWidth = 7; g.strokeStyle = 'rgba(30,32,40,.55)'; g.fillStyle = '#ffffff';
-    g.strokeText(ch, 32, 34); g.fillText(ch, 32, 34);
-  });
-  return glyphTextures[ch];
+  return d.bubble;
 }
 const MUG_ARM = 0.9;   // カップを持つ腕の上げ方
-function grawlixSprites() {
-  return Array.from({ length: GRAWLIX_SLOTS }, () => {
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glyphMaterial('#'), transparent: true, depthTest: false }));
-    s.renderOrder = 10; s.visible = false; scene.add(s);
-    return { s, cycle: -1, dx: 0 };
-  });
-}
 
 // ------------------------------------------------------------
 // 人と動物の組み立て。どちらも root（床）→ body（体の向き）→ head、脚は legs、腕・前脚は arms。顔は -z を向く
@@ -1430,7 +1442,6 @@ function makeCharacter(presetIndex) {
   const c = buildFigure(presetIndex);
   c.root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   c.zzz = zzzSprite(); c.zzz.visible = false; scene.add(c.zzz);
-  c.grawlix = grawlixSprites();
   if (c.kind === 'human') {   // コーヒーのカップ（右手。持っているときだけ見せる）
     c.mug = new THREE.Mesh(cylinder(1, 1, 10), lambert('#f4f4f4'));
     c.mug.scale.set(0.055, 0.11, 0.055); c.mug.position.set(0, -0.45, -0.05); c.mug.rotation.x = -MUG_ARM; c.mug.visible = false;
@@ -1440,7 +1451,7 @@ function makeCharacter(presetIndex) {
   scene.add(c.root);
   return c;
 }
-const disposeCharacter = (c) => scene.remove(c.root, c.zzz, ...c.grawlix.map((g) => g.s));
+const disposeCharacter = (c) => scene.remove(c.root, c.zzz);
 function poseStand(c) {
   c.body.rotation.set(0, 0, 0); c.body.scale.set(1, 1, 1); c.head.rotation.set(0, 0, 0);
   c.legs.forEach((l) => l.rotation.set(0, 0, 0)); c.arms.forEach((a) => a.rotation.set(0, 0, 0));
@@ -1586,15 +1597,16 @@ function goTo(p, spot) {
 // 着いたとき: 過ごす時間を決める（どれも 最短 〜 最短 + 10 秒まで。マスター指定 2026-11-29）
 function arrived(p) {
   const kind = p.place;
-  if (p.agent.working || kind === 'bed') { p.until = Infinity; return; }   // 仕事中はデスクに、寝ている人は未読が来るまでベッドに
   if (kind === 'desk') {
-    // 座るたびに（座ったまま続けるときも）画面を選び直す。直前と同じものは選ばない
-    const pool = UNREAD_SCREENS.filter((k) => k !== p.screen);
+    // 座るたびに（未読で座ったまま続けるときも）画面を選び直す。直前と同じものは選ばない。作業中は作業が終わるまで同じ画面
+    const pool = DESK_SCREENS.filter((k) => k !== p.screen);
     p.screen = pool[Math.floor(Math.random() * pool.length)];
     if (p.headBase !== undefined) p.c.head.rotation.x = p.headBase;   // Web 会議でうなずいていた首を戻す
-    p.until = simT + rand(40, 50);
+    p.until = p.agent.working ? Infinity : simT + rand(40, 50);
     refreshFurniture();
+    return;
   }
+  if (p.agent.working || kind === 'bed') { p.until = Infinity; return; }   // 寝ている人は未読が来るまでベッドに
   else if (kind === 'sofa') p.until = simT + rand(30, 40);
   else if (kind === 'coffee') p.until = simT + rand(5, 8);
   else p.until = simT;
@@ -1638,7 +1650,7 @@ function paintDesk(d, i, now) {
 function refreshFurniture() {
   desks.forEach((d) => { d.on = false; d.mode = 'code'; }); beds.forEach((b) => (b.used = false));
   for (const p of people.values()) {
-    if (p.place === 'desk') { const d = desks[p.slot]; d.on = true; d.mode = p.agent.working ? 'code' : (p.screen ?? 'mail'); }
+    if (p.place === 'desk') { const d = desks[p.slot]; d.on = true; d.mode = p.screen ?? 'code'; }
     if (p.place === 'bed') beds[p.slot].used = true;
   }
   desks.forEach((d, i) => {
@@ -1729,7 +1741,7 @@ function update(dt, t) {
     } else if (!reduced && p.place === 'desk') {
       // 仕事中は速く打つ。未読の画面は、読む間を挟みながらゆっくり打つ。Web 会議は打たずに、ときどきうなずく
       const mail = !p.agent.working, k = t * (mail ? 8 : 14) + p.slot;
-      if (mail && p.screen === 'meet') {
+      if (p.screen === 'meet') {
         c.arms[0].rotation.x = c.arms[1].rotation.x = c.typeBase;
         c.head.rotation.y = Math.sin(t * 0.3 + p.slot) * 0.08;
         c.head.rotation.x = (p.headBase ?? 0) + Math.pow(Math.max(0, Math.sin(t * 1.4 + p.slot * 2.1)), 6) * 0.2;
@@ -1753,36 +1765,19 @@ function update(dt, t) {
     c.head.getWorldPosition(tmp);
     const sleeping = p.place === 'bed';
     c.zzz.visible = sleeping;
-    if (sleeping) {
-      const cyc = reduced ? 0.4 : ((t * 0.45 + p.slot * 0.13) % 1);
-      c.zzz.position.set(tmp.x + 0.4, tmp.y + 0.5 + cyc * 0.45, tmp.z);
-      c.zzz.material.opacity = reduced ? 1 : Math.min(1, (1 - cyc) * 1.6);
-    }
-    updateGrawlix(c, p.place === 'desk' && !!p.agent.busy, tmp, t, p.slot);
+    if (sleeping) c.zzz.position.set(tmp.x + 0.45, tmp.y + 0.55 + (reduced ? 0 : Math.sin(t * 1.6 + p.slot) * 0.04), tmp.z);
+    // PC の上の吹き出し: 動いていれば実行中、そうでなく未読があれば未読メール（席を離れていても、PC に届いている印として出す）
+    const desk = desks[p.slot];
+    if (desk) desk.bubbleState = p.agent.busy ? 'run' : p.agent.roam ? 'mail' : null;
   }
-}
-function updateGrawlix(c, on, head, t, slot) {
-  const life = GRAWLIX_SPAWN * GRAWLIX_SLOTS;
-  c.grawlix.forEach((g, k) => {
-    if (!on || (reduced && k > 0)) { g.s.visible = false; return; }
-    if (reduced) {   // 動かさない: 1 つだけ止めて出す
-      g.s.visible = true; g.s.material.map = glyphMaterial('#'); g.s.material.opacity = 1;
-      g.s.scale.set(0.32, 0.32, 1); g.s.position.set(head.x + 0.32, head.y + 0.62, head.z); return;
-    }
-    const clock = t + slot * 0.21 + k * GRAWLIX_SPAWN, cycle = Math.floor(clock / life), age = clock - cycle * life;
-    if (cycle !== g.cycle) {   // 新しく飛び出す: 記号と左右の位置を選び直す
-      g.cycle = cycle;
-      const r = rng(cycle * 31 + k * 7 + slot * 101);
-      g.s.material.map = glyphMaterial(GRAWLIX[Math.floor(r() * GRAWLIX.length)]);
-      g.s.material.rotation = (r() - 0.5) * 0.6;
-      g.dx = (r() - 0.5) * 0.5;
-    }
-    const pop = Math.min(1, age / 0.12), fade = 1 - age / life;
-    g.s.visible = true;
-    g.s.material.opacity = pop * Math.min(1, fade * 2.2);
-    const size = 0.22 + 0.1 * pop;
-    g.s.scale.set(size, size, 1);
-    g.s.position.set(head.x + 0.22 + g.dx, head.y + 0.48 + age * 0.75, head.z);
+  desks.forEach((d, i) => {
+    const state = [...people.values()].some((p) => p.slot === i) ? d.bubbleState : null;
+    if (!state && !d.bubble) return;
+    const b = deskBubble(d);
+    b.visible = !!state;
+    if (!state) return;
+    b.material.map = state === 'run' ? runBubbleTextures[reduced ? 0 : Math.floor(t * 10) % RUN_FRAMES] : mailBubbleTexture;
+    b.position.set(d.top.x, d.top.y + (reduced || state === 'run' ? 0 : Math.sin(t * 2.2 + i) * 0.03), d.top.z);
   });
 }
 const anyWalking = () => { for (const p of people.values()) if (p.walk) return true; return false; };

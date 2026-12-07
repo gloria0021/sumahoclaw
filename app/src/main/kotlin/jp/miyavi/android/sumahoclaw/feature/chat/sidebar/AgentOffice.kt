@@ -182,9 +182,9 @@ internal fun AgentOffice(
                     put("name", a.name)
                     put("preset", officeAvatarOf(a.id, office.avatars))
                     put("working", tracker.atDesk(a, now))
-                    // 動いているあいだだけ、頭の上に作業中の記号（終わって 20 秒デスクで待つあいだは出さない）
+                    // 動いているあいだだけ、PC の上に実行中の吹き出し（終わって 20 秒デスクで待つあいだは出さない）
                     put("busy", a.running)
-                    // 手が空いているとき: 未読があれば起きて主にデスクでメール・文章、無ければ寝る（マスター指定 2026-12-08）
+                    // 手が空いているとき: 未読があれば起きて主にデスクで過ごし、無ければ寝る。未読があれば PC の上に未読メールの吹き出し（マスター指定 2026-12-08）
                     put("roam", a.unread)
                 }
             },

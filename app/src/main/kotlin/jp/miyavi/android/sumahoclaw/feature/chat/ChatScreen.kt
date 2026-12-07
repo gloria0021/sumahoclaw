@@ -1110,7 +1110,7 @@ private fun SessionTitleBar(
                         // 作業中のアメーバは出さない（マスター指定 2026-12-07。作業中は考え中の表示で分かる）
                         AgentAvatar(
                             agent = pillAgent,
-                            size = Dimens.sidebarAppIcon,
+                            size = Dimens.sessionPillFace,
                             busy = false,
                         )
                         // 2 段: 上に「SumahoClaw」、下にセッション名（1 段小さい字。マスター指定 2026-12-01）

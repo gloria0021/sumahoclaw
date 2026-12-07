@@ -640,7 +640,15 @@ private fun SessionList(
         else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = contentPadding) {
             // ふだんはアクティブなセッションだけを並べ、見出しは付けない。アーカイブ済みは末尾の閉じた見出しの中（マスター指定 2026-11-24）
             // ピン留めは先頭に固定し、今の見え方（チャット・開発）の行で出す（マスター指定 2026-12-05）
-            items(pinned, key = { "session:${it.key}" }) { session ->
+            // 開発では、ピン留めした元のセッションの下に、同じプロジェクトのワークツリーを枝で付ける（マスター指定 2026-12-07。
+            // 以前はピン留めの段とフォルダのまとまりが別で、親がいないワークツリーはフォルダの見出しの下に出ていた）
+            val (pinnedRows, unpinned) = if (grouping == SessionGrouping.FOLDER) {
+                pinnedDevelopmentRows(pinned, active)
+            } else {
+                pinned.map { DevRow.Session(it) } to active
+            }
+            items(pinnedRows, key = { "session:${it.session.key}" }, contentType = { if (it.tree != null) "branch" else "session" }) { row ->
+                val session = row.session
                 SessionItem(
                     session = session,
                     selected = session.key == selectedSessionKey,
@@ -652,6 +660,7 @@ private fun SessionList(
                     onPin = { onTogglePin(session) },
                     onCreateWorktree = { name, base, fork -> onCreateWorktree(session, name, base, fork) },
                     loadBranches = loadBranches,
+                    tree = row.tree,
                     development = grouping == SessionGrouping.FOLDER,
                     modifier = motionItem(),
                 )
@@ -659,7 +668,7 @@ private fun SessionList(
             if (grouping == SessionGrouping.FOLDER) {
                 // 開発: ワークツリーの無いプロジェクトは 1 行、ワークツリーがあれば元のセッションの下に枝でぶら下げる
                 // （親子関係を見せる。マスター指定 2026-11-24）。元のセッションが無ければプロジェクトの見出しを親にする
-                developmentRows(groupByFolder(active)).forEach { row ->
+                developmentRows(groupByFolder(unpinned)).forEach { row ->
                     when (row) {
                         is DevRow.Header -> {
                             val id = row.folder ?: ""
@@ -1124,6 +1133,30 @@ internal fun developmentRows(groups: List<Pair<String?, List<SessionSummary>>>):
         }
         mains.drop(1).forEach { add(DevRow.Session(it)) }
     }
+}
+
+/**
+ * 開発のピン留めの段（マスター指定 2026-12-07）。ピン留めしたワークツリーでないセッションの下に、同じプロジェクトの
+ * ピン留めしていないワークツリーを枝で付ける。同じプロジェクトにピン留めが 2 つ以上あれば、更新のいちばん新しい方を親にする
+ * （[pinned] は新しい順）。返すのは ピン留めの段の行 と、枝に付けなかった残りのセッション。
+ */
+internal fun pinnedDevelopmentRows(pinned: List<SessionSummary>, active: List<SessionSummary>): Pair<List<DevRow.Session>, List<SessionSummary>> {
+    val parents = pinned.filter { it.worktreeBranch == null && it.projectFolder != null }
+        .groupBy { it.projectFolder }
+        .mapValues { (_, rows) -> rows.first().key }
+    val children = active.filter { it.worktreeBranch != null && it.projectFolder in parents }
+        .groupBy { parents.getValue(it.projectFolder) }
+    val rows = buildList {
+        pinned.forEach { session ->
+            add(DevRow.Session(session))
+            val branches = children[session.key].orEmpty()
+            branches.forEachIndexed { index, wt ->
+                add(DevRow.Session(wt, if (index == branches.lastIndex) TreeBranch.LAST else TreeBranch.MIDDLE))
+            }
+        }
+    }
+    val adopted = children.values.flatten().mapTo(mutableSetOf()) { it.key }
+    return rows to active.filterNot { it.key in adopted }
 }
 
 /** 作業フォルダごとのまとまり（まとまりは中のいちばん新しい更新日時の順。作業フォルダの無いものは最後）。 */

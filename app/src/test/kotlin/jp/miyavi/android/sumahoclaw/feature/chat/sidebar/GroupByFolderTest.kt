@@ -54,4 +54,31 @@ class GroupByFolderTest {
         val rows = developmentRows(groupByFolder(listOf(wt("refactor", 80))))
         assertEquals(listOf(DevRow.Header("/w/app", 1), DevRow.Session(wt("refactor", 80), TreeBranch.LAST, "/w/app")), rows)
     }
+
+    @Test fun development_worktreesHangUnderPinnedMain() {
+        val pinnedMain = session("main", "/w/app", 50).copy(pinned = true)
+        val olderPinned = session("old", "/w/app", 20).copy(pinned = true)
+        val other = session("b", "/w/boards", 40).copy(pinned = true)
+        val (rows, rest) = pinnedDevelopmentRows(
+            listOf(pinnedMain, other, olderPinned),
+            listOf(wt("refactor", 80), session("plain", "/w/app", 70), wt("fix", 60)),
+        )
+        assertEquals(
+            listOf(
+                DevRow.Session(pinnedMain),
+                DevRow.Session(wt("refactor", 80), TreeBranch.MIDDLE),
+                DevRow.Session(wt("fix", 60), TreeBranch.LAST),
+                DevRow.Session(other),
+                DevRow.Session(olderPinned),
+            ),
+            rows,
+        )
+        assertEquals(listOf("plain"), rest.map { it.key })
+    }
+
+    @Test fun development_withoutPinnedMain_keepsFolderGroups() {
+        val (rows, rest) = pinnedDevelopmentRows(listOf(session("b", "/w/boards", 40).copy(pinned = true)), listOf(wt("refactor", 80)))
+        assertEquals(listOf(DevRow.Session(session("b", "/w/boards", 40).copy(pinned = true))), rows)
+        assertEquals(listOf("refactor"), rest.map { it.key })
+    }
 }

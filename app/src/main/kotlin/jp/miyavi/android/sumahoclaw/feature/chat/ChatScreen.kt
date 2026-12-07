@@ -1437,6 +1437,10 @@ private fun MessageList(
             bottomInset = contentPadding.calculateBottomPadding(),
             modifier = modifier,
         ) {
+        // 生成中の末尾のツールの実行は別の行にせず、考え中の表示の頭にアイコンと件数で出す（行を分けると間が空きすぎた。マスター指定 2026-12-07）。
+        // 応答が届いて行が応答の行になれば、今までどおり吹き出しの下の 1 行に移る
+        val liveShown = !chat.detached && (chat.running || liveText.isNotBlank())
+        val liveToolsRow = latestFirst.firstOrNull()?.takeIf { liveShown && it.toolsOnly }
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize().hazeSource(hazeState),
@@ -1458,10 +1462,11 @@ private fun MessageList(
                                 LoadingIndicator(Modifier.size(Dimens.minTouchTarget))
                             }
                         }
-                    } else if (chat.running || liveText.isNotBlank()) {
+                    } else if (liveShown) {
                         LiveAssistantMessage(
                             text = liveText,
                             running = chat.running,
+                            tools = liveToolsRow?.tools.orEmpty(),
                             startedAt = chat.runStartedAt,
                             reportedOutputTokens = chat.reportedOutputTokens,
                             compacting = chat.activity == jp.miyavi.android.sumahoclaw.core.data.RunActivity.Compacting,
@@ -1474,6 +1479,8 @@ private fun MessageList(
                 }
             }
             items(latestFirst, key = { it.key }, contentType = { it.contentType }) { row ->
+                // 考え中の表示に移したツールの行は描かない（行は残し、応答が届いたら同じ key のまま応答の行になる）
+                if (row === liveToolsRow) return@items
                 val highlight = if (searchQuery != null && row.items.any { it.message.id == searchTarget }) searchQuery else null
                 CompositionLocalProvider(jp.miyavi.android.sumahoclaw.feature.chat.message.LocalSearchHighlight provides highlight) {
                 val item = row.last

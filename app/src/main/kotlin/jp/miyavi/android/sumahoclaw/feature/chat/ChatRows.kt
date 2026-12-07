@@ -18,6 +18,9 @@ data class ChatRow(
 ) {
     val last: MessageUi get() = items.last()
 
+    /** ツールの実行だけの行（応答はまだ来ていない）。 */
+    val toolsOnly: Boolean get() = contentType == CONTENT_TOOLS
+
     /** 行の形ごとに LazyColumn の部品を使い回す。 */
     val contentType: Int get() {
         val message = last.message

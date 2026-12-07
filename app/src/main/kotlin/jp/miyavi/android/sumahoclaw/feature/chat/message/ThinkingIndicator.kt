@@ -2,6 +2,10 @@ package jp.miyavi.android.sumahoclaw.feature.chat.message
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -41,7 +45,7 @@ val LocalThinkingPhrases = androidx.compose.runtime.compositionLocalOf<List<Stri
 
 /**
  * 考え中の表示（Control UI の「10m 13s · …」と同じ役割）。経過時間と、ふざけた言い回し。
- * 経過時間は 1 秒ごとにこの行だけを描き直す。言い回しは数秒ごとに入れ替える（ツールの実行中も名前は出さない。マスター指定 2026-11-23）。
+ * 経過時間（タイマーのアイコン付き）は 1 秒ごとにこの行だけを描き直す。言い回しは数秒ごとに入れ替える（ツールの実行中も名前は出さない。マスター指定 2026-11-23）。
  */
 @Composable
 fun ThinkingIndicator(
@@ -50,6 +54,8 @@ fun ThinkingIndicator(
     reportedOutputTokens: Long? = null,
     /** 決まった言い回し（コンテキストの圧縮中など）。null ならネタを入れ替えて出す。 */
     label: String? = null,
+    /** 経過時間と言い回しのあいだに置くもの（ツールの実行の開閉。応答の下の 1 行と同じ並び。マスター指定 2026-12-07）。 */
+    beforePhrase: @Composable RowScope.() -> Unit = {},
 ) {
     val elapsed = rememberElapsedSeconds(startedAt)
     val defaults = stringArrayResource(R.array.chat_thinking_phrases)
@@ -69,15 +75,21 @@ fun ThinkingIndicator(
     // Gateway から実際の数が届いたときだけ出す（画面の文からの見積もりは、思考やツールの分が入らず小さく出て誤解を招くので出さない。
     // マスター指定 2026-11-23）
     val count = remember(reportedOutputTokens) { reportedOutputTokens?.let(::formatReportedOutputTokens) }
-    // 1 行に 言い回し ｜ 経過時間 ｜ トークン数（マスター指定 2026-12-07。以前は 2 行）。
+    // 1 行に 経過時間 ｜（ツールの開閉）｜ 言い回し ｜ トークン数。経過時間とツールは応答の下の 1 行と同じ見た目・並びにそろえ、
+    // 終わって応答の行に移っても同じ所に残って見えるようにする（マスター指定 2026-12-07。以前は言い回しが先頭）。
     // 狭いときは言い回しを省略記号で切り、時間とトークン数は残す
     Row(
         modifier.heightIn(min = Dimens.compactTouchTarget).semantics { liveRegion = LiveRegionMode.Polite },
-        horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.m),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // 末尾の「…」を 1 秒ごとに 1 → 2 → 3 → 0 個と回る点に替える。残りの点は透明で幅を取り、文字が横に揺れないようにする
         val color = MaterialTheme.colorScheme.onSurfaceVariant
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+            Icon(painterResource(R.drawable.ic_huge_timer), contentDescription = null, tint = color, modifier = Modifier.size(Dimens.smallIcon))
+            RollingElapsed(elapsed)
+        }
+        beforePhrase()
+        // 末尾の「…」を 1 秒ごとに 1 → 2 → 3 → 0 個と回る点に替える。残りの点は透明で幅を取り、文字が横に揺れないようにする
         val dots = ((elapsed + 1) % (DOT_COUNT + 1)).toInt()
         Text(
             buildAnnotatedString {
@@ -92,37 +104,35 @@ fun ThinkingIndicator(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        RollingElapsed(elapsed)
         if (count != null) Text(
             stringResource(R.string.chat_output_tokens_live, count),
             style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = color,
             maxLines = 1,
         )
     }
 }
 
 /**
- * 「12s」「3m 05s」「1h 02m」を、差分の数と同じ桁の回転で数え上げる。
- * 下の単位は上の単位が変わるたびに作り直し、59 → 0 を逆回転させずに 0 から始める。
+ * 経過時間を、応答の下の回答時間と同じ書き方（「41秒」「1分41秒」。訳の文言の数字の位置で分ける）で、差分の数と同じ桁の回転で数え上げる。
+ * 秒は分が変わるたびに作り直し、59 → 0 を逆回転させずに 0 から始める。
  */
 @Composable
 private fun RollingElapsed(seconds: Long) {
     val style = MaterialTheme.typography.labelMedium
     val color = MaterialTheme.colorScheme.onSurfaceVariant
-    Row {
-        when {
-            seconds < 60 -> RollingCounter(seconds.toInt(), style, color, suffix = "s", animateFirst = false)
-            seconds < 3_600 -> {
-                val minutes = (seconds / 60).toInt()
-                RollingCounter(minutes, style, color, suffix = "m ", animateFirst = false)
-                key(minutes) { RollingCounter((seconds % 60).toInt(), style, color, suffix = "s", minDigits = 2, animateFirst = false) }
-            }
-            else -> {
-                val hours = (seconds / 3_600).toInt()
-                RollingCounter(hours, style, color, suffix = "h ", animateFirst = false)
-                key(hours) { RollingCounter(((seconds % 3_600) / 60).toInt(), style, color, suffix = "m", minDigits = 2, animateFirst = false) }
-            }
+    val secondsOnly = stringResource(R.string.chat_elapsed_seconds).split("%1\$d", limit = 2)
+    val minutesTemplate = stringResource(R.string.chat_elapsed_minutes_seconds).split("%1\$d", limit = 2)
+    val minutesRest = minutesTemplate.getOrElse(1) { "" }.split("%2\$d", limit = 2)
+    val description = if (seconds < 60) stringResource(R.string.chat_elapsed_seconds, seconds)
+    else stringResource(R.string.chat_elapsed_minutes_seconds, seconds / 60, seconds % 60)
+    Row(Modifier.clearAndSetSemantics { contentDescription = description }) {
+        if (seconds < 60) {
+            RollingCounter(seconds.toInt(), style, color, prefix = secondsOnly.first(), suffix = secondsOnly.getOrElse(1) { "" }, animateFirst = false)
+        } else {
+            val minutes = (seconds / 60).toInt()
+            RollingCounter(minutes, style, color, prefix = minutesTemplate.first(), suffix = minutesRest.first(), animateFirst = false)
+            key(minutes) { RollingCounter((seconds % 60).toInt(), style, color, suffix = minutesRest.getOrElse(1) { "" }, animateFirst = false) }
         }
     }
 }

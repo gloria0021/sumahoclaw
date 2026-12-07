@@ -347,15 +347,24 @@ fun LiveAssistantMessage(
     modifier: Modifier = Modifier,
     /** コンテキストを圧縮しているあいだは、ネタの言い回しの代わりにそう出す。 */
     compacting: Boolean = false,
+    /** この実行で続いているツールの実行。考え中の表示の頭にアイコンと件数で出し、押すとその下に開く（マスター指定 2026-12-07）。 */
+    tools: List<MessagePart.ToolCall> = emptyList(),
 ) {
+    var toolsOpen by rememberSaveable { mutableStateOf(false) }
     ReplyLayout(
         modifier,
-        header = {
-            if (running) ThinkingIndicator(
-                startedAt,
-                reportedOutputTokens = reportedOutputTokens,
-                label = if (compacting) stringResource(R.string.chat_compacting) else null,
-            )
+        header = if (!running && tools.isEmpty()) null else {
+            {
+                if (running) {
+                    ThinkingIndicator(
+                        startedAt,
+                        reportedOutputTokens = reportedOutputTokens,
+                        label = if (compacting) stringResource(R.string.chat_compacting) else null,
+                        beforePhrase = { if (tools.isNotEmpty()) ToolToggle(tools, toolsOpen, compact = true) { toolsOpen = !toolsOpen } },
+                    )
+                } else ToolToggle(tools, toolsOpen, compact = true) { toolsOpen = !toolsOpen }
+                if (tools.isNotEmpty()) ToolDetails(tools, toolsOpen)
+            }
         },
     ) {
         // 未完の Markdown をチャンクごとに再解析せず、確定後に Markdown として描画する。届いた文字は 1 文字ずつフェードで出す

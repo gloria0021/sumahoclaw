@@ -21,6 +21,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import kotlinx.coroutines.flow.first
@@ -39,7 +40,12 @@ import kotlin.math.min
  * @param revealed 出し終えた位置（文字数。小数は途中のフェード）。[rememberStreamingReveal] で作り、本文が空に戻ったら 0 にする。
  */
 @Composable
-internal fun StreamingText(text: String, style: TextStyle, revealed: MutableFloatState, modifier: Modifier = Modifier) {
+internal fun StreamingText(text: String, style: TextStyle, revealed: MutableFloatState, modifier: Modifier = Modifier) =
+    StreamingText(AnnotatedString(text), style, revealed, modifier)
+
+/** 装飾付きの文字（生成中の Markdown の書きかけの所。[streamingInline]）。 */
+@Composable
+internal fun StreamingText(text: AnnotatedString, style: TextStyle, revealed: MutableFloatState, modifier: Modifier = Modifier) {
     val length by rememberUpdatedState(text.length)
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     // 消すための面。色は使わず不透明度だけが効く（不透明な色なら何でもよい）
@@ -120,7 +126,7 @@ internal fun rememberStreamingReveal(alreadyShown: Int): MutableFloatState =
 /** 1 秒に出す文字数（Gerbil の 1 文字 28ms に合わせる）。 */
 private const val STREAM_CHARS_PER_SECOND = 36f
 /** 現れかけで薄く出す文字数。 */
-private const val STREAM_FADE_CHARS = 6f
+internal const val STREAM_FADE_CHARS = 6f
 /** 届くのが速いとき、遅れを埋めるまでの時間（秒）。 */
 private const val STREAM_CATCH_UP_SECONDS = 0.5f
 private const val NANOS_PER_SECOND = 1_000_000_000f

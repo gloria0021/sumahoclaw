@@ -37,6 +37,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.snapshots.Snapshot
+import com.mikepenz.markdown.model.parseMarkdown
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.AnnotatedString
@@ -359,13 +367,52 @@ fun LiveAssistantMessage(
             { ThinkingPhrase(startedAt, label = if (compacting) stringResource(R.string.chat_compacting) else null) }
         },
     ) {
-        // 未完の Markdown をチャンクごとに再解析せず、確定後に Markdown として描画する。届いた文字は 1 文字ずつフェードで出す
-        // 開いた時点で届いていた分は動かさず、そのあとに届いた文字だけを出す（最初の塗りも含めて）。
+        // 届いた文字は 1 文字ずつフェードで出す。開いた時点で届いていた分は動かさず、そのあとに届いた文字だけを出す（最初の塗りも含めて）。
         // 本文が空に戻ったら（次の区切りの本文）、また頭から出す
         val reveal = rememberStreamingReveal(text.length)
         val blank = text.isBlank()
-        LaunchedEffect(blank) { if (blank) reveal.floatValue = 0f }
-        if (!blank) ReplyBubble { StreamingText(text, style = bodyTextStyle(), revealed = reveal) }
+        // 確定したブロックまでは Markdown として描き、書きかけの所だけを文字で出す（行の中の閉じた装飾は付ける）。
+        // 解析はブロックが確定したときだけ、メインスレッドの外で行う（マスター指定 2026-12-08。StreamingMarkdown.kt）
+        var committed by remember { mutableStateOf(CommittedMarkdown.EMPTY) }
+        val styles = streamingInlineStyles()
+        val boundaries = remember(text) { markdownBlockBoundaries(text) }
+        val latestText by rememberUpdatedState(text)
+        val latestBoundaries by rememberUpdatedState(boundaries)
+        val latestStyles by rememberUpdatedState(styles)
+        LaunchedEffect(blank) {
+            if (blank) { reveal.floatValue = 0f; committed = CommittedMarkdown.EMPTY }
+        }
+        // 届いた文字が前と食い違ったら（差し替え）、確定を捨てて、すべて出し直す
+        val diverged = committed.end > 0 && (text.length < committed.end || !text.startsWith(committed.prefix))
+        LaunchedEffect(diverged) {
+            if (diverged) { committed = CommittedMarkdown.EMPTY; reveal.floatValue = latestText.length + STREAM_FADE_CHARS }
+        }
+        LaunchedEffect(Unit) {
+            // 出し終えた所までにある、いちばん後ろの区切りへ進める（出ている途中の文字を Markdown に差し替えない）
+            snapshotFlow { lastBoundaryAtOrBefore(latestBoundaries, committed.end + reveal.floatValue - STREAM_FADE_CHARS) }
+                .distinctUntilChanged()
+                .collectLatest { target ->
+                    val from = committed
+                    if (target <= from.end || target > latestText.length) return@collectLatest
+                    val prefix = latestText.substring(0, target)
+                    if (!prefix.startsWith(from.prefix)) return@collectLatest
+                    val parsed = withContext(Dispatchers.Default) { parseMarkdown(prefix) }
+                    // 書きかけの側で出していた文字数（閉じた装飾の記号は消して数える）だけ、出し終えた位置を戻す
+                    val shown = streamingInline(prefix.substring(from.end), latestStyles).length
+                    Snapshot.withMutableSnapshot {
+                        reveal.floatValue = (reveal.floatValue - shown).coerceAtLeast(0f)
+                        committed = CommittedMarkdown(target, prefix, parsed)
+                    }
+                }
+        }
+        if (!blank) ReplyBubble {
+            committed.parsed?.let { MarkdownText(committed.prefix, it) }
+            val tail = remember(text, committed.end) { if (committed.end <= text.length) text.substring(committed.end) else text }
+            if (tail.isNotBlank()) {
+                val styled = remember(tail, styles) { streamingInline(tail, styles) }
+                StreamingText(styled, style = bodyTextStyle(), revealed = reveal)
+            }
+        }
         val toolToggle: @Composable () -> Unit = { if (tools.isNotEmpty()) ToolToggle(tools, toolsOpen, compact = true) { toolsOpen = !toolsOpen } }
         if (running) ThinkingMeta(startedAt, reportedOutputTokens = reportedOutputTokens, tools = toolToggle)
         else toolToggle()
@@ -746,3 +793,22 @@ private object Base64BitmapCache {
 
 private const val BASE64_BITMAP_CACHE_BYTES = 32 * 1024 * 1024
 
+
+/** 生成中の応答で、Markdown として描いている確定した所（[end] は文字の位置、[parsed] は解析の結果）。 */
+private data class CommittedMarkdown(val end: Int, val prefix: String, val parsed: com.mikepenz.markdown.model.State?) {
+    companion object { val EMPTY = CommittedMarkdown(0, "", null) }
+}
+
+/** 書きかけの所の行の中の装飾。仕上がった Markdown と同じ見た目（行の中のコード・リンク）にする。 */
+@Composable
+private fun streamingInlineStyles(): InlineStyles {
+    val typography = jp.miyavi.android.sumahoclaw.core.designsystem.appMarkdownTypography()
+    val colors = markdownColor()
+    val primary = MaterialTheme.colorScheme.primary
+    return remember(typography, colors, primary) {
+        InlineStyles(
+            code = typography.inlineCode.toSpanStyle().copy(background = colors.inlineCodeBackground),
+            link = typography.textLink.style ?: androidx.compose.ui.text.SpanStyle(color = primary),
+        )
+    }
+}

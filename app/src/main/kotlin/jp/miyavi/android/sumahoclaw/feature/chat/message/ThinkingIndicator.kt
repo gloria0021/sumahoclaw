@@ -1,7 +1,6 @@
 package jp.miyavi.android.sumahoclaw.feature.chat.message
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.MaterialTheme
@@ -14,6 +13,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
@@ -69,10 +69,12 @@ fun ThinkingIndicator(
     // Gateway から実際の数が届いたときだけ出す（画面の文からの見積もりは、思考やツールの分が入らず小さく出て誤解を招くので出さない。
     // マスター指定 2026-11-23）
     val count = remember(reportedOutputTokens) { reportedOutputTokens?.let(::formatReportedOutputTokens) }
-    // 1 行目: 言い回し。2 行目: 経過時間とトークン数（マスター指定 2026-11-23）
-    Column(
+    // 1 行に 言い回し ｜ 経過時間 ｜ トークン数（マスター指定 2026-12-07。以前は 2 行）。
+    // 狭いときは言い回しを省略記号で切り、時間とトークン数は残す
+    Row(
         modifier.heightIn(min = Dimens.compactTouchTarget).semantics { liveRegion = LiveRegionMode.Polite },
-        verticalArrangement = Arrangement.Center,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         // 末尾の「…」を 1 秒ごとに 1 → 2 → 3 → 0 個と回る点に替える。残りの点は透明で幅を取り、文字が横に揺れないようにする
         val color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -83,23 +85,20 @@ fun ThinkingIndicator(
                 append(".".repeat(dots))
                 withStyle(SpanStyle(color = color.copy(alpha = 0f))) { append(".".repeat(DOT_COUNT - dots)) }
             },
-            modifier = Modifier.clearAndSetSemantics { contentDescription = shown },
+            modifier = Modifier.weight(1f, fill = false).clearAndSetSemantics { contentDescription = shown },
             // 状態の言い回しは 1 段大きく（経過時間とトークン数は labelMedium のまま。マスター指定 2026-11-26）
             style = MaterialTheme.typography.labelLarge,
             color = color,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
-            RollingElapsed(elapsed)
-            if (count != null) Text(
-                stringResource(R.string.chat_output_tokens_live, count),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+        RollingElapsed(elapsed)
+        if (count != null) Text(
+            stringResource(R.string.chat_output_tokens_live, count),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+        )
     }
 }
 

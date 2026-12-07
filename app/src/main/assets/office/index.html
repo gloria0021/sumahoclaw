@@ -994,29 +994,40 @@ function glyphMaterial(ch) {
   });
   return glyphTextures[ch];
 }
-// PC の上の未読メールの吹き出し（マスター指定 2026-12-08）。白地に薄い縁取りで、どちらのテーマでも読める
-function bubbleShape(g, x, y, w, h, tailX, tailToX) {
-  g.lineJoin = 'round'; g.lineWidth = 5; g.strokeStyle = 'rgba(30,32,40,.45)'; g.fillStyle = '#ffffff';
-  g.beginPath(); g.roundRect(x, y, w, h, 20);
-  g.moveTo(tailX - 9, y + h - 1); g.lineTo(tailToX, y + h + 20); g.lineTo(tailX + 9, y + h - 1);
-  g.fill(); g.stroke();
-  g.fillStyle = '#ffffff'; g.fillRect(tailX - 7, y + h - 6, 14, 6);   // 尾の付け根の線を消す
+// PC の上の未読メールの吹き出し（マスター指定 2026-12-08）。部屋・人と同じ積み木の立体で作る（平らな絵だと部屋から浮いて粗く見えた）。
+//   白い吹き出し（角を 1 段落とした箱と、階段状の尾）の前の面に、縁取りした封筒と V 字のふた、右上に赤い丸。
+//   部屋と同じ光で陰が付く。夜でも読めるよう、少しだけ自分で光らせる。向きは画面の方へ水平に回し、横の面が少し見える角度にする
+const MAIL_BUBBLE_YAW = Math.PI / 4 - 0.32;   // 画面（カメラは x・z の斜め上）の方へ。少し外して横の面を見せる
+const bubbleMat = (color, glow = 0.18) => new THREE.MeshLambertMaterial({ color, emissive: color, emissiveIntensity: glow, flatShading: true });
+const MAIL_MATS = { body: bubbleMat('#ffffff'), paper: bubbleMat('#eef2f7'), ink: bubbleMat('#5b6170', 0.05), badge: bubbleMat('#e53935', 0.3) };
+function cube(parent, material, w, h, d, x, y, z, rz = 0) {
+  const m = new THREE.Mesh(GEO.box, material); m.scale.set(w, h, d); m.position.set(x, y, z); m.rotation.z = rz; parent.add(m); return m;
 }
-const DESK_BUBBLE = { w: 128, h: 112, scaleX: 0.66, scaleY: 0.58 };
-const mailBubbleTexture = canvasTexture(DESK_BUBBLE.w, DESK_BUBBLE.h, (g) => {
-  bubbleShape(g, 6, 6, 116, 80, 64, 64);
-  g.lineJoin = 'round'; g.lineWidth = 5; g.strokeStyle = '#5b6170'; g.fillStyle = '#ffffff';
-  g.beginPath(); g.roundRect(30, 26, 68, 44, 5); g.fill(); g.stroke();
-  g.beginPath(); g.moveTo(32, 29); g.lineTo(64, 52); g.lineTo(96, 29); g.stroke();
-  g.fillStyle = '#e53935'; g.beginPath(); g.arc(98, 26, 11, 0, Math.PI * 2); g.fill();
-});
-function deskBubble(d) {
-  if (!d.bubble) {
-    d.bubble = new THREE.Sprite(new THREE.SpriteMaterial({ map: mailBubbleTexture, transparent: true, depthTest: false }));
-    d.bubble.renderOrder = 10; d.bubble.scale.set(DESK_BUBBLE.scaleX, DESK_BUBBLE.scaleY, 1); d.bubble.visible = false; scene.add(d.bubble);
-  }
-  return d.bubble;
+function makeMailBubble() {
+  const g = new THREE.Group(), W = 0.62, H = 0.44, D = 0.14, step = 0.05, front = D / 2;
+  // 吹き出し: 角を 1 段落とす（上下の帯を少し細く）
+  cube(g, MAIL_MATS.body, W, H - step * 2, D, 0, 0, 0);
+  cube(g, MAIL_MATS.body, W - step * 2, step, D, 0, H / 2 - step / 2, 0);
+  cube(g, MAIL_MATS.body, W - step * 2, step, D, 0, -H / 2 + step / 2, 0);
+  // 尾: 左下から PC の方へ、階段状に細くなる
+  cube(g, MAIL_MATS.body, 0.12, 0.08, D * 0.8, -0.1, -H / 2 - 0.04, 0);
+  cube(g, MAIL_MATS.body, 0.07, 0.06, D * 0.6, -0.16, -H / 2 - 0.11, 0);
+  // 封筒: 濃い縁取りの上に紙、ふたの V 字
+  const ew = 0.34, eh = 0.22, ez = front + 0.012;
+  cube(g, MAIL_MATS.ink, ew + 0.035, eh + 0.035, 0.02, 0, -0.005, ez);
+  cube(g, MAIL_MATS.paper, ew, eh, 0.03, 0, -0.005, ez + 0.006);
+  const flap = Math.atan2(eh * 0.55, ew / 2), len = Math.hypot(ew / 2, eh * 0.55);
+  cube(g, MAIL_MATS.ink, len, 0.022, 0.02, -ew / 4, eh / 2 - eh * 0.275 - 0.005, ez + 0.02, -flap);
+  cube(g, MAIL_MATS.ink, len, 0.022, 0.02, ew / 4, eh / 2 - eh * 0.275 - 0.005, ez + 0.02, flap);
+  // 赤い丸（右上の角から少しはみ出す）
+  const badge = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.06, 16), MAIL_MATS.badge);
+  badge.rotation.x = Math.PI / 2; badge.position.set(W / 2 - 0.04, H / 2 - 0.03, front + 0.03); g.add(badge);
+  g.rotation.y = MAIL_BUBBLE_YAW;
+  g.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
+  g.visible = false; scene.add(g);
+  return g;
 }
+function deskBubble(d) { return (d.bubble ??= makeMailBubble()); }
 const MUG_ARM = 0.9;   // カップを持つ腕の上げ方
 function grawlixSprites() {
   return Array.from({ length: GRAWLIX_SLOTS }, () => {
@@ -1726,6 +1737,9 @@ function setTheme({ dark = false, accent } = {}) {
 // 毎コマ
 // ============================================================
 const tmp = new THREE.Vector3();
+// Zzz の位置（頭の真ん中から、画面の右・上へ。大きな Z が頭のすぐ右上に来るよう、絵の中の Z の位置を差し引く）
+const ZZZ_RIGHT = 0.46, ZZZ_UP = 0.3;
+const headBox = new THREE.Box3(), zzzAt = new THREE.Vector3(), screenRight = new THREE.Vector3(), screenUp = new THREE.Vector3();
 function update(dt, t) {
   simT += dt;
   screenClock = t;
@@ -1780,8 +1794,12 @@ function update(dt, t) {
     const sleeping = p.place === 'bed';
     c.zzz.visible = sleeping;
     if (sleeping) {
+      // 頭から出す（マスター指摘 2026-12-08: 体から出て見えた）。頭の箱の真ん中を基準に、画面の右上の向きへずらす
+      // （以前は部屋の x へずらしていたので、斜めの視点では手前＝画面の下へ寄り、体の上に出ていた）
       const cyc = reduced ? 0.4 : ((t * 0.45 + p.slot * 0.13) % 1);
-      c.zzz.position.set(tmp.x + 0.4, tmp.y + 0.5 + cyc * 0.45, tmp.z);
+      headBox.setFromObject(c.head).getCenter(zzzAt);
+      screenRight.set(1, 0, 0).applyQuaternion(camera.quaternion); screenUp.set(0, 1, 0).applyQuaternion(camera.quaternion);
+      c.zzz.position.copy(zzzAt).addScaledVector(screenRight, ZZZ_RIGHT).addScaledVector(screenUp, ZZZ_UP + cyc * 0.45);
       c.zzz.material.opacity = reduced ? 1 : Math.min(1, (1 - cyc) * 1.6);
     }
     updateGrawlix(c, p.place === 'desk' && !!p.agent.busy, tmp, t, p.slot);

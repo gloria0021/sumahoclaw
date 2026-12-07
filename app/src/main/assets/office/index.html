@@ -132,10 +132,6 @@ const PRESETS = [
 let FPS = 60;              // 描く回数の上限（電池のため。試作で 30 / 60 / 上限なし を比べる）
 const WALK_SPEED = 2.6;    // 1 秒に進むマス（作業に向かうとき）
 const STROLL_SPEED = WALK_SPEED / 2;   // 手が空いているときの歩き（マスター指定 2026-11-28: 仕事に向かうとき以外は半分の速さ）
-const CHAT_HALF = 0.75;       // 談笑で、真ん中から立ち位置まで（人どうしで 1.5 マス空く）。これがいちばん離れたとき
-const CHAT_HALF_MIN = 0.63;   // いちばん寄ったとき（マスター指定 2026-11-29: 毎回同じ距離に見えないよう少しだけ変える。寄りすぎると重なる）
-const CHAT_QUAD_BACK = 0.35;  // 談笑で、動物が人より外へ下がる分
-const CHAT_SIDE = 0.55;       // 談笑の場所へ出入りするときに通る脇（真ん中からの距離）
 const LANES = [[-0.16, -0.12], [0.16, 0.12], [-0.12, 0.16], [0.12, -0.16]];   // 人ごとの歩く筋のずれ（通路の幅に収まる大きさ）
 const SEATS = 4;           // サイドパネルのエージェントは最大 4 体（MAX_SIDEBAR_AGENTS）
 
@@ -427,6 +423,25 @@ function displayArt(i,right){return canvasTexture(384,216,g=>{
  for(let r=0;r<9;r++){let y=48+r*18, x=67+(r%3)*13;rect(12,y,19,5,'#76929a');rect(x,y,26+(r*13)%44,6,r%2?accent:'#ffb9a0');rect(x+69,y,28+(r*21+i*9)%107,5,'#adcbdb');}}
  else{rect(0,0,384,216,'#f4e9ce');rect(0,0,384,33,'#28625f');label('PROJECT / 0'+(i+1),14,23,18,'white');label(['BUILD','INDEX','CHECK','SYNC'][i],16,69,23,'#293f4f');rect(16,85,206,113,'#d6dfd0');for(let k=0;k<10;k++){let h=16+(k*19+i*13)%73;rect(24+k*19,188-h,13,h,k>6?'#d38446':'#3b867b')};for(let k=0;k<3;k++){rect(240,88+k*34,16,16,k===2?'#d89156':'#59978a');rect(265,93+k*34,76-k*11,7,'#6c7d78')}}
  });}
+// メール・文章の画面（未読があって手が空いているとき。マスター指定 2026-12-08）。左はメールの受信箱、右は書きかけの文書
+function mailArt(i,right){return canvasTexture(384,216,g=>{
+ const rect=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h)}, label=(t,x,y,n,c)=>{g.fillStyle=c;g.font='bold '+n+'px sans-serif';g.fillText(t,x,y)};
+ const accent=['#4bdac2','#94cf68','#ef9c88','#a6a2ef'][i];
+ if(!right){rect(0,0,384,216,'#f6f7f9');rect(0,0,384,31,'#2f5d8a');label('INBOX',14,22,17,'#ffffff');rect(318,9,52,13,'#4f7eaa');
+  rect(0,31,150,185,'#e9edf2');
+  for(let r=0;r<6;r++){const y=37+r*30, open=r===1;
+   if(open)rect(0,y-3,150,30,'#d3deea');
+   g.fillStyle=['#e0a66b','#6aa7c8','#9b8fd6','#7cbf8e','#d98b8b','#c9b26a'][(r+i)%6];g.beginPath();g.arc(15,y+12,8,0,Math.PI*2);g.fill();
+   rect(30,y+4,52+(r*17+i*11)%48,6,'#4a5563');rect(30,y+15,84+(r*23)%34,4,'#9aa5b1');
+   if(r<2){g.fillStyle=accent;g.beginPath();g.arc(141,y+8,4,0,Math.PI*2);g.fill();}}
+  rect(164,44,150,10,'#2c3440');rect(164,62,92,5,'#8d97a3');rect(164,76,206,1,'#d5dae0');
+  for(let r=0;r<7;r++)rect(164,88+r*14,r===6?96:180+(r*29+i*7)%28,5,'#7b8794');
+  rect(164,190,64,16,accent);}
+ else{rect(0,0,384,216,'#d8dce2');rect(0,0,384,24,'#eef0f3');for(let k=0;k<6;k++)rect(12+k*22,8,14,8,'#b4bcc6');
+  rect(72,32,240,184,'#ffffff');rect(96,50,120+(i*23)%60,10,'#2c3440');
+  for(let r=0;r<9;r++){const y=74+r*14;if(r===4)continue;rect(96,y,r===8?70:170+(r*31+i*13)%22,5,'#8d97a3');}
+  rect(96,186,4,12,accent);}
+ });}
 
 for (let i = 0; i < SEATS; i++) {
   const col = i % 2, row = Math.floor(i / 2);
@@ -439,11 +454,13 @@ for (let i = 0; i < SEATS; i++) {
   box(g, 'partitionTop', 1.62, 0.03, 0.07, 0, 1.19, -0.43);
   // モニター
   const screens=[];
+  // 画面の絵: 仕事中はコーディング、メール・文章のときは受信箱と文書（左・右）
+  const art={code:[displayArt(i,false),displayArt(i,true)],mail:[mailArt(i,false),mailArt(i,true)]};
   for(const side of [-1,1]){
     const arm=new THREE.Group();g.add(arm);arm.position.set(side*.405,0,-.245);arm.rotation.y=-side*.15;
     box(arm,'monitor',.22,.025,.16,0,.77,0);box(arm,'steel',.054,.29,.055,0,.79,0);
     box(arm,'monitor',.78,.46,.045,0,1.025,0);
-    const scr=new THREE.Mesh(new THREE.PlaneGeometry(.739,.414),new THREE.MeshBasicMaterial({map:displayArt(i,side>0)}));
+    const scr=new THREE.Mesh(new THREE.PlaneGeometry(.739,.414),new THREE.MeshBasicMaterial({map:art.code[side>0?1:0]}));
     arm.updateWorldMatrix(true,false);scr.position.set(0,1.255,.025).applyMatrix4(arm.matrixWorld);scr.rotation.y=arm.rotation.y;scene.add(scr);screens.push(scr);
   }
   box(g, 'keyboard', 0.46, 0.022, 0.15, 0, 0.77, 0.06);
@@ -466,7 +483,7 @@ for (let i = 0; i < SEATS; i++) {
   // 画面と照り返し（状態で変わるので、まとめる対象の外に置く）
 
   const glow = new THREE.PointLight('#9cc8ff', 0, 2.6, 2); glow.position.set(x, 1.05, z + 0.1); glow.userData.on = 2.2; scene.add(glow);
-  desks.push({ screens, glow, seat: new THREE.Vector3(x, 0.07, z + 0.72), stand: new THREE.Vector3(x, 0, z + 1.4), on: false });
+  desks.push({ screens, art, mode: 'code', glow, seat: new THREE.Vector3(x, 0.07, z + 0.72), stand: new THREE.Vector3(x, 0, z + 1.4), on: false });
 }
 
 // --- 仮眠室（ガラスの仕切り。ベッドは 2×2、真ん中が通路）
@@ -662,17 +679,7 @@ function glyphMaterial(ch) {
   });
   return glyphTextures[ch];
 }
-// 談笑の吹き出し（白地に「…」。Zzz・記号と同じく、どちらのテーマでも読める）
 const MUG_ARM = 0.9;   // カップを持つ腕の上げ方
-const BOOK_ARM = 0.95;  // 本を開いて持つ腕の上げ方
-const BOOK_HEAD = -0.32;   // 本をのぞき込む首の傾き（負でうつむく）
-const BOARD_HEAD = 0.12;   // ホワイトボードを見上げる首の傾き
-const talkSprite = () => { const s = spriteFromCanvas(128, 88, (g) => {
-  g.fillStyle = '#ffffff'; g.strokeStyle = 'rgba(30,32,40,.55)'; g.lineWidth = 5;
-  g.beginPath(); g.roundRect(6, 6, 116, 58, 22); g.moveTo(34, 62); g.lineTo(26, 82); g.lineTo(52, 62); g.fill(); g.stroke();
-  g.fillStyle = '#ffffff'; g.fillRect(30, 58, 24, 8);
-  g.fillStyle = '#3a3f4a'; for (const x of [40, 64, 88]) { g.beginPath(); g.arc(x, 35, 7, 0, Math.PI * 2); g.fill(); }
-}); s.scale.set(0.55, 0.38, 1); return s; };
 function grawlixSprites() {
   return Array.from({ length: GRAWLIX_SLOTS }, () => {
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glyphMaterial('#'), transparent: true, depthTest: false }));
@@ -1111,22 +1118,16 @@ function makeCharacter(presetIndex) {
   c.root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   c.zzz = zzzSprite(); c.zzz.visible = false; scene.add(c.zzz);
   c.grawlix = grawlixSprites();
-  c.talk = talkSprite(); c.talk.visible = false; scene.add(c.talk);
   if (c.kind === 'human') {   // コーヒーのカップ（右手。持っているときだけ見せる）
     c.mug = new THREE.Mesh(cylinder(1, 1, 10), lambert('#f4f4f4'));
     c.mug.scale.set(0.055, 0.11, 0.055); c.mug.position.set(0, -0.45, -0.05); c.mug.rotation.x = -MUG_ARM; c.mug.visible = false;
     c.arms[1].add(c.mug);
-    // 開いた本（右手から体の真ん中へ。読んでいるときだけ見せる）
-    c.book = new THREE.Group(); c.book.position.set(-0.28, -0.46, -0.06); c.book.rotation.x = -BOOK_ARM + 0.75; c.book.visible = false;
-    box(c.book, null, 0.3, 0.02, 0.2, 0, 0, 0, lambert('#4f81bd'));
-    box(c.book, null, 0.28, 0.02, 0.18, 0, 0.015, 0, lambert('#f4f1ea'));
-    c.arms[1].add(c.book);
   }
   c.presetIndex = presetIndex;
   scene.add(c.root);
   return c;
 }
-const disposeCharacter = (c) => scene.remove(c.root, c.zzz, c.talk, ...c.grawlix.map((g) => g.s));
+const disposeCharacter = (c) => scene.remove(c.root, c.zzz, ...c.grawlix.map((g) => g.s));
 function poseStand(c) {
   c.body.rotation.set(0, 0, 0); c.body.scale.set(1, 1, 1); c.head.rotation.set(0, 0, 0);
   c.legs.forEach((l) => l.rotation.set(0, 0, 0)); c.arms.forEach((a) => a.rotation.set(0, 0, 0));
@@ -1153,10 +1154,11 @@ function poseLie(c) {
   } else c.body.rotation.x = Math.PI / 2;
 }
 // ============================================================
-// 状態 → 居場所（マスター指定 2026-11-28）
-//   作業中（メッセージを受け取った・動き終わって 20 秒以内）: 自分のデスク
-//   手が空いているとき: 寝る・ソファでくつろぐ・コーヒーを入れに行く（人だけ）・フロアを散歩する・フロアで談笑する を
-//   気ままに選んで過ごす。作業が来たら、何をしていてもすぐデスクへ向かう
+// 状態 → 居場所（マスター指定 2026-12-08。以前は、手が空いていれば寝る・散歩・談笑・本・ホワイトボードなどを気ままに選んでいた）
+//   作業中（動いている・動き終わって 20 秒以内）: 自分のデスクで仕事（画面はコーディング）
+//   手が空いていて未読がある: 8 割は自分のデスクでメール・文章を書く（画面はメール・文章）、2 割でコーヒーを入れに行く（人だけ）か
+//     ソファで休む。作業が来たら、何をしていてもすぐデスクへ向かう
+//   手が空いていて未読が無い: 仮眠室の自分のベッドで寝る
 //   歩く道は、床の上の決まった点（NODES）を結んだ線（EDGES）だけ。家具・仮眠室のガラスを横切らない
 // ============================================================
 const people = new Map();
@@ -1174,19 +1176,8 @@ const NODES = {
   oa0: V(AISLE.officeX, desks[0].stand.z), oa1: V(AISLE.officeX, desks[2].stand.z),   // デスクの島の右の通路
   F: V(DOOR.x, AISLE.frontZ), ND: V(DOOR.x, AISLE.napZ), NA: V(AISLE.napX, AISLE.napZ), // 手前の通路・仮眠室の出入口・仮眠室の通路
   bs0: V(AISLE.napX, beds[0].stand.z), bs1: V(AISLE.napX, beds[2].stand.z),             // ベッドの足元（2 台で 1 つ）
-  ca: V(AISLE.officeX, -6.4),                                                           // 給湯の前の通路
+  ca: V(AISLE.officeX, -6.4), G0: V(AISLE.officeX, -5.9),                               // 給湯の前の通路
   SL: V(1.5, 2.5), s0: V(SOFA.seats[0], 2.5), s1: V(SOFA.seats[1], 2.5),                // ラウンジ（ソファの前）
-  // 談笑の場所 4 か所の真ん中（今の寄りで枠に入る所）。2 人は真ん中をはさんで向き合い、向きは集まるたびに決める（chatPair）
-  P0: V(1.4, 4.0),      // デスクの島とラウンジのあいだ。鉢植えの右下（画面の左下）
-  P1: V(-4.7, -4.75),   // デスクの島の奥の左。複合機の前（左上）
-  P2: V(-1.3, -4.3),    // デスクの島の奥の右。給湯の手前（上の真ん中）
-  P3: V(6.4, 0.25),     // 仮眠室の手前、ソファの右（下の真ん中。ソファの裏はソファに隠れる）
-  // 本棚の前（1 人。棚の手前の端。奥へ寄せると枠の上で切れる）と、ホワイトボードの前（2 人）
-  // 本棚へは、島の奥（複合機の前）から行く。島の左の植え込みは横切らない。談笑で奥がふさがっているときは、島の手前を回って
-  // 植え込みの左を通る（植え込みは x = -5.23〜-4.71、z = -2.93〜1.33）
-  bk0: V(-6.2, -3.95), L: V(-5.6, -0.85), LF: V(-5.6, 1.85),
-  wb0: V(-3.8, -6.5), wb1: V(-2.6, -6.5),
-  G0: V(AISLE.officeX, -5.9), K1: V(-1.9, -6.0), K2: V(-3.15, -5.95),                  // 給湯の前の人の背中と、談笑の場所のあいだを通る
 };
 desks.forEach((d, i) => (NODES[`d${i}`] = d.stand.clone()));
 COFFEE_X.forEach((x, i) => (NODES[`c${i}`] = V(x, COFFEE_Z)));
@@ -1195,24 +1186,12 @@ const EDGES = [
   ['oa0', 'G0'], ['G0', 'ca'], ['ca', 'c3'], ['c3', 'c2'], ['c2', 'c1'], ['c1', 'c0'],
   ['F', 'ND'], ['ND', 'NA'], ['NA', 'bs1'], ['bs1', 'bs0'],
   ['oa1', 'SL'], ['SL', 's0'], ['s0', 's1'],
-  ['G0', 'P2'], ['P2', 'P1'], ['K2', 'P1'],
-  ['oa1', 'P0'], ['F', 'P3'],
-  ['P1', 'bk0'], ['d2', 'LF'], ['LF', 'L'], ['L', 'bk0'],
-  ['G0', 'K1'], ['K1', 'K2'], ['K2', 'wb0'], ['K2', 'wb1'],
 ];
 const LINKS = {};
 for (const [a, b] of EDGES) { (LINKS[a] ??= []).push(b); (LINKS[b] ??= []).push(a); }
-// 談笑で向き合う軸の向きの幅（x 軸からの角度。床を上から見て z の負へ回る向き）。画面の奥行き（45°）に近い軸だと
-// 2 人が前後に重なって見えるので、そこから 40° 以上ずらす。仮眠室の手前は奥行きが浅いので横に近い向きだけ、
-// 島とラウンジのあいだは、左奥の鉢植えに重ならない向きだけ。島の奥の左は本棚の前の人に、右は給湯の前を通る道に届かない向きだけ
-const CHAT_RANGE = { P0: [-95, -30], P1: [-95, -45], P2: [-60, 5], P3: [-15, 15] };
-const CHAT_SPOTS = Object.keys(CHAT_RANGE);
-const STROLL = ['F', 'oa0', 'oa1', 'SL', 'ca', ...CHAT_SPOTS];   // 散歩で通る所
-const STROLL_END = ['F', 'oa0', 'oa1', 'SL', 'ca'];          // 散歩の終わりに立ち止まる所（談笑の場所の真ん中は避ける）
 // いちばん短い道（点の名前の並び。a を含まない）
 function pathBetween(a, b) {
   if (a === b) return [];
-  const chatting = new Set(held.chat.flatMap((v, i) => (v ? [CHAT_SPOTS[i]] : [])));   // 談笑している 2 人のあいだは、ほかに道があればそちらを通る
   const dist = { [a]: 0 }, prev = {}, open = new Set([a]);
   while (open.size) {
     let u = null;
@@ -1220,7 +1199,7 @@ function pathBetween(a, b) {
     open.delete(u);
     if (u === b) break;
     for (const v of LINKS[u] ?? []) {
-      const d = dist[u] + NODES[u].distanceTo(NODES[v]) + (v !== b && chatting.has(v) ? 20 : 0);
+      const d = dist[u] + NODES[u].distanceTo(NODES[v]);
       if (dist[v] === undefined || d < dist[v]) { dist[v] = d; prev[v] = u; open.add(v); }
     }
   }
@@ -1234,28 +1213,12 @@ const spotDesk = (slot) => ({ kind: 'desk', node: `d${slot}` });
 const spotBed = (slot) => ({ kind: 'bed', node: slot < 2 ? 'bs0' : 'bs1' });
 const spotSofa = (k) => ({ kind: 'sofa', node: `s${k}`, seat: k });
 const spotCoffee = (k) => ({ kind: 'coffee', node: `c${k}` });
-// 談笑: 場所 j の真ん中をはさんで向き合う。dir は真ん中から自分の立ち位置への向き（単位ベクトル）
-const spotChat = (j, side, dir, half = CHAT_HALF) => ({ kind: 'chat', node: CHAT_SPOTS[j], side, dir, pos: NODES[CHAT_SPOTS[j]].clone().addScaledVector(dir, half) });
-// 談笑の場所の脇（向き合う軸に直角にずらした所）のうち、[toward] に近い方
-function chatSide(spot, toward) {
-  const c = NODES[spot.node], perp = V(-spot.dir.z, spot.dir.x);
-  const s = Math.sign((toward.x - c.x) * perp.x + (toward.z - c.z) * perp.z) || 1;
-  return c.clone().addScaledVector(perp, s * CHAT_SIDE);
-}
-// 向き合う軸を決める（マスター指定 2026-11-29: 話す位置が定位置で面白くない）。場所ごとの幅の中から選び、どちらがどちら側に立つかも選ぶ
-function chatAxis(j) {
-  const [lo, hi] = CHAT_RANGE[CHAT_SPOTS[j]];
-  const a = THREE.MathUtils.degToRad(rand(lo, hi)), d = V(Math.cos(a), Math.sin(a));
-  return Math.random() < 0.5 ? d : d.negate();
-}
-const spotStand = (node) => ({ kind: 'stand', node });
-const spotBook = () => ({ kind: 'book', node: 'bk0' });
-const spotBoard = (k) => ({ kind: 'board', node: `wb${k}` });
 // 埋まっている席（エージェントの id）
-const held = { sofa: [null, null], coffee: [null, null, null, null], chat: CHAT_SPOTS.map(() => null), book: [null], board: [null, null] };
-// 昼（ライトのテーマ。窓の外も昼の空）は、昼寝なので短く、選ぶ割合も夜（ダーク）の半分（マスター指定 2026-11-29）
-const isDaytime = () => !theme.night;
-const bedTime = () => (isDaytime() ? rand(20, 30) : rand(60, 70));
+const held = { sofa: [null, null], coffee: [null, null, null, null] };
+// 手が空いていて未読がある（起きている）
+const roaming = (p) => !p.agent.working && !!p.agent.roam;
+// 手が空いているときに、デスクを選ぶ割合と休む割合（マスター指定 2026-12-08: 8 割はメールの机、2 割でコーヒーかソファ）
+const DESK_WEIGHT = 8, BREAK_WEIGHT = 2;
 
 function placeAt(p, spot) {
   const c = p.c;
@@ -1277,96 +1240,51 @@ function placeAt(p, spot) {
       c.root.position.set(SOFA.seats[spot.seat], SOFA.seatY + c.sitDy, SOFA.seatZ); c.root.rotation.y = Math.PI;
     }
   } else {
-    poseStand(c); const n = spot.pos ?? NODES[spot.node]; c.root.position.set(n.x, 0, n.z);
-    if (spot.kind === 'coffee') c.root.rotation.y = 0;                                    // カウンターを向く
-    else if (spot.kind === 'board') { c.root.rotation.y = 0; c.head.rotation.x = BOARD_HEAD; }   // ホワイトボードを見上げる
-    else if (spot.kind === 'book') {                                                     // 本棚を向き、本を開いて読む
-      c.root.rotation.y = Math.PI / 2; c.arms.forEach((a) => (a.rotation.x = BOOK_ARM)); c.head.rotation.x = BOOK_HEAD;
-    }
-    else if (spot.kind === 'chat') {
-      // 向き合う。人どうしで 1.5 マス空け、動物は顔が前に出ているので、さらに外へ下がる（マスター指摘 2026-11-28: 近すぎた）
-      c.root.rotation.y = Math.atan2(spot.dir.x, spot.dir.z);
-      if (c.kind === 'quad') c.root.position.addScaledVector(spot.dir, CHAT_QUAD_BACK);
-    }
+    poseStand(c); const n = NODES[spot.node]; c.root.position.set(n.x, 0, n.z);
+    if (spot.kind === 'coffee') c.root.rotation.y = 0;   // カウンターを向く
   }
   p.place = spot.kind; p.at = spot.node; p.spot = spot; p.walk = null; refreshFurniture();
 }
-// [spot] へ歩く。[via] を順に通ってから向かう（散歩）。歩いている途中なら、来た点へ戻ってから道を選び直す
-function goTo(p, spot, via = []) {
+// [spot] へ歩く。歩いている途中なら、来た点へ戻ってから道を選び直す
+function goTo(p, spot) {
   const points = [], nodes = [];
-  let origin, leaving = null;   // 出ていく談笑の場所
+  let origin;
   if (p.walk) {
     const w = p.walk;
     origin = w.nodes[w.i - 1] ?? w.nodes[w.i];
-    if (w.target.pos && origin === w.target.node) leaving = w.target;
     points.push(p.c.root.position.clone().setY(0)); nodes.push(null);
     points.push(NODES[origin].clone()); nodes.push(origin);
   } else {
     origin = p.at;
-    const offNode = !!p.spot?.pos;   // 談笑の立ち位置は点の上ではない
-    if (offNode) leaving = p.spot;
-    if (origin === spot.node && !via.length && !offNode && !spot.pos) { placeAt(p, spot); return arrived(p); }
-    const here = p.c.root.position.clone().setY(0);
-    poseStand(p.c);
-    if (offNode) { p.c.root.position.copy(here); points.push(here); nodes.push(null); }
-    else p.c.root.position.copy(NODES[origin]);
+    if (origin === spot.node) { placeAt(p, spot); return arrived(p); }
+    poseStand(p.c); p.c.root.position.copy(NODES[origin]);
     points.push(NODES[origin].clone()); nodes.push(origin);
   }
-  let from = origin;
-  for (const stop of [...via, spot.node]) {
-    for (const n of pathBetween(from, stop)) { points.push(NODES[n].clone()); nodes.push(n); }
-    from = stop;
-  }
-  // 談笑の場所の出入りは、真ん中ではなく脇を通る（真ん中を通ると、先に立っている相手を突き抜けることがある）
-  if (leaving && points.length > 2) points[1] = chatSide(leaving, points[2]);
-  if (spot.pos) {
-    const k = points.length - 1;
-    if (k >= 1) points[k] = chatSide(spot, points[k - 1]);
-    points.push(spot.pos.clone()); nodes.push(spot.node);
-  }
+  for (const n of pathBetween(origin, spot.node)) { points.push(NODES[n].clone()); nodes.push(n); }
   if (points.length < 2) { placeAt(p, spot); return arrived(p); }
   // 同じ道を同時に歩いても重ならないよう、人ごとに少し横にずれた所を歩く（最後の点は席そのもの）
   const lane = LANES[p.slot % LANES.length];
   for (let k = 1; k < points.length - 1; k++) { points[k].x += lane[0]; points[k].z += lane[1]; }
-  p.walk = { points, nodes, i: 1, target: spot, phase: p.walk?.phase ?? 0, speed: spot.kind === 'desk' ? WALK_SPEED : STROLL_SPEED };
+  // 仕事に向かうときだけ速く歩く（マスター指定 2026-11-28）
+  const speed = spot.kind === 'desk' && p.agent.working ? WALK_SPEED : STROLL_SPEED;
+  p.walk = { points, nodes, i: 1, target: spot, phase: p.walk?.phase ?? 0, speed };
   p.place = 'walking'; refreshFurniture();
 }
-// 着いたとき: 過ごす時間を決める
+// 着いたとき: 過ごす時間を決める（どれも 最短 〜 最短 + 10 秒まで。マスター指定 2026-11-29）
 function arrived(p) {
   const kind = p.place;
-  if (p.agent.working) { p.until = Infinity; return; }
-  // 過ごす時間は、どれも 最短 〜 最短 + 10 秒まで（マスター指定 2026-11-29: 長さのばらつきが大きすぎた）
-  if (kind === 'bed') p.until = simT + bedTime();
+  if (p.agent.working || kind === 'bed') { p.until = Infinity; return; }   // 仕事中はデスクに、寝ている人は未読が来るまでベッドに
+  if (kind === 'desk') p.until = simT + rand(40, 50);
   else if (kind === 'sofa') p.until = simT + rand(30, 40);
   else if (kind === 'coffee') p.until = simT + rand(5, 8);
-  else if (kind === 'book') p.until = simT + rand(15, 25);
-  else if (kind === 'board') p.until = simT + rand(10, 20);
-  else if (kind === 'chat') {
-    const q = p.chat && people.get(p.chat.partner);
-    if (q && q.place === 'chat') {
-      const end = simT + rand(15, 25); p.until = end; q.until = end;
-      const seed = Math.floor(Math.random() * 1e6);   // 2 人で同じ番の区切りを使う
-      p.chat.since = q.chat.since = simT; p.chat.seed = q.chat.seed = seed;
-    }
-    else p.until = simT + (p.chat ? 25 : rand(3, 6));   // 相手を待つ（来なければ次へ）
-  } else p.until = simT + rand(4, 10);   // 散歩のあと、少し立ち止まる
+  else p.until = simT;
 }
 function walkingTo(p, kind) { return !!p.walk && p.walk.target.kind === kind; }
-// 席を空ける。談笑の相手は、相手も次へ移らせる
+// 席を空ける
 function release(p) {
   const id = p.agent.id;
   held.sofa = held.sofa.map((v) => (v === id ? null : v));
   held.coffee = held.coffee.map((v) => (v === id ? null : v));
-  held.book = held.book.map((v) => (v === id ? null : v));
-  held.board = held.board.map((v) => (v === id ? null : v));
-  held.chat = held.chat.map((pair) => {
-    if (!pair || !pair.includes(id)) return pair;
-    const q = people.get(pair.find((v) => v !== id));
-    // 相手は少し見送ってから次へ移る（2 人同時に歩き出すと重なって見える。マスター指摘 2026-11-28）
-    if (q) { q.chat = null; q.until = simT + (q.place === 'chat' ? rand(2.5, 6) : 0); }
-    return null;
-  });
-  p.chat = null;
 }
 function weighted(options) {
   let sum = 0; for (const [, w] of options) sum += w;
@@ -1374,52 +1292,36 @@ function weighted(options) {
   for (const [k, w] of options) { if ((r -= w) < 0) return k; }
   return options[options.length - 1][0];
 }
-// 手が空いている人の次の過ごし方を選ぶ
+// 未読があって手が空いている人の次の過ごし方を選ぶ: デスク 8 割、休む（コーヒー・ソファ）2 割。休むのは直前と同じものを選ばない
 function chooseNext(p) {
   const was = p.place;
   release(p);
-  p.mug = was === 'coffee';   // コーヒーを入れたら、次の過ごし方のあいだカップを持っている
-  const human = p.c.kind === 'human';
+  p.mug = was === 'coffee';   // コーヒーを入れたら、次の過ごし方のあいだカップを持っている（デスクでは机に置く）
   const free = (list) => { const k = list.flatMap((v, i) => (v === null ? [i] : [])); return k.length ? k[Math.floor(Math.random() * k.length)] : -1; };
-  const freeSofa = free(held.sofa), freeCoffee = free(held.coffee), freeChat = free(held.chat), freeBook = free(held.book), freeBoard = free(held.board);
-  const partners = freeChat < 0 ? [] : [...people.values()].filter((q) => q !== p && !q.agent.working && !q.walk && q.place !== 'chat' && q.place !== 'desk');
-  const options = [['bed', isDaytime() ? 1.5 : 3], ['stroll', 2]];
-  if (freeSofa >= 0) options.push(['sofa', 2]);
-  if (human && freeCoffee >= 0 && !p.mug) options.push(['coffee', 2]);
-  if (partners.length) options.push(['chat', 2]);
-  if (human && freeBook >= 0 && !p.mug) options.push(['book', 2]);   // 本は両手で持つので、カップを持っていないときだけ
-  if (freeBoard >= 0) options.push(['board', 2]);
-  const pick = weighted(options.filter(([k]) => k !== was || k === 'stroll'));
-  if (pick === 'bed') goTo(p, spotBed(p.slot));
-  else if (pick === 'sofa') { held.sofa[freeSofa] = p.agent.id; goTo(p, spotSofa(freeSofa)); }
+  const freeSofa = free(held.sofa), freeCoffee = free(held.coffee);
+  const breaks = [];
+  if (freeSofa >= 0 && was !== 'sofa') breaks.push('sofa');
+  if (p.c.kind === 'human' && freeCoffee >= 0 && was !== 'coffee' && !p.mug) breaks.push('coffee');
+  const pick = weighted([['desk', DESK_WEIGHT], ...breaks.map((k) => [k, BREAK_WEIGHT / breaks.length])]);
+  if (pick === 'sofa') { held.sofa[freeSofa] = p.agent.id; goTo(p, spotSofa(freeSofa)); }
   else if (pick === 'coffee') { held.coffee[freeCoffee] = p.agent.id; goTo(p, spotCoffee(freeCoffee)); }
-  else if (pick === 'book') { held.book[freeBook] = p.agent.id; goTo(p, spotBook()); }
-  else if (pick === 'board') { held.board[freeBoard] = p.agent.id; goTo(p, spotBoard(freeBoard)); }
-  else if (pick === 'chat') {
-    const q = partners[Math.floor(Math.random() * partners.length)];
-    release(q); q.mug = q.place === 'coffee';
-    held.chat[freeChat] = [p.agent.id, q.agent.id];
-    p.chat = { partner: q.agent.id }; q.chat = { partner: p.agent.id };
-    const dir = chatAxis(freeChat), half = rand(CHAT_HALF_MIN, CHAT_HALF);   // 向きと間合いは、談笑のたびに決める
-    goTo(p, spotChat(freeChat, 0, dir, half)); goTo(q, spotChat(freeChat, 1, dir.clone().negate(), half));
-    // 誘われた方は、少し遅れて歩き出す（同じ所から同じ速さで出て、重なって見えないように。マスター指摘 2026-11-28）
-    if (q.walk) q.walk.wait = rand(1.2, 2.8);
-  } else {
-    // 通る所を 1 つ選び、ほかの人が立ち止まっていない所で立ち止まる
-    // 談笑している 2 人のあいだは通らない
-    const chatting = new Set(held.chat.flatMap((v, i) => (v ? [CHAT_SPOTS[i]] : [])));
-    const pool = STROLL.filter((n) => n !== p.at && !chatting.has(n));
-    const a = pool[Math.floor(Math.random() * pool.length)];
-    const taken = new Set([...people.values()].filter((q) => q !== p).map((q) => (q.walk ? q.walk.target.node : q.at)));
-    const ends = STROLL_END.filter((n) => n !== a && n !== p.at && !taken.has(n));
-    const b = ends.length ? ends[Math.floor(Math.random() * ends.length)] : a;
-    goTo(p, spotStand(b), b === a ? [] : [a]);
-  }
+  else if (was === 'desk') arrived(p);   // 続けてデスク: 座ったまま
+  else goTo(p, spotDesk(p.slot));
 }
 function refreshFurniture() {
-  desks.forEach((d) => (d.on = false)); beds.forEach((b) => (b.used = false));
-  for (const p of people.values()) { if (p.place === 'desk') desks[p.slot].on = true; if (p.place === 'bed') beds[p.slot].used = true; }
-  desks.forEach((d) => { d.screens.forEach(s=>s.visible=d.on); d.glow.intensity = d.on && theme.night ? d.glow.userData.on : 0; });
+  desks.forEach((d) => { d.on = false; d.mode = 'code'; }); beds.forEach((b) => (b.used = false));
+  for (const p of people.values()) {
+    if (p.place === 'desk') { const d = desks[p.slot]; d.on = true; d.mode = p.agent.working ? 'code' : 'mail'; }
+    if (p.place === 'bed') beds[p.slot].used = true;
+  }
+  desks.forEach((d) => {
+    d.screens.forEach((s, k) => {
+      s.visible = d.on;
+      const map = d.art[d.mode][k];
+      if (s.material.map !== map) { s.material.map = map; s.material.needsUpdate = true; }
+    });
+    d.glow.intensity = d.on && theme.night ? d.glow.userData.on : 0;
+  });
   beds.forEach((b) => { b.blanket.position.y = b.used ? 0.7 : 0.49; b.blanket.scale.y = b.used ? 0.12 : 0.06; });
   invalidate();
 }
@@ -1432,18 +1334,25 @@ function setAgents(all) {
     const preset = (Number.isInteger(agent.preset) ? agent.preset : defaultPreset(agent.id)) % PRESETS.length;
     let p = people.get(agent.id);
     if (p && p.c.presetIndex !== preset) { release(p); disposeCharacter(p.c); people.delete(agent.id); p = null; }
-    if (!p) { p = { c: makeCharacter(preset), agent, slot: index, place: null, walk: null, at: null, until: 0, chat: null, mug: false }; people.set(agent.id, p); }
+    if (!p) { p = { c: makeCharacter(preset), agent, slot: index, place: null, walk: null, at: null, until: 0, mug: false }; people.set(agent.id, p); }
     const slotChanged = p.slot !== index;
     p.agent = agent; p.slot = index;
     const working = !!agent.working;
     if (firstSet || reduced || p.place === null || slotChanged) {
-      // 開いた最初・動きを止める設定・並びが変わった: 歩かずに置く（手が空いていれば寝ている）
+      // 開いた最初・動きを止める設定・並びが変わった: 歩かずに置く（仕事中・未読ありはデスク、それ以外はベッド）
       release(p); p.mug = false;
-      placeAt(p, working ? spotDesk(index) : spotBed(index));
-      p.until = working ? Infinity : simT + bedTime();
+      placeAt(p, working || roaming(p) ? spotDesk(index) : spotBed(index));
+      arrived(p);
     } else if (working) {
-      if (p.place !== 'desk' && !walkingTo(p, 'desk')) { release(p); p.mug = false; goTo(p, spotDesk(index)); }
-    } else if (p.place === 'desk' || walkingTo(p, 'desk')) chooseNext(p);
+      if (p.place === 'desk') p.until = Infinity;
+      else if (!walkingTo(p, 'desk')) { release(p); p.mug = false; goTo(p, spotDesk(index)); }
+    } else if (roaming(p)) {
+      if (p.place === 'bed' || walkingTo(p, 'bed')) chooseNext(p);          // 未読が来た: 起きる
+      else if (p.place === 'desk' && p.until === Infinity) arrived(p);      // 仕事が終わった: そのままメールの机へ
+    } else if (p.place !== 'bed' && !walkingTo(p, 'bed')) {
+      // 未読が無くなった・仕事が終わった: ベッドへ戻って寝る
+      release(p); p.mug = false; goTo(p, spotBed(index));
+    }
   });
   for (const [id, p] of people) if (!seen.has(id)) { release(p); disposeCharacter(p.c); people.delete(id); }
   firstSet = false; refreshFurniture();
@@ -1464,19 +1373,6 @@ function setTheme({ dark = false, accent } = {}) {
 // 毎コマ
 // ============================================================
 const tmp = new THREE.Vector3();
-// 談笑の話す番（マスター指定 2026-11-28: A と B が交互に話すように見せる）。2 人がそろってからの時間を、長さの違う番に区切り、
-// 偶数番は手前側（side 0）、奇数番は向こう側が話す。番の切り替えの前後は少し間を空ける（どちらも吹き出しを出さない）
-const TALK_GAP = 0.45;   // 番と番のあいだの間（秒）
-function talkTurn(k, seed) { const r = rng(seed * 131 + k * 17)(); return 1.6 + r * 1.8; }   // 1 番の長さ（1.6〜3.4 秒）
-function isSpeaking(p) {
-  if (p.place !== 'chat' || !p.chat || p.chat.since === undefined) return false;
-  const q = people.get(p.chat.partner);
-  if (!q || q.place !== 'chat') return false;
-  let left = simT - p.chat.since, k = 0;
-  while (left > talkTurn(k, p.chat.seed)) { left -= talkTurn(k, p.chat.seed); k++; if (k > 1000) break; }
-  if (left < TALK_GAP) return false;
-  return k % 2 === (p.spot.side ?? 0);
-}
 function update(dt, t) {
   simT += dt;
   for (const p of people.values()) {
@@ -1501,30 +1397,23 @@ function update(dt, t) {
         c.root.position.y = Math.abs(Math.sin(w.phase)) * 0.04;
       }
     } else if (!reduced && p.place === 'desk') {
-      const k = t * 14 + p.slot;
-      c.arms[0].rotation.x = c.typeBase + Math.sin(k) * 0.12; c.arms[1].rotation.x = c.typeBase + Math.sin(k + 1.7) * 0.12;
-      c.head.rotation.y = Math.sin(t * 0.7 + p.slot) * 0.12;
+      // 仕事中は速く打つ。メール・文章は、読む間を挟みながらゆっくり打つ
+      const mail = !p.agent.working, k = t * (mail ? 8 : 14) + p.slot;
+      const typing = mail ? Math.max(0, Math.sin(t * 0.5 + p.slot * 1.9)) > 0.2 : true;
+      const a = typing ? 0.12 : 0;
+      c.arms[0].rotation.x = c.typeBase + Math.sin(k) * a; c.arms[1].rotation.x = c.typeBase + Math.sin(k + 1.7) * a;
+      c.head.rotation.y = Math.sin(t * (mail ? 0.35 : 0.7) + p.slot) * (mail ? 0.2 : 0.12);
     } else if (!reduced && p.place === 'bed') {
       c.body.scale.y = 1 + Math.sin(t * 2 + p.slot) * 0.015;
-    } else if (!reduced && p.place === 'book') {
-      c.head.rotation.y = Math.sin(t * 0.8 + p.slot) * 0.08;   // 行を追う
-      c.arms[0].rotation.x = BOOK_ARM + Math.max(0, Math.sin(t * 0.9 + p.slot) - 0.9) * 4;   // ときどきページをめくる
-    } else if (!reduced && p.place === 'board') {
-      c.head.rotation.y = Math.sin(t * 0.45 + p.slot * 1.7) * 0.3;   // ボードの端から端へ目を走らせる
     } else if (!reduced && p.place === 'coffee') {
       c.arms[1].rotation.x = 1.1 + Math.sin(t * 3 + p.slot) * 0.08;   // コーヒーメーカーに手を伸ばす
-    } else if (!reduced && (p.place === 'sofa' || p.place === 'stand')) {
+    } else if (!reduced && p.place === 'sofa') {
       c.head.rotation.y = Math.sin(t * 0.5 + p.slot * 1.3) * 0.35;   // ぼんやり辺りを見回す
       if (p.mug && c.kind === 'human') c.arms[1].rotation.x = MUG_ARM + Math.max(0, Math.sin(t * 0.6 + p.slot)) * 0.5;   // ときどき飲む
-    } else if (!reduced && p.place === 'chat') {
-      const speaking = isSpeaking(p);
-      c.head.rotation.x = speaking ? Math.sin(t * 9) * 0.06 : 0;
-      if (c.kind === 'human' && !p.mug) c.arms[0].rotation.x = speaking ? 0.5 + Math.sin(t * 4) * 0.2 : 0;
     }
     // 手が空いている人は、過ごす時間が過ぎたら次へ
     if (!reduced && !p.walk && !p.agent.working && simT >= p.until) chooseNext(p);
-    if (c.mug) c.mug.visible = !!p.mug && (p.walk !== null || p.place === 'sofa' || p.place === 'stand' || p.place === 'chat' || p.place === 'board');
-    if (c.book) c.book.visible = p.place === 'book';
+    if (c.mug) c.mug.visible = !!p.mug && (p.walk !== null || p.place === 'sofa');
     c.head.getWorldPosition(tmp);
     const sleeping = p.place === 'bed';
     c.zzz.visible = sleeping;
@@ -1533,10 +1422,6 @@ function update(dt, t) {
       c.zzz.position.set(tmp.x + 0.4, tmp.y + 0.5 + cyc * 0.45, tmp.z);
       c.zzz.material.opacity = reduced ? 1 : Math.min(1, (1 - cyc) * 1.6);
     }
-    // 談笑: 話している方の頭の上に吹き出し
-    const talking = !reduced && isSpeaking(p);
-    c.talk.visible = talking;
-    if (talking) c.talk.position.set(tmp.x + 0.3, tmp.y + 0.55, tmp.z);
     updateGrawlix(c, p.place === 'desk' && !!p.agent.busy, tmp, t, p.slot);
   }
 }
@@ -1736,20 +1621,26 @@ const embed = params.has('embed') || params.has('portraits');
 document.body.classList.toggle('embed', embed);
 const NAMES = ['Moonshot', 'Wordsmith', 'CJ', 'Scout'];
 let demo = [
-  { id: 'a1', name: 'Moonshot', working: true, busy: true },
-  { id: 'a2', name: 'Wordsmith', working: false, busy: false },
-  { id: 'a3', name: 'CJ', working: true, busy: false },
-  { id: 'a4', name: 'Scout', working: false, busy: false },
+  { id: 'a1', name: 'Moonshot', working: true, busy: true, roam: false },
+  { id: 'a2', name: 'Wordsmith', working: false, busy: false, roam: true },
+  { id: 'a3', name: 'CJ', working: true, busy: false, roam: false },
+  { id: 'a4', name: 'Scout', working: false, busy: false, roam: false },
 ];
 function renderPanel() {
   const root = document.getElementById('agents'); root.innerHTML = '';
   demo.forEach((a) => {
     const row = document.createElement('div'); row.className = 'row';
     const name = document.createElement('span'); name.className = 'name'; name.textContent = a.name;
-    // 睡眠 → 作業中（動いている）→ デスクで待機（終わって 20 秒）→ 睡眠
-    const label = a.busy ? '作業中' : a.working ? 'デスクで待機' : '睡眠';
+    // 睡眠 → 作業中（動いている）→ デスクで待機（終わって 20 秒）→ 未読あり（動き回る）→ 睡眠
+    const label = a.busy ? '作業中' : a.working ? 'デスクで待機' : a.roam ? '未読あり' : '睡眠';
     const state = document.createElement('button'); state.textContent = label; state.className = a.working ? 'on' : '';
-    state.onclick = () => { if (a.busy) a.busy = false; else if (a.working) a.working = false; else { a.working = true; a.busy = true; } push(); };
+    state.onclick = () => {
+      if (a.busy) a.busy = false;
+      else if (a.working) { a.working = false; a.roam = true; }
+      else if (a.roam) a.roam = false;
+      else { a.working = true; a.busy = true; }
+      push();
+    };
     const sel = document.createElement('select');
     PRESETS.forEach((_, k) => { const o = document.createElement('option'); o.value = k; o.textContent = `キャラ ${k + 1}`; sel.append(o); });
     sel.value = String((Number.isInteger(a.preset) ? a.preset : defaultPreset(a.id)) % PRESETS.length);
@@ -1758,7 +1649,7 @@ function renderPanel() {
   });
 }
 function push() { setAgents(demo.map((a) => ({ ...a }))); renderPanel(); }
-document.getElementById('add').onclick = () => { const n = demo.length; if (n >= SEATS) return; demo.push({ id: `a${n + 1}`, name: NAMES[n], working: false, busy: false }); push(); };
+document.getElementById('add').onclick = () => { const n = demo.length; if (n >= SEATS) return; demo.push({ id: `a${n + 1}`, name: NAMES[n], working: false, busy: false, roam: false }); push(); };
 document.getElementById('remove').onclick = () => { demo.pop(); push(); };
 const sysDark = matchMedia('(prefers-color-scheme: dark)');
 document.getElementById('dark').onchange = (e) => setTheme({ dark: e.target.checked });
@@ -1773,7 +1664,7 @@ document.getElementById('dark').checked = sysDark.matches;
 layout();
 if (!embed) { push(); }
 // 試作の確かめ用（?debug のときだけ。アプリの埋め込みでは使わない）
-if (params.has('debug')) window.__officeDebug = { people, held, skip(sec) { simT += sec; }, get simT() { return simT; } };
+if (params.has('debug')) window.__officeDebug = { people, held, desks, choose: chooseNext, skip(sec) { simT += sec; }, get simT() { return simT; } };
 // 描画回数の計測は試作の画面だけ（アプリの中では動かさない。CJ レビュー 2026-11-28）
 if (!embed) setInterval(() => { const el = document.getElementById('fpsV'); if (el) el.textContent = `${fpsCount} fps`; fpsCount = 0; }, 1000);
 invalidate();

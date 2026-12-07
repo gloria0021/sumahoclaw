@@ -324,17 +324,17 @@ fun bodyContainerColor(): Color {
 }
 
 /**
- * 会話の画面の背景。応答の吹き出しと入れ替えて、一段沈めた `surfaceContainerHigh` にする（試し。マスター指定 2026-12-07。以前は `surface`）。
- * 上端のフェードとサイドパネルのもやも、この色で溶かす。
+ * 会話の画面の背景（`surface`）。上端のフェードとサイドパネルのもやも、この色で溶かす。
+ * 応答の吹き出しと入れ替えて試し、また入れ替えて戻した（マスター指定 2026-12-07）。
  */
 @Composable
 @ReadOnlyComposable
-fun chatBackgroundColor(): Color = MaterialTheme.colorScheme.surfaceContainerHigh
+fun chatBackgroundColor(): Color = MaterialTheme.colorScheme.surface
 
-/** 応答の吹き出しの面。会話の背景と入れ替えて `surface`（試し。マスター指定 2026-12-07。以前は `surfaceContainerHigh`）。 */
+/** 応答の吹き出しの面（`surfaceContainerHigh`。会話の背景と入れ替えて戻した。マスター指定 2026-12-07）。 */
 @Composable
 @ReadOnlyComposable
-fun assistantBubbleColor(): Color = MaterialTheme.colorScheme.surface
+fun assistantBubbleColor(): Color = MaterialTheme.colorScheme.surfaceContainerHigh
 
 /** シートの中で読む・書く部分の面（AGENTS.md 2.5）。 */
 @Composable

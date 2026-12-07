@@ -14,6 +14,8 @@ object Spacing {
 
 /** 余白以外の決まった寸法。 */
 object Dimens {
+    /** 応答の吹き出しの右上の角の丸み（M3 の 32dp に 8dp 足す。マスター指定 2026-12-07）。 */
+    val assistantBubbleTopEndCorner = 40.dp
     val minTouchTarget = 48.dp
     /** M3 の 2 行の一覧の最低の高さ。 */
     val listItemTwoLine = 64.dp

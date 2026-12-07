@@ -57,7 +57,6 @@ import coil3.compose.AsyncImage
 import com.mikepenz.markdown.m3.Markdown
 import com.mikepenz.markdown.m3.markdownColor
 import jp.miyavi.android.sumahoclaw.R
-import jp.miyavi.android.sumahoclaw.core.data.Agent
 import jp.miyavi.android.sumahoclaw.core.data.ChatMessage
 import jp.miyavi.android.sumahoclaw.core.data.MessagePart
 import jp.miyavi.android.sumahoclaw.core.data.ModelChange
@@ -73,7 +72,6 @@ import jp.miyavi.android.sumahoclaw.core.designsystem.bodyTextStyle
 import jp.miyavi.android.sumahoclaw.core.designsystem.codeTextStyle
 import jp.miyavi.android.sumahoclaw.core.designsystem.expandEnter
 import jp.miyavi.android.sumahoclaw.core.designsystem.shrinkExit
-import jp.miyavi.android.sumahoclaw.feature.chat.AgentAvatar
 
 /** 利用者のメッセージ。右寄せの角丸の面（本文の下地の色。影なし。AGENTS.md 2.5）。 */
 @Composable
@@ -105,7 +103,7 @@ fun UserMessage(
                 Surface(
                     color = accent.container,
                     contentColor = accent.content,
-                    shape = MaterialTheme.shapes.large,
+                    shape = MessageBubbleShape,
                 ) {
                     // Markdown の部品は横幅いっぱいに広がるので、利用者の文は素の文字で描く
                     SelectionContainer {
@@ -150,13 +148,12 @@ fun UserMessage(
     }
 }
 
-/** エージェントの応答。全幅の素の文字（Markdown）。下に操作行。 */
+/** エージェントの応答。角丸の吹き出し（本文の下地の色）に Markdown を載せる。上に見出し、下に操作行。 */
 @Composable
 fun AssistantMessage(
     message: ChatMessage,
     /** 本文の解析結果（Text の部分と同じ順）。無ければその場で解析する。 */
     markdown: List<com.mikepenz.markdown.model.State> = emptyList(),
-    agent: Agent?,
     /** この応答の前に続いたツールの実行（応答の見出しの行にまとめて出す）。 */
     precedingTools: List<MessagePart.ToolCall> = emptyList(),
     timeLabel: String?,
@@ -171,10 +168,8 @@ fun AssistantMessage(
     var toolsOpen by rememberSaveable(message.id) { mutableStateOf(false) }
     androidx.compose.runtime.CompositionLocalProvider(jp.miyavi.android.sumahoclaw.core.data.LocalMessageScope provides message.id) {
     ReplyLayout(
-        agent,
-        showAvatar = message.role == ChatMessage.Role.ASSISTANT,
         modifier,
-        // アイコンの横: 回答にかかった時間とツールの実行の開閉
+        // 吹き出しの上: 回答にかかった時間とツールの実行の開閉
         header = if (elapsedMs != null || tools.isNotEmpty()) ({
             elapsedMs?.let { ElapsedLabel(it) }
             if (tools.isNotEmpty()) ToolToggle(tools, toolsOpen) { toolsOpen = !toolsOpen }
@@ -185,6 +180,9 @@ fun AssistantMessage(
         // 続いて並ぶ画像は 1 行にまとめる（複数なら横にスクロール）。全画面ではメッセージの画像すべてを横にめくれる
         val allImages = remember(message.parts) { message.parts.filterIsInstance<MessagePart.Image>() }
         val blocks = remember(message.parts) { groupImageRuns(message.parts) }
+        // ツールの実行だけのメッセージでは、空の吹き出しを出さない
+        val hasBody = remember(blocks) { blocks.any { !(it is PartBlock.Single && it.part is MessagePart.ToolCall) } }
+        if (hasBody || message.truncated && onShowFull != null) ReplyBubble {
         blocks.forEach { block ->
             when (block) {
                 is PartBlock.Images -> MessageImages(block.images, { gallery ->
@@ -208,6 +206,7 @@ fun AssistantMessage(
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.heightIn(min = Dimens.compactTouchTarget).clickable(onClick = onShowFull).padding(vertical = Spacing.xs),
             )
+        }
         }
         val text = message.text
         if (timeLabel != null || text.isNotBlank()) {
@@ -344,7 +343,6 @@ fun SystemNoticeDivider(
 @Composable
 fun LiveAssistantMessage(
     text: String,
-    agent: Agent?,
     running: Boolean,
     startedAt: Long?,
     reportedOutputTokens: Long?,
@@ -353,10 +351,7 @@ fun LiveAssistantMessage(
     compacting: Boolean = false,
 ) {
     ReplyLayout(
-        agent,
-        showAvatar = true,
         modifier,
-        avatarBusy = running,
         header = {
             if (running) ThinkingIndicator(
                 startedAt,
@@ -371,46 +366,51 @@ fun LiveAssistantMessage(
         val reveal = rememberStreamingReveal(text.length)
         val blank = text.isBlank()
         LaunchedEffect(blank) { if (blank) reveal.floatValue = 0f }
-        if (!blank) StreamingText(text, style = bodyTextStyle(), revealed = reveal)
+        if (!blank) ReplyBubble { StreamingText(text, style = bodyTextStyle(), revealed = reveal) }
     }
 }
 
-/** 応答の横のアバターを押したときに、そのエージェントの設定を開く（spec 004 FR-002）。会話の画面が渡す。 */
-val LocalOpenAgentSettings = androidx.compose.runtime.staticCompositionLocalOf<((String) -> Unit)?> { null }
-
 /**
- * エージェントの応答の外枠。1 行目にキャラクターのアイコンと、その横の見出し（回答時間・ツールの開閉）。
- * 本文はアイコンの下の行から横幅いっぱいに出す。
+ * エージェントの応答の外枠。1 行目に見出し（回答時間・ツールの開閉・考え中）、その下に中身（吹き出し・操作行）。
+ * 顔は会話の中に出さず、右上のピルに出す（マスター指定 2026-12-07）。
  */
 @Composable
 private fun ReplyLayout(
-    agent: Agent?,
-    showAvatar: Boolean,
     modifier: Modifier,
-    avatarBusy: Boolean = false,
     header: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
-        if (showAvatar || header != null) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
-                if (showAvatar) {
-                    val open = LocalOpenAgentSettings.current
-                    val openLabel = androidx.compose.ui.res.stringResource(jp.miyavi.android.sumahoclaw.R.string.agent_settings_open_cd)
-                    Box(
-                        if (open != null && agent != null) {
-                            Modifier.clip(androidx.compose.foundation.shape.CircleShape).clickable(onClickLabel = openLabel) { open(agent.id) }
-                        } else Modifier,
-                    ) {
-                        AgentAvatar(agent, label = agent?.name, size = Dimens.avatarLarge, busy = avatarBusy)
-                    }
-                }
-                if (header != null) Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs / 2)) { header() }
-            }
-        }
+        if (header != null) Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs / 2)) { header() }
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) { content() }
     }
 }
+
+/**
+ * 応答の本文の吹き出し。本文の下地の色の角丸の面（影なし。AGENTS.md 2.2・2.5）。左に寄せ、右に [ASSISTANT_BUBBLE_END_INSET]
+ * だけ空けて利用者の吹き出しと見分ける（Muse と同じ仕切り方。マスター指定 2026-12-07）。
+ */
+@Composable
+private fun ReplyBubble(content: @Composable ColumnScope.() -> Unit) {
+    Surface(
+        color = bodyContainerColor(),
+        shape = MessageBubbleShape,
+        modifier = Modifier.fillMaxWidth().padding(end = ASSISTANT_BUBBLE_END_INSET),
+    ) {
+        Column(
+            Modifier.padding(horizontal = Spacing.m, vertical = Spacing.s),
+            verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+        ) { content() }
+    }
+}
+
+/** 応答の吹き出しの右の空き。 */
+private val ASSISTANT_BUBBLE_END_INSET = Spacing.xl
+
+/** 吹き出しの角（利用者・エージェントで共通）。 */
+internal val MessageBubbleShape: androidx.compose.ui.graphics.Shape
+    @OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+    @Composable get() = MaterialTheme.shapes.largeIncreased
 
 /** 回答にかかった時間。 */
 @Composable

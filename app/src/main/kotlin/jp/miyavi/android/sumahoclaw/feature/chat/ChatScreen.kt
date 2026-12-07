@@ -857,7 +857,6 @@ fun ChatContent(
                     CompositionLocalProvider(
                         LocalUriHandler provides uriHandler,
                         jp.miyavi.android.sumahoclaw.feature.chat.message.LocalLinkActions provides linkActions,
-                        jp.miyavi.android.sumahoclaw.feature.chat.message.LocalOpenAgentSettings provides navigation.openAgentSettings,
                     ) {
                         // 文字を選んだときのメニューの「プロンプトに入力」（このアプリの中だけ）
                         jp.miyavi.android.sumahoclaw.feature.chat.message.PromptFromSelection(
@@ -1076,6 +1075,8 @@ private fun SessionTitleBar(
         // サイドパネルは左端からのスワイプで開く（≡ は置かない。マスター指定 2026-11-23）
         val key = state.currentSessionKey
         val agentId = state.selectedAgentId
+        val pillAgent = state.currentSession?.agentId?.let { id -> state.agents.agents.firstOrNull { it.id == id } }
+            ?: state.selectedAgent
         val menuLabel = stringResource(R.string.session_more_cd)
         GlassPill(hazeState = hazeState, contentPadding = PaddingValues(0.dp)) {
             SessionMoreMenu(
@@ -1098,13 +1099,12 @@ private fun SessionTitleBar(
                             .padding(start = Spacing.s, end = Spacing.l, top = Spacing.xs, bottom = Spacing.xs),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Image(
-                            painter = painterResource(R.drawable.launcher_mascot_foreground),
-                            contentDescription = null,
-                            modifier = Modifier.size(Dimens.sidebarAppIcon).graphicsLayer {
-                                scaleX = jp.miyavi.android.sumahoclaw.feature.chat.sidebar.LauncherForegroundViewportScale
-                                scaleY = jp.miyavi.android.sumahoclaw.feature.chat.sidebar.LauncherForegroundViewportScale
-                            },
+                        // 会話の相手のエージェントの顔（マスター指定 2026-12-07。以前はアプリのマスコット）。
+                        // 会話の中の顔は外したので、作業中のアメーバはここに出す
+                        AgentAvatar(
+                            agent = pillAgent,
+                            size = Dimens.sidebarAppIcon,
+                            busy = state.chat?.running == true,
                         )
                         // 2 段: 上に「SumahoClaw」、下にセッション名（1 段小さい字。マスター指定 2026-12-01）
                         PillTitle(
@@ -1339,8 +1339,6 @@ private fun MessageList(
     // 透かす元は会話の中身だけ（高速スクロールの吹き出しは透かす側なので、元に含めない）
     val sourceModifier = modifier.hazeSource(hazeState)
     val chat = state.chat
-    val agent = state.currentSession?.agentId?.let { id -> state.agents.agents.firstOrNull { it.id == id } }
-        ?: state.selectedAgent
     // 行のまとめは ViewModel でメインスレッドの外で作る（変わっていない行は前と同じインスタンス）
     val rows = state.rows
     // 新しい順に並べる。作り直すと項目の中身の関数が毎回変わり、表示済みの行まで組み直すので覚えておく
@@ -1452,7 +1450,6 @@ private fun MessageList(
                     } else if (chat.running || liveText.isNotBlank()) {
                         LiveAssistantMessage(
                             text = liveText,
-                            agent = agent,
                             running = chat.running,
                             startedAt = chat.runStartedAt,
                             reportedOutputTokens = chat.reportedOutputTokens,
@@ -1494,7 +1491,6 @@ private fun MessageList(
                     ChatMessage.Role.ASSISTANT, ChatMessage.Role.SYSTEM -> AssistantMessage(
                         message = message,
                         markdown = item.markdown,
-                        agent = agent,
                         precedingTools = row.tools,
                         timeLabel = item.timeLabel,
                         elapsedMs = item.elapsedMs,

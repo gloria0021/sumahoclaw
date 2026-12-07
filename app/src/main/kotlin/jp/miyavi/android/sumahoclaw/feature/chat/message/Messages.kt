@@ -392,13 +392,13 @@ private fun ReplyLayout(
 
 /**
  * 応答の本文の吹き出し。[assistantBubbleColor]（`surfaceContainerHigh`）の面（影なし）。
- * 左に寄せ、右に [ASSISTANT_BUBBLE_END_INSET] だけ余分に空ける（マスター指定 2026-12-07。`Spacing.xl` では空きすぎ、`Spacing.s` では足りなかった）。角は [AssistantBubbleShape]。
+ * 左に寄せ、右に [ASSISTANT_BUBBLE_END_INSET] だけ余分に空ける（マスター指定 2026-12-07。`Spacing.xl` では空きすぎ、`Spacing.s` では足りなかった）。角は利用者の吹き出しと同じ [MessageBubbleShape]。
  */
 @Composable
 private fun ReplyBubble(content: @Composable ColumnScope.() -> Unit) {
     Surface(
         color = jp.miyavi.android.sumahoclaw.core.designsystem.assistantBubbleColor(),
-        shape = AssistantBubbleShape,
+        shape = MessageBubbleShape,
         modifier = Modifier.fillMaxWidth().padding(end = ASSISTANT_BUBBLE_END_INSET),
     ) {
         Column(
@@ -412,18 +412,9 @@ private fun ReplyBubble(content: @Composable ColumnScope.() -> Unit) {
 private val ASSISTANT_BUBBLE_END_INSET = Spacing.l
 
 /**
- * 応答の吹き出しの角。右上だけ大きな丸み（[Dimens.assistantBubbleTopEndCorner] = 40dp）、ほかの 3 つは角に近い `shapes.medium`（12dp）
- * （Muse の見た目。マスター指定 2026-12-07）。
+ * 吹き出しの角（利用者・エージェントで共通。4 つとも `shapes.largeIncreased` = 20dp）。
+ * 応答の右上だけ大きくした形を試し、Muse に合わせて 4 つそろえた（マスター指定 2026-12-07）。
  */
-private val AssistantBubbleShape: androidx.compose.ui.graphics.Shape
-    @Composable get() {
-        val shapes = MaterialTheme.shapes
-        return remember(shapes) {
-            shapes.medium.copy(topEnd = androidx.compose.foundation.shape.CornerSize(Dimens.assistantBubbleTopEndCorner))
-        }
-    }
-
-/** 利用者の吹き出しの角。 */
 internal val MessageBubbleShape: androidx.compose.ui.graphics.Shape
     @OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
     @Composable get() = MaterialTheme.shapes.largeIncreased

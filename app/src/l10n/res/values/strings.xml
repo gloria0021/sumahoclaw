@@ -112,6 +112,7 @@
     <string name="automation_failed_permission">This needs administrator access</string>
     <string name="automation_failed_run">Couldn\'t run</string>
     <string name="automation_failed_save">Couldn\'t save</string>
+    <string name="automation_failed_schedule">Couldn\'t save: the schedule format isn\'t valid</string>
     <string name="automation_failed_toggle">Couldn\'t switch</string>
     <string name="automation_field_at">Run at (ISO 8601)</string>
     <string name="automation_field_at_hint">e.g. 2026-11-24T09:00:00+09:00</string>
@@ -418,6 +419,14 @@
     <string name="context_part_system">System instructions</string>
     <string name="context_part_tools">Tool schemas</string>
     <string name="copied">Copied</string>
+    <string name="cron_pick_custom">Custom</string>
+    <string name="cron_pick_minute_label">Every hour at</string>
+    <string name="cron_pick_minute_value">%1$d min</string>
+    <string name="cron_pick_month_day_short_months">Skipped in months without that day</string>
+    <string name="cron_pick_monthly">Monthly</string>
+    <string name="cron_pick_time_cd">Time %1$s. Tap to pick a time</string>
+    <string name="cron_pick_time_title">Pick a time</string>
+    <string name="cron_pick_weekly">Weekly</string>
     <string name="download_channel_progress">Downloads in progress</string>
     <string name="download_channel_result">Finished downloads</string>
     <string name="download_notify_failed">Download failed</string>
@@ -719,7 +728,6 @@
     <string name="preset_daily">Daily</string>
     <string name="preset_hourly">Hourly</string>
     <string name="preset_weekdays">Weekdays</string>
-    <string name="preset_weekly">Mondays</string>
     <string name="process_text_label">Enter in prompt</string>
     <string name="question_back">Back</string>
     <string name="question_failed">Couldn\'t send. Please try again</string>

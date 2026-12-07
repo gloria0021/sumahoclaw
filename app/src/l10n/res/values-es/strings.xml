@@ -113,6 +113,7 @@
     <string name="automation_failed_permission">Esta acción requiere permisos de administrador</string>
     <string name="automation_failed_run">No se pudo ejecutar</string>
     <string name="automation_failed_save">No se pudo guardar</string>
+    <string name="automation_failed_schedule">No se pudo guardar: el formato de la programación no es válido</string>
     <string name="automation_failed_toggle">No se pudo cambiar</string>
     <string name="automation_field_at">Ejecutar el (ISO 8601)</string>
     <string name="automation_field_at_hint">p. ej. 2026-11-24T09:00:00+09:00</string>
@@ -420,6 +421,14 @@
     <string name="context_part_system">Instrucciones del sistema</string>
     <string name="context_part_tools">Esquemas de herramientas</string>
     <string name="copied">Copiado</string>
+    <string name="cron_pick_custom">Personalizado</string>
+    <string name="cron_pick_minute_label">Cada hora, en el minuto</string>
+    <string name="cron_pick_minute_value">min %1$d</string>
+    <string name="cron_pick_month_day_short_months">Se omite en los meses que no tienen ese día</string>
+    <string name="cron_pick_monthly">Mensual</string>
+    <string name="cron_pick_time_cd">Hora %1$s. Toca para elegir una hora</string>
+    <string name="cron_pick_time_title">Elegir hora</string>
+    <string name="cron_pick_weekly">Semanal</string>
     <string name="download_channel_progress">Descargas en curso</string>
     <string name="download_channel_result">Descargas finalizadas</string>
     <string name="download_notify_failed">No se pudo descargar</string>
@@ -724,7 +733,6 @@
     <string name="preset_daily">Diario</string>
     <string name="preset_hourly">Cada hora</string>
     <string name="preset_weekdays">Días laborables</string>
-    <string name="preset_weekly">Los lunes</string>
     <string name="process_text_label">Escribir en el prompt</string>
     <string name="question_back">Atrás</string>
     <string name="question_failed">No se pudo enviar. Inténtalo de nuevo</string>

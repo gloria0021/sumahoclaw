@@ -113,6 +113,7 @@
     <string name="automation_failed_permission">Cette action nécessite les droits d\'administrateur</string>
     <string name="automation_failed_run">Exécution impossible</string>
     <string name="automation_failed_save">Enregistrement impossible</string>
+    <string name="automation_failed_schedule">Enregistrement impossible : le format du planning n\'est pas valide</string>
     <string name="automation_failed_toggle">Changement impossible</string>
     <string name="automation_field_at">Exécuter le (ISO 8601)</string>
     <string name="automation_field_at_hint">ex. : 2026-11-24T09:00:00+09:00</string>
@@ -420,6 +421,14 @@
     <string name="context_part_system">Instructions système</string>
     <string name="context_part_tools">Schémas d\'outils</string>
     <string name="copied">Copié</string>
+    <string name="cron_pick_custom">Personnalisé</string>
+    <string name="cron_pick_minute_label">Chaque heure à</string>
+    <string name="cron_pick_minute_value">%1$d min</string>
+    <string name="cron_pick_month_day_short_months">Ignoré les mois sans ce jour</string>
+    <string name="cron_pick_monthly">Mensuel</string>
+    <string name="cron_pick_time_cd">Heure %1$s. Appuyez pour choisir une heure</string>
+    <string name="cron_pick_time_title">Choisir une heure</string>
+    <string name="cron_pick_weekly">Hebdomadaire</string>
     <string name="download_channel_progress">Téléchargements en cours</string>
     <string name="download_channel_result">Téléchargements terminés</string>
     <string name="download_notify_failed">Échec du téléchargement</string>
@@ -724,7 +733,6 @@
     <string name="preset_daily">Tous les jours</string>
     <string name="preset_hourly">Toutes les heures</string>
     <string name="preset_weekdays">En semaine</string>
-    <string name="preset_weekly">Le lundi</string>
     <string name="process_text_label">Saisir dans le prompt</string>
     <string name="question_back">Retour</string>
     <string name="question_failed">Échec de l\'envoi. Veuillez réessayer</string>

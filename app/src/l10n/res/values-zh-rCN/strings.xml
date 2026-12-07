@@ -111,6 +111,7 @@
     <string name="automation_failed_permission">此操作需要管理员权限</string>
     <string name="automation_failed_run">无法运行</string>
     <string name="automation_failed_save">无法保存</string>
+    <string name="automation_failed_schedule">计划格式不正确，无法保存</string>
     <string name="automation_failed_toggle">无法切换</string>
     <string name="automation_field_at">运行时间（ISO 8601）</string>
     <string name="automation_field_at_hint">例如：2026-11-24T09:00:00+09:00</string>
@@ -416,6 +417,14 @@
     <string name="context_part_system">系统指令</string>
     <string name="context_part_tools">工具 Schema</string>
     <string name="copied">已复制</string>
+    <string name="cron_pick_custom">自定义</string>
+    <string name="cron_pick_minute_label">每小时的</string>
+    <string name="cron_pick_minute_value">%1$d 分</string>
+    <string name="cron_pick_month_day_short_months">没有该日期的月份将不会执行</string>
+    <string name="cron_pick_monthly">每月</string>
+    <string name="cron_pick_time_cd">时间 %1$s。点按可选择时间</string>
+    <string name="cron_pick_time_title">选择时间</string>
+    <string name="cron_pick_weekly">每周</string>
     <string name="download_channel_progress">正在下载</string>
     <string name="download_channel_result">下载完成</string>
     <string name="download_notify_failed">下载失败</string>
@@ -714,7 +723,6 @@
     <string name="preset_daily">每天</string>
     <string name="preset_hourly">每小时</string>
     <string name="preset_weekdays">工作日</string>
-    <string name="preset_weekly">每周一</string>
     <string name="process_text_label">输入到提示词</string>
     <string name="question_back">返回</string>
     <string name="question_failed">发送失败，请重试</string>

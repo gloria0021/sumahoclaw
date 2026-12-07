@@ -112,6 +112,7 @@
     <string name="automation_failed_permission">Dafür sind Administratorrechte erforderlich</string>
     <string name="automation_failed_run">Ausführen fehlgeschlagen</string>
     <string name="automation_failed_save">Speichern fehlgeschlagen</string>
+    <string name="automation_failed_schedule">Speichern nicht möglich: Das Format des Zeitplans ist ungültig</string>
     <string name="automation_failed_toggle">Umschalten fehlgeschlagen</string>
     <string name="automation_field_at">Ausführen am (ISO 8601)</string>
     <string name="automation_field_at_hint">z. B. 2026-11-24T09:00:00+09:00</string>
@@ -418,6 +419,14 @@
     <string name="context_part_system">Systemanweisungen</string>
     <string name="context_part_tools">Tool-Schemas</string>
     <string name="copied">Kopiert</string>
+    <string name="cron_pick_custom">Benutzerdefiniert</string>
+    <string name="cron_pick_minute_label">Jede Stunde um</string>
+    <string name="cron_pick_minute_value">%1$d Min.</string>
+    <string name="cron_pick_month_day_short_months">Wird in Monaten ohne diesen Tag übersprungen</string>
+    <string name="cron_pick_monthly">Monatlich</string>
+    <string name="cron_pick_time_cd">Uhrzeit %1$s. Tippen, um eine Uhrzeit auszuwählen</string>
+    <string name="cron_pick_time_title">Uhrzeit auswählen</string>
+    <string name="cron_pick_weekly">Wöchentlich</string>
     <string name="download_channel_progress">Laufende Downloads</string>
     <string name="download_channel_result">Abgeschlossene Downloads</string>
     <string name="download_notify_failed">Download fehlgeschlagen</string>
@@ -719,7 +728,6 @@
     <string name="preset_daily">Täglich</string>
     <string name="preset_hourly">Stündlich</string>
     <string name="preset_weekdays">Werktags</string>
-    <string name="preset_weekly">Montags</string>
     <string name="process_text_label">In Prompt eingeben</string>
     <string name="question_back">Zurück</string>
     <string name="question_failed">Senden fehlgeschlagen. Bitte versuche es erneut</string>

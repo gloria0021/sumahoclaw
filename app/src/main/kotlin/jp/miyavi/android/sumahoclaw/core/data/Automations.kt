@@ -299,7 +299,7 @@ data class ScheduleDraft(
 
     val valid: Boolean
         get() = when (kind) {
-            Kind.CRON -> cronExpr.trim().split(Regex("\\s+")).size in 5..6
+            Kind.CRON -> isValidCron(cronExpr)
             Kind.EVERY -> everyAmount.toLongOrNull()?.let { it > 0 } == true
             Kind.AT -> at.isNotBlank()
             Kind.OTHER -> true
@@ -376,3 +376,40 @@ fun buildAutomationPatch(job: Automation, before: AutomationDraft, after: Automa
 }
 
 private fun String?.toJson(): JsonElement = this?.let(::JsonPrimitive) ?: JsonNull
+
+/**
+ * cron 式の形と数の範囲を確かめる（Gateway に送る前に、範囲外の数（日の 0 など）を止める。2026-12-08）。
+ * 5 つ（分 時 日 月 曜日）か、先頭に秒を足した 6 つ。名前（JAN・MON）と L・W・# などの書き方は、数の範囲だけを見て通す。
+ */
+fun isValidCron(expr: String): Boolean {
+    val fields = expr.trim().split(Regex("\\s+"))
+    val ranges = when (fields.size) {
+        5 -> CRON_RANGES
+        6 -> listOf(0..59) + CRON_RANGES
+        else -> return false
+    }
+    return fields.zip(ranges).all { (field, range) -> cronFieldValid(field, range) }
+}
+
+private val CRON_RANGES = listOf(0..59, 0..23, 1..31, 1..12, 0..7)
+
+private fun cronFieldValid(field: String, range: IntRange): Boolean {
+    if (field.isEmpty()) return false
+    return field.split(',').all { part ->
+        if (part.isEmpty()) return@all false
+        val base = part.substringBefore('/')
+        val step = part.substringAfter('/', "")
+        if ('/' in part && (step.toIntOrNull()?.let { it > 0 } != true)) return@all false
+        if (base == "*" || base == "?") return@all true
+        if (!base.all { it.isLetterOrDigit() || it == '-' || it == '#' }) return@all false
+        // 数の所だけ範囲を見る（L・W・# の後ろの数は見ない）
+        base.substringBefore('#').split('-').all { token ->
+            val n = token.trimEnd('L', 'W').toIntOrNull()
+            when {
+                token.isEmpty() -> false
+                n != null -> n in range
+                else -> token.all { it.isLetter() }
+            }
+        }
+    }
+}

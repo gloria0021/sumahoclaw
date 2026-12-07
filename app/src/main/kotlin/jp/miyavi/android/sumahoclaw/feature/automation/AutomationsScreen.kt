@@ -193,6 +193,7 @@ internal fun automationMessages(): (AutomationEvent) -> String? {
         AutomationProblem.RUN to stringResource(R.string.automation_failed_run),
         AutomationProblem.DELETE to stringResource(R.string.automation_failed_delete),
         AutomationProblem.NO_PERMISSION to stringResource(R.string.automation_failed_permission),
+        AutomationProblem.INVALID_SCHEDULE to stringResource(R.string.automation_failed_schedule),
     )
     return remember(saved, started, deleted, problems) {
         { event ->

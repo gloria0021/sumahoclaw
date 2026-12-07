@@ -535,8 +535,16 @@
     <string name="automation_run_no_output">出力はありません</string>
     <string name="preset_daily">毎日</string>
     <string name="preset_weekdays">平日</string>
-    <string name="preset_weekly">毎週月曜</string>
     <string name="preset_hourly">毎時</string>
+    <string name="cron_pick_weekly">毎週</string>
+    <string name="cron_pick_monthly">毎月</string>
+    <string name="cron_pick_custom">カスタム</string>
+    <string name="cron_pick_minute_label">毎時の</string>
+    <string name="cron_pick_minute_value">%1$d 分</string>
+    <string name="cron_pick_time_title">時刻を選ぶ</string>
+    <string name="cron_pick_time_cd">時刻 %1$s。押すと時刻を選べます</string>
+    <string name="cron_pick_month_day_short_months">その日が無い月は実行しません</string>
+    <string name="automation_failed_schedule">スケジュールの書き方が正しくないため、保存できませんでした</string>
     <string name="automation_open_cd">%1$s を開く</string>
     <string name="automation_toggle_cd">%1$s を有効にする</string>
     <string name="automation_next_run">次回 %1$s</string>

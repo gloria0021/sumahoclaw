@@ -113,6 +113,7 @@
     <string name="automation_failed_permission">Isso requer acesso de administrador</string>
     <string name="automation_failed_run">Não foi possível executar</string>
     <string name="automation_failed_save">Não foi possível salvar</string>
+    <string name="automation_failed_schedule">Não foi possível salvar: o formato do agendamento não é válido</string>
     <string name="automation_failed_toggle">Não foi possível alternar</string>
     <string name="automation_field_at">Executar em (ISO 8601)</string>
     <string name="automation_field_at_hint">ex.: 2026-11-24T09:00:00+09:00</string>
@@ -420,6 +421,14 @@
     <string name="context_part_system">Instruções do sistema</string>
     <string name="context_part_tools">Esquemas de ferramentas</string>
     <string name="copied">Copiado</string>
+    <string name="cron_pick_custom">Personalizado</string>
+    <string name="cron_pick_minute_label">A cada hora, no minuto</string>
+    <string name="cron_pick_minute_value">%1$d min</string>
+    <string name="cron_pick_month_day_short_months">Não executa em meses sem esse dia</string>
+    <string name="cron_pick_monthly">Mensal</string>
+    <string name="cron_pick_time_cd">Horário %1$s. Toque para escolher um horário</string>
+    <string name="cron_pick_time_title">Escolher horário</string>
+    <string name="cron_pick_weekly">Semanal</string>
     <string name="download_channel_progress">Downloads em andamento</string>
     <string name="download_channel_result">Downloads concluídos</string>
     <string name="download_notify_failed">Falha no download</string>
@@ -724,7 +733,6 @@
     <string name="preset_daily">Diariamente</string>
     <string name="preset_hourly">A cada hora</string>
     <string name="preset_weekdays">Dias úteis</string>
-    <string name="preset_weekly">Segundas-feiras</string>
     <string name="process_text_label">Inserir no prompt</string>
     <string name="question_back">Voltar</string>
     <string name="question_failed">Não foi possível enviar. Tente novamente</string>

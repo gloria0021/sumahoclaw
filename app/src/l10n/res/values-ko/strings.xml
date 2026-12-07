@@ -111,6 +111,7 @@
     <string name="automation_failed_permission">이 작업에는 관리자 권한이 필요합니다</string>
     <string name="automation_failed_run">실행하지 못했습니다</string>
     <string name="automation_failed_save">저장하지 못했습니다</string>
+    <string name="automation_failed_schedule">스케줄 형식이 올바르지 않아 저장하지 못했습니다</string>
     <string name="automation_failed_toggle">전환하지 못했습니다</string>
     <string name="automation_field_at">실행 일시(ISO 8601)</string>
     <string name="automation_field_at_hint">예: 2026-11-24T09:00:00+09:00</string>
@@ -416,6 +417,14 @@
     <string name="context_part_system">시스템 지침</string>
     <string name="context_part_tools">도구 스키마</string>
     <string name="copied">복사했습니다</string>
+    <string name="cron_pick_custom">사용자 지정</string>
+    <string name="cron_pick_minute_label">매시</string>
+    <string name="cron_pick_minute_value">%1$d분</string>
+    <string name="cron_pick_month_day_short_months">해당 날짜가 없는 달에는 실행하지 않습니다</string>
+    <string name="cron_pick_monthly">매월</string>
+    <string name="cron_pick_time_cd">시간 %1$s. 탭하면 시간을 선택할 수 있습니다</string>
+    <string name="cron_pick_time_title">시간 선택</string>
+    <string name="cron_pick_weekly">매주</string>
     <string name="download_channel_progress">다운로드 중</string>
     <string name="download_channel_result">다운로드 완료</string>
     <string name="download_notify_failed">다운로드하지 못했습니다</string>
@@ -714,7 +723,6 @@
     <string name="preset_daily">매일</string>
     <string name="preset_hourly">매시간</string>
     <string name="preset_weekdays">평일</string>
-    <string name="preset_weekly">매주 월요일</string>
     <string name="process_text_label">프롬프트에 입력</string>
     <string name="question_back">뒤로</string>
     <string name="question_failed">보내지 못했습니다. 다시 시도해 주세요</string>

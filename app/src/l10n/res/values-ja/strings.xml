@@ -111,6 +111,7 @@
     <string name="automation_failed_permission">この操作には管理者の権限が必要です</string>
     <string name="automation_failed_run">実行できませんでした</string>
     <string name="automation_failed_save">保存できませんでした</string>
+    <string name="automation_failed_schedule">スケジュールの書き方が正しくないため、保存できませんでした</string>
     <string name="automation_failed_toggle">切り替えられませんでした</string>
     <string name="automation_field_at">実行する日時（ISO 8601）</string>
     <string name="automation_field_at_hint">例: 2026-11-24T09:00:00+09:00</string>
@@ -416,6 +417,14 @@
     <string name="context_part_system">システム指示</string>
     <string name="context_part_tools">ツールスキーマ</string>
     <string name="copied">コピーしました</string>
+    <string name="cron_pick_custom">カスタム</string>
+    <string name="cron_pick_minute_label">毎時の</string>
+    <string name="cron_pick_minute_value">%1$d 分</string>
+    <string name="cron_pick_month_day_short_months">その日が無い月は実行しません</string>
+    <string name="cron_pick_monthly">毎月</string>
+    <string name="cron_pick_time_cd">時刻 %1$s。押すと時刻を選べます</string>
+    <string name="cron_pick_time_title">時刻を選ぶ</string>
+    <string name="cron_pick_weekly">毎週</string>
     <string name="download_channel_progress">ダウンロード中</string>
     <string name="download_channel_result">ダウンロードの完了</string>
     <string name="download_notify_failed">ダウンロードできませんでした</string>
@@ -714,7 +723,6 @@
     <string name="preset_daily">毎日</string>
     <string name="preset_hourly">毎時</string>
     <string name="preset_weekdays">平日</string>
-    <string name="preset_weekly">毎週月曜</string>
     <string name="process_text_label">プロンプトに入力</string>
     <string name="question_back">戻る</string>
     <string name="question_failed">送れませんでした。もう一度お試しください</string>

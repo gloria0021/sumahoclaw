@@ -22,7 +22,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** 失敗の知らせ（Snackbar）。 */
-enum class AutomationProblem { LOAD, TOGGLE, SAVE, CONFLICT, RUN, DELETE, NO_PERMISSION }
+enum class AutomationProblem { LOAD, TOGGLE, SAVE, CONFLICT, RUN, DELETE, NO_PERMISSION, INVALID_SCHEDULE }
 
 sealed interface AutomationEvent {
     data class Failed(val problem: AutomationProblem) : AutomationEvent
@@ -219,7 +219,16 @@ class AutomationDetailViewModel(
                 val conflict = (e as? GatewayRpcException)?.error?.let { err ->
                     err.code.contains("CONFLICT", ignoreCase = true) || err.message.contains("revision", ignoreCase = true)
                 } == true
-                _events.tryEmit(AutomationEvent.Failed(if (conflict) AutomationProblem.CONFLICT else e.problem(AutomationProblem.SAVE)))
+                // スケジュールの式を Gateway が受け付けなかったときは、そう伝える（2026-12-08。以前は「保存できませんでした」だけ）
+                val badSchedule = (e as? GatewayRpcException)?.error?.message?.let { m ->
+                    m.contains("CronPattern", ignoreCase = true) || m.contains("schedule", ignoreCase = true)
+                } == true
+                val problem = when {
+                    conflict -> AutomationProblem.CONFLICT
+                    badSchedule -> AutomationProblem.INVALID_SCHEDULE
+                    else -> e.problem(AutomationProblem.SAVE)
+                }
+                _events.tryEmit(AutomationEvent.Failed(problem))
                 if (conflict) load()
             }
         }

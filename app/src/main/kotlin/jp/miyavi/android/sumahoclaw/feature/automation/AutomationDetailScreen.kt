@@ -845,23 +845,8 @@ private fun ScheduleEditor(draft: ScheduleDraft, onChange: (ScheduleDraft) -> Un
     }
     when (draft.kind) {
         ScheduleDraft.Kind.CRON -> {
-            // よく使う形（時刻はいまの式から引き継ぐ）
-            val (hour, minute) = remember(draft.cronExpr) { cronTime(draft.cronExpr) }
-            val presets = listOf(
-                R.string.preset_daily to "$minute $hour * * *",
-                R.string.preset_weekdays to "$minute $hour * * 1-5",
-                R.string.preset_weekly to "$minute $hour * * 1",
-                R.string.preset_hourly to "$minute * * * *",
-            )
-            FlowRow(rowModifier, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
-                presets.forEach { (label, expr) ->
-                    FilterChip(
-                        selected = draft.cronExpr.trim() == expr,
-                        onClick = { onChange(draft.copy(cronExpr = expr)) },
-                        label = { Text(stringResource(label), maxLines = 1) },
-                    )
-                }
-            }
+            // 頻度・時刻・曜日・日を選んで式を組み立てる（マスター指定 2026-12-08）。式の欄を直接書いてもよい
+            CronChooser(draft.cronExpr, { onChange(draft.copy(cronExpr = it)) }, rowModifier)
             val preview = draft.toSchedule()?.takeIf { draft.valid }?.let { scheduleText(it) }
             SheetInput(draft.cronExpr, { onChange(draft.copy(cronExpr = it)) }, monospace = true, isError = !draft.valid,
                 supporting = preview ?: stringResource(R.string.automation_field_cron))
@@ -887,14 +872,6 @@ private fun ScheduleEditor(draft: ScheduleDraft, onChange: (ScheduleDraft) -> Un
     }
 }
 
-/** cron 式の分と時（数で書かれていなければ 9:00）。 */
-private fun cronTime(expr: String): Pair<Int, Int> {
-    val fields = expr.trim().split(Regex("\\s+"))
-    val minute = fields.getOrNull(0)?.toIntOrNull()?.takeIf { it in 0..59 } ?: 0
-    val hour = fields.getOrNull(1)?.toIntOrNull()?.takeIf { it in 0..23 } ?: DEFAULT_PRESET_HOUR
-    return hour to minute
-}
-
 private const val PROMPT_MIN_LINES = 8
 private const val PROMPT_MAX_LINES = 16
 private const val PREVIEW_MAX_LINES = 6
@@ -902,4 +879,3 @@ private const val SUMMARY_MAX_LINES = 2
 private const val ERROR_COLLAPSED_LINES = 3
 private const val LOAD_MORE_THRESHOLD = 3
 private const val MS_PER_SECOND = 1_000L
-private const val DEFAULT_PRESET_HOUR = 9

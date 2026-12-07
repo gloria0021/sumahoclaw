@@ -1,6 +1,12 @@
 package jp.miyavi.android.sumahoclaw.feature.chat.sidebar
 
 import kotlinx.coroutines.launch
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.ui.input.pointer.pointerInput
 import jp.miyavi.android.sumahoclaw.feature.chat.heroBottomFade
 import jp.miyavi.android.sumahoclaw.core.designsystem.fadeEndOnOverflow
 import jp.miyavi.android.sumahoclaw.core.designsystem.GlassTint
@@ -1126,32 +1132,101 @@ internal fun groupByFolder(sessions: List<SessionSummary>): List<Pair<String?, L
         .map { (folder, rows) -> folder to rows.sortedByDescending { it.updatedAt ?: 0 } }
         .sortedWith(compareBy<Pair<String?, List<SessionSummary>>> { it.first == null }.thenByDescending { it.second.first().updatedAt ?: 0 })
 
-/** 履歴の見え方の切り替え（チャット = 更新日時の順の一覧、開発 = プロジェクトごと。押すたびに入れ替わる小さなボタン）。 */
+/**
+ * 履歴の見え方の切り替え（チャット = 更新日時の順の一覧、開発 = プロジェクトごと）。誤って変えないよう、[HOLD_TO_SWITCH_MS] 長押しで入れ替える
+ * （マスター指定 2026-12-07。以前は押すたびに入れ替わった）。押しているあいだボタンが横に回り、半分を過ぎると次の見え方の面が見え、
+ * 回りきった所で切り替わる。途中で離すとばねで元の向きに戻る。TalkBack ではダブルタップで切り替わる。
+ */
 @Composable
 private fun GroupingToggle(grouping: SessionGrouping, modifier: Modifier = Modifier, onChange: (SessionGrouping) -> Unit) {
-    // チャット ⇔ 開発 は 2 つを選ぶ切り替え（AGENTS.md 2.12）
     val haptics = jp.miyavi.android.sumahoclaw.core.designsystem.LocalAppHaptics.current
-    TextButton(
-        onClick = {
-            haptics.select()
-            onChange(if (grouping == SessionGrouping.UPDATED) SessionGrouping.FOLDER else SessionGrouping.UPDATED)
-        },
-        // 会話の送信ボタン（FilledIconButton の面）と同じ濃いテーマカラー（マスター指定 2026-11-24。以前は選んだ行の面の色で薄かった）
-        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.primary),
-        modifier = modifier.heightIn(min = Dimens.compactTouchTarget),
-    ) {
-        Icon(
-            painterResource(if (grouping == SessionGrouping.FOLDER) R.drawable.ic_huge_source_code else R.drawable.ic_huge_ai_chat),
-            contentDescription = null,
-            modifier = Modifier.size(Dimens.smallIcon),
-        )
-        Text(
-            stringResource(if (grouping == SessionGrouping.FOLDER) R.string.panel_group_folder else R.string.panel_group_updated),
-            style = panelPartLabelStyle(),
-            modifier = Modifier.padding(start = Spacing.xs),
-        )
+    val next = if (grouping == SessionGrouping.UPDATED) SessionGrouping.FOLDER else SessionGrouping.UPDATED
+    // 回り具合（0 = 今の見え方、1 = 回りきって切り替わる）。描くときだけ読み、押しているあいだ組み立て直さない
+    val flip = remember { Animatable(0f) }
+    val backFace by remember { androidx.compose.runtime.derivedStateOf { flip.value > FLIP_HALF } }
+    val shown = if (backFace) next else grouping
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val interaction = remember { MutableInteractionSource() }
+    val springBack = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    val currentNext by androidx.compose.runtime.rememberUpdatedState(next)
+    val currentOnChange by androidx.compose.runtime.rememberUpdatedState(onChange)
+    val currentSpring by androidx.compose.runtime.rememberUpdatedState(springBack)
+    // チャット ⇔ 開発 は 2 つを選ぶ切り替え（AGENTS.md 2.12）。鳴らすのは切り替わった瞬間だけ
+    fun switchNow() {
+        haptics.select()
+        currentOnChange(currentNext)
+    }
+    val holdLabel = stringResource(R.string.panel_group_hold_label)
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.primary) {
+        Row(
+            modifier
+                .heightIn(min = Dimens.compactTouchTarget)
+                .clip(ButtonDefaults.textShape)
+                .indication(interaction, ripple())
+                .semantics(mergeDescendants = true) {
+                    role = androidx.compose.ui.semantics.Role.Button
+                    onClick(label = holdLabel) { switchNow(); true }
+                }
+                .pointerInput(Unit) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown()
+                        val press = androidx.compose.foundation.interaction.PressInteraction.Press(down.position)
+                        interaction.tryEmit(press)
+                        // 回り具合は経過時間で決める（指を離すまで一定の速さで回り、[HOLD_TO_SWITCH_MS] で回りきる）。戻っている途中でも、そこから回し直す
+                        val hold = scope.launch {
+                            val from = flip.value.coerceAtLeast(0f)
+                            val start = androidx.compose.runtime.withFrameNanos { it }
+                            while (true) {
+                                val progress = from + (androidx.compose.runtime.withFrameNanos { it } - start) / NANOS_PER_MS / HOLD_TO_SWITCH_MS
+                                if (progress >= 1f) break
+                                flip.snapTo(progress)
+                            }
+                            switchNow()
+                            // 切り替えたので、次の見え方が正面（0）になる
+                            flip.snapTo(0f)
+                        }
+                        val up = waitForUpOrCancellation()
+                        interaction.tryEmit(
+                            if (up != null) androidx.compose.foundation.interaction.PressInteraction.Release(press)
+                            else androidx.compose.foundation.interaction.PressInteraction.Cancel(press),
+                        )
+                        if (hold.isActive) {
+                            hold.cancel()
+                            scope.launch { flip.animateTo(0f, currentSpring) }
+                        }
+                    }
+                }
+                .padding(ButtonDefaults.TextButtonContentPadding)
+                .graphicsLayer {
+                    // 0 → 90° で横向きになり、そこから次の面を -90° → 0° で見せる（裏返った文字を見せない）
+                    val angle = flip.value * FLIP_DEGREES
+                    rotationY = if (angle > FLIP_DEGREES / 2) angle - FLIP_DEGREES else angle
+                    cameraDistance = FLIP_CAMERA_DISTANCE * density
+                },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                painterResource(if (shown == SessionGrouping.FOLDER) R.drawable.ic_huge_source_code else R.drawable.ic_huge_ai_chat),
+                contentDescription = null,
+                modifier = Modifier.size(Dimens.smallIcon),
+            )
+            Text(
+                stringResource(if (shown == SessionGrouping.FOLDER) R.string.panel_group_folder else R.string.panel_group_updated),
+                style = panelPartLabelStyle(),
+                modifier = Modifier.padding(start = Spacing.xs),
+            )
+        }
     }
 }
+
+/** チャット ⇔ 開発 を切り替えるまでの長押しの長さ（マスター指定 2026-12-07）。 */
+private const val HOLD_TO_SWITCH_MS = 1_000f
+private const val NANOS_PER_MS = 1_000_000f
+/** 回りきるまでの角度（半回転で次の面）。 */
+private const val FLIP_DEGREES = 180f
+private const val FLIP_HALF = 0.5f
+/** 横に回すときのカメラの遠さ（近いと端が大きくゆがむ）。 */
+private const val FLIP_CAMERA_DISTANCE = 12f
 
 /** 作業フォルダの見出し（親の行。フォルダ名と件数）。押すと開閉。フルパスは読み上げと長押しのラベルで分かる。 */
 @Composable

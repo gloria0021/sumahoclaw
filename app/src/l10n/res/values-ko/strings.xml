@@ -704,6 +704,7 @@
     <string name="panel_folder_expand">펼치기</string>
     <string name="panel_folder_none">작업 폴더 없음</string>
     <string name="panel_group_folder">개발</string>
+    <string name="panel_group_hold_label">채팅과 개발 전환</string>
     <string name="panel_group_updated">채팅</string>
     <string name="panel_hint_message">사이드 패널에서 에이전트를 관리합니다</string>
     <string name="panel_home">홈</string>

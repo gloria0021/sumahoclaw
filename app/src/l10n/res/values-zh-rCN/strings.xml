@@ -704,6 +704,7 @@
     <string name="panel_folder_expand">展开</string>
     <string name="panel_folder_none">无工作文件夹</string>
     <string name="panel_group_folder">开发</string>
+    <string name="panel_group_hold_label">在聊天和开发之间切换</string>
     <string name="panel_group_updated">聊天</string>
     <string name="panel_hint_message">在侧边面板中管理智能体</string>
     <string name="panel_home">主页</string>

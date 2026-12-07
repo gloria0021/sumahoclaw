@@ -709,6 +709,7 @@
     <string name="panel_folder_expand">Expand</string>
     <string name="panel_folder_none">No working folder</string>
     <string name="panel_group_folder">Dev</string>
+    <string name="panel_group_hold_label">Switch between Chat and Dev</string>
     <string name="panel_group_updated">Chat</string>
     <string name="panel_hint_message">Manage agents in the side panel</string>
     <string name="panel_home">Home</string>

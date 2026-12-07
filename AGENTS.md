@@ -238,7 +238,7 @@
 | 段のあるスライダー（エフォート・文字の大きさ・屈折率・ぼかし）の段が変わった | `detent()`（SegmentTick） | 目盛り |
 | 高速スクロールバーで、吹き出しの日時が変わった | `frequentDetent()`（SegmentFrequentTick） | 目盛り |
 | スイッチを切り替えた（行を押しての切り替えも） | `toggle(on)`（ToggleOn / ToggleOff）。`withToggleHaptics()` で包む | スイッチと切り替え |
-| 1 つを選ぶ切り替え（`ConnectedChoiceRow`、チャット ⇔ 開発） | `select()`（SegmentTick） | スイッチと切り替え |
+| 1 つを選ぶ切り替え（`ConnectedChoiceRow`、チャット ⇔ 開発。チャット ⇔ 開発は長押しで切り替わった瞬間） | `select()`（SegmentTick） | スイッチと切り替え |
 | 長押しでメニューが開いた | `longPress()`（LongPress） | 長押し |
 | 承認の確認で承認した / 拒否した | `approve()`（Confirm） / `deny()`（Reject） | 承認と拒否 |
 | 送って待っているあいだに応答が終わった（下の条件） | `replyDone()`（Confirm）。エラーで終わったら `failure()` | 応答の完了 |

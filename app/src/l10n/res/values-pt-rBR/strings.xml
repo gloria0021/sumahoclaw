@@ -714,6 +714,7 @@
     <string name="panel_folder_expand">Expandir</string>
     <string name="panel_folder_none">Sem pasta de trabalho</string>
     <string name="panel_group_folder">Dev</string>
+    <string name="panel_group_hold_label">Alternar entre Chat e Dev</string>
     <string name="panel_group_updated">Chat</string>
     <string name="panel_hint_message">Gerencie os agentes no painel lateral</string>
     <string name="panel_home">Início</string>

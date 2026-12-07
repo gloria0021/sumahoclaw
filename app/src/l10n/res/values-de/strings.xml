@@ -709,6 +709,7 @@
     <string name="panel_folder_expand">Aufklappen</string>
     <string name="panel_folder_none">Kein Arbeitsordner</string>
     <string name="panel_group_folder">Entwicklung</string>
+    <string name="panel_group_hold_label">Zwischen Chat und Dev wechseln</string>
     <string name="panel_group_updated">Chat</string>
     <string name="panel_hint_message">Verwalte Agents in der Seitenleiste</string>
     <string name="panel_home">Start</string>

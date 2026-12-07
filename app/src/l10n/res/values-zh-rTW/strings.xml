@@ -704,6 +704,7 @@
     <string name="panel_folder_expand">展開</string>
     <string name="panel_folder_none">無工作資料夾</string>
     <string name="panel_group_folder">開發</string>
+    <string name="panel_group_hold_label">切換聊天與開發</string>
     <string name="panel_group_updated">聊天</string>
     <string name="panel_hint_message">在側邊欄管理代理程式</string>
     <string name="panel_home">首頁</string>

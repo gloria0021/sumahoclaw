@@ -153,6 +153,7 @@
     <string name="link_no_browser">開けるブラウザがありません</string>
     <string name="panel_group_updated">チャット</string>
     <string name="panel_group_folder">開発</string>
+    <string name="panel_group_hold_label">チャットと開発を切り替える</string>
     <string name="panel_folder_none">作業フォルダなし</string>
     <string name="panel_folder_collapse">閉じる</string>
     <string name="panel_folder_expand">開く</string>

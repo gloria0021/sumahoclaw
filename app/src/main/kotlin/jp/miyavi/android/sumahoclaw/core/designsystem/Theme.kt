@@ -108,7 +108,7 @@ private val LineSeedFamily = FontFamily(
  */
 val LocalFixedTypography = androidx.compose.runtime.staticCompositionLocalOf { Typography() }
 
-private fun appTypography(font: AppFont, fontSizeSp: Int): Typography {
+private fun appTypography(font: AppFont, fontSizeSp: Float): Typography {
     val t = SystemTypography
     val scale = fontSizeSp / t.bodyLarge.fontSize.value
     val family = if (font == AppFont.LINE_SEED_JP) LineSeedFamily else null

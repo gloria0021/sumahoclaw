@@ -39,12 +39,19 @@ data class ThemeSettings(
     /** ぼかしの強さ（0〜10）。 */
     val blurStrength: Int = DEFAULT_BLUR_STRENGTH,
     val font: AppFont = AppFont.LINE_SEED_JP,
-    val fontSizeSp: Int = DEFAULT_FONT_SIZE_SP,
+    /** 本文の文字の大きさ（sp。15〜20 を 0.5 刻み。マスター指定 2026-12-07）。 */
+    val fontSizeSp: Float = DEFAULT_FONT_SIZE_SP,
 ) {
     companion object {
-        const val MIN_FONT_SIZE_SP = 14
-        const val MAX_FONT_SIZE_SP = 20
-        const val DEFAULT_FONT_SIZE_SP = 16
+        const val MIN_FONT_SIZE_SP = 15f
+        const val MAX_FONT_SIZE_SP = 20f
+        const val DEFAULT_FONT_SIZE_SP = 16f
+        /** 文字の大きさの刻み（sp）。 */
+        const val FONT_SIZE_STEP_SP = 0.5f
+
+        /** 刻みにそろえて範囲に収める。 */
+        fun snapFontSize(sp: Float): Float =
+            (kotlin.math.round(sp / FONT_SIZE_STEP_SP) * FONT_SIZE_STEP_SP).coerceIn(MIN_FONT_SIZE_SP, MAX_FONT_SIZE_SP)
         const val MIN_LEVEL = 0
         const val MAX_LEVEL = 10
         const val DEFAULT_GLASS_REFRACTION = 6
@@ -121,7 +128,10 @@ class SettingsStore(context: Context) {
             theme = p[THEME].toEnum(AppTheme.OPENCLAW),
             customSeedArgb = p[CUSTOM_SEED],
             font = p[FONT].toEnum(AppFont.LINE_SEED_JP),
-            fontSizeSp = (p[FONT_SIZE] ?: ThemeSettings.DEFAULT_FONT_SIZE_SP).coerceIn(ThemeSettings.MIN_FONT_SIZE_SP, ThemeSettings.MAX_FONT_SIZE_SP),
+            // 0.5 刻みは半 sp の整数で持つ。以前の整数 sp の値があればそれを使う
+            fontSizeSp = ThemeSettings.snapFontSize(
+                p[FONT_SIZE_HALF]?.let { it / 2f } ?: p[FONT_SIZE]?.toFloat() ?: ThemeSettings.DEFAULT_FONT_SIZE_SP,
+            ),
             surfaceStyle = p[SURFACE_STYLE].toEnum(SurfaceStyle.GLASS),
             glassRefraction = (p[GLASS_REFRACTION] ?: ThemeSettings.DEFAULT_GLASS_REFRACTION).coerceIn(ThemeSettings.MIN_LEVEL, ThemeSettings.MAX_LEVEL),
             blurStrength = (p[BLUR_STRENGTH] ?: ThemeSettings.DEFAULT_BLUR_STRENGTH).coerceIn(ThemeSettings.MIN_LEVEL, ThemeSettings.MAX_LEVEL),
@@ -158,8 +168,9 @@ class SettingsStore(context: Context) {
 
     suspend fun setAppearance(v: Appearance) = store.edit { it[APPEARANCE] = v.name }
     suspend fun setFont(v: AppFont) = store.edit { it[FONT] = v.name }
-    suspend fun setFontSize(v: Int) = store.edit {
-        it[FONT_SIZE] = v.coerceIn(ThemeSettings.MIN_FONT_SIZE_SP, ThemeSettings.MAX_FONT_SIZE_SP)
+    suspend fun setFontSize(v: Float) = store.edit {
+        it[FONT_SIZE_HALF] = kotlin.math.round(ThemeSettings.snapFontSize(v) * 2).toInt()
+        it.remove(FONT_SIZE)
     }
     suspend fun setTheme(v: AppTheme) = store.edit { it[THEME] = v.name }
     suspend fun setCustomSeed(argb: Int) = store.edit {
@@ -316,7 +327,10 @@ class SettingsStore(context: Context) {
         val PUSH_SENDER_URL = stringPreferencesKey("push_sender_url")
         val THEME = stringPreferencesKey("theme")
         val FONT = stringPreferencesKey("font")
+        /** 以前の整数 sp（読むだけ。書くときに消す）。 */
         val FONT_SIZE = intPreferencesKey("font_size_sp")
+        /** 文字の大きさ（半 sp の整数。0.5 刻み）。 */
+        val FONT_SIZE_HALF = intPreferencesKey("font_size_half_sp")
         val CUSTOM_SEED = intPreferencesKey("custom_seed")
         val SURFACE_STYLE = stringPreferencesKey("surface_style")
         val GLASS_REFRACTION = intPreferencesKey("glass_refraction")

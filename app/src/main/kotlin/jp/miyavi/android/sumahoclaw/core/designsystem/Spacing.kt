@@ -14,6 +14,10 @@ object Spacing {
 
 /** 余白以外の決まった寸法。 */
 object Dimens {
+    /** 利用者の吹き出しの左の余分な空き（会話の余白 16dp に足して画面の端から 42dp。4dp の格子の例外。マスター指定 2026-12-07）。 */
+    val userBubbleStartInset = 26.dp
+    /** 応答の吹き出しの右上の角の丸み（ほかの角は shapes.large。マスター指定 2026-12-07）。 */
+    val assistantBubbleTopEndCorner = 40.dp
     val minTouchTarget = 48.dp
     /** M3 の 2 行の一覧の最低の高さ。 */
     val listItemTwoLine = 64.dp

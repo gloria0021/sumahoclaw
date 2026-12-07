@@ -99,8 +99,8 @@ fun UserMessage(
         if (text.isNotBlank()) {
             // 利用者のメッセージの面はテーマの濃い色（OpenClaw なら赤み）。背景のオフホワイトと見分けやすくする
             val accent = accentContainer()
-            // 右寄せで、幅は中身に合わせる。長くても画面（本文の幅）の 8 割まで
-            Box(Modifier.fillMaxWidth(USER_BUBBLE_MAX_FRACTION), contentAlignment = Alignment.CenterEnd) {
+            // 右寄せで、幅は中身に合わせる。左は画面の端から 42dp 空ける（[Dimens.userBubbleStartInset]。マスター指定 2026-12-07。以前は本文の幅の 8 割までで、左が空きすぎた）
+            Box(Modifier.fillMaxWidth().padding(start = Dimens.userBubbleStartInset), contentAlignment = Alignment.CenterEnd) {
                 Surface(
                     color = accent.container,
                     contentColor = accent.content,
@@ -112,9 +112,9 @@ fun UserMessage(
                         val decorate = rememberSearchDecorator(LocalSearchHighlight.current)
                         if (decorate != null) {
                             // 検索で当たった行は、一致に色を付けた素の文字で（リンクの飾りより一致を見せる）
-                            Text(decorate(AnnotatedString(text)), style = bodyTextStyle(), modifier = Modifier.padding(horizontal = Spacing.m, vertical = Spacing.s))
+                            Text(decorate(AnnotatedString(text)), style = bodyTextStyle(), modifier = Modifier.padding(horizontal = Spacing.l, vertical = Spacing.s))
                         } else {
-                            LinkText(text, style = bodyTextStyle(), modifier = Modifier.padding(horizontal = Spacing.m, vertical = Spacing.s))
+                            LinkText(text, style = bodyTextStyle(), modifier = Modifier.padding(horizontal = Spacing.l, vertical = Spacing.s))
                         }
                     }
                 }
@@ -392,29 +392,39 @@ private fun ReplyLayout(
 
 /**
  * 応答の本文の吹き出し。[assistantBubbleColor]（`surfaceContainerHigh`）の面（影なし）。
- * 左に寄せ、右に [ASSISTANT_BUBBLE_END_INSET] だけ余分に空ける（マスター指定 2026-12-07。`Spacing.xl` では空きすぎ、`Spacing.s` では足りなかった）。角は利用者の吹き出しと同じ [MessageBubbleShape]。
+ * 左に寄せ、右に [ASSISTANT_BUBBLE_END_INSET] だけ余分に空ける（`Spacing.xl`。マスター指定 2026-12-07。0・8dp・16dp を試して戻した）。角は [AssistantBubbleShape]。
  */
 @Composable
 private fun ReplyBubble(content: @Composable ColumnScope.() -> Unit) {
     Surface(
         color = jp.miyavi.android.sumahoclaw.core.designsystem.assistantBubbleColor(),
-        shape = MessageBubbleShape,
+        shape = AssistantBubbleShape,
         modifier = Modifier.fillMaxWidth().padding(end = ASSISTANT_BUBBLE_END_INSET),
     ) {
         Column(
-            Modifier.padding(horizontal = Spacing.m, vertical = Spacing.s),
+            // 内側は四辺とも 16dp（マスター指定 2026-12-07。最後のかたまりが自分で持つ下の余白は詰めてある）
+            Modifier.padding(Spacing.l),
             verticalArrangement = Arrangement.spacedBy(Spacing.xs),
         ) { content() }
     }
 }
 
 /** 応答の吹き出しの右の余分な空き（会話の左右の余白に足す）。 */
-private val ASSISTANT_BUBBLE_END_INSET = Spacing.l
+private val ASSISTANT_BUBBLE_END_INSET = Spacing.xl
 
 /**
- * 吹き出しの角（利用者・エージェントで共通。4 つとも `shapes.largeIncreased` = 20dp）。
- * 応答の右上だけ大きくした形を試し、Muse に合わせて 4 つそろえた（マスター指定 2026-12-07）。
+ * 応答の吹き出しの角。右上だけ [Dimens.assistantBubbleTopEndCorner]（40dp）、ほかの 3 つは `shapes.large`（16dp）
+ * （マスター指定 2026-12-07。ほかの 3 つを 12dp・20dp にした形と、4 つそろえた形を経て）。
  */
+private val AssistantBubbleShape: androidx.compose.ui.graphics.Shape
+    @Composable get() {
+        val shapes = MaterialTheme.shapes
+        return remember(shapes) {
+            shapes.large.copy(topEnd = androidx.compose.foundation.shape.CornerSize(Dimens.assistantBubbleTopEndCorner))
+        }
+    }
+
+/** 利用者の吹き出しの角（4 つとも `shapes.largeIncreased` = 20dp）。 */
 internal val MessageBubbleShape: androidx.compose.ui.graphics.Shape
     @OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
     @Composable get() = MaterialTheme.shapes.largeIncreased
@@ -736,5 +746,3 @@ private object Base64BitmapCache {
 
 private const val BASE64_BITMAP_CACHE_BYTES = 32 * 1024 * 1024
 
-/** 利用者の面の最大幅（本文の最大幅に対する割合）。 */
-private const val USER_BUBBLE_MAX_FRACTION = 0.8f

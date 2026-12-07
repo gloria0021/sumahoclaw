@@ -733,7 +733,7 @@
     <string name="chat_output_tokens_live">トークン: %1$s</string>
     <string name="settings_font">フォント</string>
     <string name="settings_font_size">文字サイズ</string>
-    <string name="settings_font_size_value" translatable="false">%1$d sp</string>
+    <string name="settings_font_size_value" translatable="false">%1$s sp</string>
     <string name="settings_font_line_seed_jp" translatable="false">LINE Seed JP</string>
     <string name="chat_pending_restore_cd">入力欄に戻す</string>
     <string name="chat_pending_already_taken">もう送信済みのため取り消せません</string>

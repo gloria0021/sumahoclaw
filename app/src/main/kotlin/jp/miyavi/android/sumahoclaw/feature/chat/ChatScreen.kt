@@ -1107,11 +1107,11 @@ private fun SessionTitleBar(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         // 会話の相手のエージェントの顔（マスター指定 2026-12-07。以前はアプリのマスコット）。
-                        // 会話の中の顔は外したので、作業中のアメーバはここに出す
+                        // 作業中のアメーバは出さない（マスター指定 2026-12-07。作業中は考え中の表示で分かる）
                         AgentAvatar(
                             agent = pillAgent,
                             size = Dimens.sidebarAppIcon,
-                            busy = state.chat?.running == true,
+                            busy = false,
                         )
                         // 2 段: 上に「SumahoClaw」、下にセッション名（1 段小さい字。マスター指定 2026-12-01）
                         PillTitle(
@@ -1130,7 +1130,8 @@ private fun SessionTitleBar(
 
 /**
  * 右上のピルの文字。上にエージェント名（マスター指定 2026-12-07。以前は「SumahoClaw」）、下にセッション名
- * （1 段小さい `titleSmall`・`onSurfaceVariant`）。幅は 2 段の長い方に合わせ、[Dimens.sessionPillTextMaxWidth] まで。
+ * （1 段小さい `titleSmall`・`onSurfaceVariant`）。幅は 2 段の長い方に合わせ、[Dimens.sessionPillTextMaxWidth] まで
+ * （エージェント名に合わせる形を試し、短い名前でセッション名が読めなくなったので戻した。マスター指定 2026-12-07）。
  * 入りきらない段は右端を透明へ溶かして切る（省略記号にしない。`docs/design/screens.md` のグラデーション禁止の例外）。
  */
 @Composable

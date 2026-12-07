@@ -110,7 +110,7 @@ data class SettingsActions(
     val setAppearance: (Appearance) -> Unit,
     val setTheme: (AppTheme) -> Unit,
     val setFont: (AppFont) -> Unit,
-    val setFontSize: (Int) -> Unit,
+    val setFontSize: (Float) -> Unit,
     val setCustomSeed: (Int) -> Unit,
     val setSurfaceStyle: (SurfaceStyle) -> Unit,
     val setGlassRefraction: (Int) -> Unit,
@@ -629,20 +629,22 @@ private fun themeDescription(v: AppTheme) = when (v) {
 }
 
 @Composable
-private fun FontSizeSlider(size: Int, onSizeChange: (Int) -> Unit) {
+private fun FontSizeSlider(size: Float, onSizeChange: (Float) -> Unit) {
     val title = stringResource(R.string.settings_font_size)
-    val detent = jp.miyavi.android.sumahoclaw.core.designsystem.rememberDetentFeedback(size)
+    // 目盛りは半 sp の整数で数える（0.5 刻み）
+    val detent = jp.miyavi.android.sumahoclaw.core.designsystem.rememberDetentFeedback((size * 2).roundToInt())
+    val shown = remember(size) { if (size % 1f == 0f) size.toInt().toString() else size.toString() }
     Column(Modifier.fillMaxWidth().padding(horizontal = Spacing.l, vertical = Spacing.s)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-            Text(stringResource(R.string.settings_font_size_value, size), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            Text(stringResource(R.string.settings_font_size_value, shown), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
         }
         Slider(
-            value = size.toFloat(),
-            onValueChange = { it.roundToInt().let { v -> detent.onValue(v); onSizeChange(v) } },
+            value = size,
+            onValueChange = { ThemeSettings.snapFontSize(it).let { v -> detent.onValue((v * 2).roundToInt()); onSizeChange(v) } },
             modifier = Modifier.fillMaxWidth().semantics { contentDescription = title },
-            valueRange = ThemeSettings.MIN_FONT_SIZE_SP.toFloat()..ThemeSettings.MAX_FONT_SIZE_SP.toFloat(),
-            steps = ThemeSettings.MAX_FONT_SIZE_SP - ThemeSettings.MIN_FONT_SIZE_SP - 1,
+            valueRange = ThemeSettings.MIN_FONT_SIZE_SP..ThemeSettings.MAX_FONT_SIZE_SP,
+            steps = ((ThemeSettings.MAX_FONT_SIZE_SP - ThemeSettings.MIN_FONT_SIZE_SP) / ThemeSettings.FONT_SIZE_STEP_SP).roundToInt() - 1,
         )
     }
 }

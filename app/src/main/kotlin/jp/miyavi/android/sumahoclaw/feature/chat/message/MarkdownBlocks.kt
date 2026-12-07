@@ -44,6 +44,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
@@ -124,14 +126,47 @@ fun richMarkdownComponents(
     heading4 = heading4,
     heading5 = heading5,
     heading6 = heading6,
-    codeFence = { MarkdownCodeFence(it.content, it.node, it.typography.code) { code, language, _ -> FencedBlock(code, language) } },
-    codeBlock = { MarkdownCodeBlock(it.content, it.node, it.typography.code) { code, _, _ -> CodeBlock(code, null) } },
+    // 最後のブロックの下の余白は詰める（吹き出しの下の余白を、最後が段落でも箇条書きでもそろえる。マスター指定 2026-12-07）
+    codeFence = { TrimIfLast(it, Spacing.xs) { MarkdownCodeFence(it.content, it.node, it.typography.code) { code, language, _ -> FencedBlock(code, language) } } },
+    codeBlock = { TrimIfLast(it, Spacing.xs) { MarkdownCodeBlock(it.content, it.node, it.typography.code) { code, _, _ -> CodeBlock(code, null) } } },
     blockQuote = { QuoteBlock(it.content, it.node) },
     table = { MarkdownTableBlock(it) },
     // 番号付きのリストの中のチェックだけがここに来る（箇条書きのチェックリストは unorderedList で描く）
     checkbox = { Box(Modifier.padding(end = Spacing.s)) { TaskIndicator(it.node.isChecked(it.content)) } },
-    unorderedList = { if (it.node.isTaskList()) TaskList(it) else CurrentComponentsBridge.unorderedList(it) },
+    unorderedList = { TrimIfLast(it, listTrailing()) { if (it.node.isTaskList()) TaskList(it) else CurrentComponentsBridge.unorderedList(it) } },
+    orderedList = { TrimIfLast(it, listTrailing()) { CurrentComponentsBridge.orderedList(it) } },
 )
+
+/** 箇条書きが下に持つ余白（リスト全体の下と、最後の項目の下）。 */
+@Composable
+private fun listTrailing(): Dp = LocalMarkdownPadding.current.let { it.list + it.listItemBottom }
+
+/**
+ * 文書の最後のブロックなら、下の余白を [trailing] だけ詰めて置く（描く中身は変えず、高さだけを縮める）。
+ * ブロックが自分で持つ下の余白が吹き出しの内側の余白に足され、最後が箇条書きのとき下だけ空いて見えた（マスター指定 2026-12-07）。
+ */
+@Composable
+private fun TrimIfLast(model: MarkdownComponentModel, trailing: Dp, content: @Composable () -> Unit) {
+    if (!model.node.isLastBlock()) {
+        content()
+        return
+    }
+    Box(
+        Modifier.layout { measurable, constraints ->
+            val placeable = measurable.measure(constraints)
+            layout(placeable.width, (placeable.height - trailing.roundToPx()).coerceAtLeast(0)) { placeable.place(0, 0) }
+        },
+    ) { content() }
+}
+
+/** 文書の直下の、最後のブロックか（末尾の改行・空白は数えない）。 */
+private fun org.intellij.markdown.ast.ASTNode.isLastBlock(): Boolean {
+    val parent = parent ?: return false
+    if (parent.type != org.intellij.markdown.MarkdownElementTypes.MARKDOWN_FILE) return false
+    return parent.children.lastOrNull {
+        it.type != org.intellij.markdown.MarkdownTokenTypes.EOL && it.type != org.intellij.markdown.MarkdownTokenTypes.WHITE_SPACE
+    } === this
+}
 
 /** ブロックの「コピー」。会話の画面が渡す（コピーしたことを Snackbar で知らせる）。無ければクリップボードに入れるだけ。 */
 val LocalMarkdownCopy = compositionLocalOf<((String) -> Unit)?> { null }

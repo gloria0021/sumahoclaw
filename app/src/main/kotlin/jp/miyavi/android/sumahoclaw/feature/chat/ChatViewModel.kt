@@ -644,6 +644,17 @@ class ChatViewModel(
         }.getOrNull()
     }
 
+    /**
+     * Skill Workshop の学習を元に戻す（会話の「学習済み」の行の「元に戻す」。Control UI と同じ `skills.workshop.undo`、operator.admin が要る）。
+     * 戻せた、またはすでに戻してあったら返る。失敗は例外
+     */
+    suspend fun undoLearnedSkills(agentId: String, runId: String) {
+        gateway.request("skills.workshop.undo", buildJsonObject {
+            put("agentId", agentId)
+            put("runId", runId)
+        })
+    }
+
     /** Gateway のホストのメモリとディスク（`system.info`）。使えない Gateway や失敗なら null。 */
     suspend fun loadHostStats(): HostStats? {
         if (!gateway.supports("system.info")) return null

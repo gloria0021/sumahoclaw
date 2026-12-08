@@ -291,6 +291,15 @@
     <string name="chat_setting_permissions">Permisos de ejecución</string>
     <string name="chat_settings_unavailable">No hay opciones disponibles para este agente</string>
     <string name="chat_show_full">Mostrar mensaje completo</string>
+    <string name="chat_skill_learned_archived">Archivada</string>
+    <string name="chat_skill_learned_created">Creada</string>
+    <string name="chat_skill_learned_label">Aprendida</string>
+    <string name="chat_skill_learned_restored">Restaurada</string>
+    <string name="chat_skill_learned_undo">Deshacer</string>
+    <string name="chat_skill_learned_undo_failed">No se pudo deshacer</string>
+    <string name="chat_skill_learned_undoing">Deshaciendo…</string>
+    <string name="chat_skill_learned_undone">Deshecho</string>
+    <string name="chat_skill_learned_updated">Actualizada</string>
     <string name="chat_stop_cd">Detener</string>
     <string name="chat_text_chars">%1$d caracteres</string>
     <string name="chat_text_expand">Devolver al campo de entrada</string>

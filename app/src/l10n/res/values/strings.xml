@@ -290,6 +290,15 @@
     <string name="chat_setting_permissions">Execution permissions</string>
     <string name="chat_settings_unavailable">No choices are available for this agent</string>
     <string name="chat_show_full">Show full message</string>
+    <string name="chat_skill_learned_archived">Archived</string>
+    <string name="chat_skill_learned_created">Created</string>
+    <string name="chat_skill_learned_label">Learned</string>
+    <string name="chat_skill_learned_restored">Restored</string>
+    <string name="chat_skill_learned_undo">Undo</string>
+    <string name="chat_skill_learned_undo_failed">Couldn\'t undo</string>
+    <string name="chat_skill_learned_undoing">Undoing…</string>
+    <string name="chat_skill_learned_undone">Undone</string>
+    <string name="chat_skill_learned_updated">Updated</string>
     <string name="chat_stop_cd">Stop</string>
     <string name="chat_text_chars">%1$d characters</string>
     <string name="chat_text_expand">Restore to input</string>

@@ -253,6 +253,8 @@ internal fun ChatScreen(
         jp.miyavi.android.sumahoclaw.feature.chat.sidebar.LocalHeadBranches provides headBranches,
         jp.miyavi.android.sumahoclaw.feature.chat.sidebar.LocalFolderDiffs provides folderDiffs,
         jp.miyavi.android.sumahoclaw.feature.chat.sidebar.LocalDiffLoader provides viewModel::diffSummary,
+        // 会話の「学習済み」の行の「元に戻す」
+        jp.miyavi.android.sumahoclaw.feature.chat.message.LocalSkillUndo provides viewModel::undoLearnedSkills,
         LocalWorktreeNaming provides WorktreeNaming(
             takenNames = viewModel::takenWorktreeNames,
             archived = { agentId -> state.sessionsByAgent[agentId]?.archived.orEmpty() },

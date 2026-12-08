@@ -289,6 +289,15 @@
     <string name="chat_setting_permissions">执行权限</string>
     <string name="chat_settings_unavailable">此智能体没有可更改的项目</string>
     <string name="chat_show_full">显示全文</string>
+    <string name="chat_skill_learned_archived">已归档</string>
+    <string name="chat_skill_learned_created">已创建</string>
+    <string name="chat_skill_learned_label">已学习</string>
+    <string name="chat_skill_learned_restored">已恢复</string>
+    <string name="chat_skill_learned_undo">撤销</string>
+    <string name="chat_skill_learned_undo_failed">无法撤销</string>
+    <string name="chat_skill_learned_undoing">正在撤销…</string>
+    <string name="chat_skill_learned_undone">已撤销</string>
+    <string name="chat_skill_learned_updated">已更新</string>
     <string name="chat_stop_cd">停止</string>
     <string name="chat_text_chars">%1$d 个字符</string>
     <string name="chat_text_expand">放回输入框</string>

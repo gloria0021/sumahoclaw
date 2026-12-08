@@ -1010,7 +1010,9 @@ function glyphMaterial(ch) {
 //   中に白黒の封筒（墨色の本体・ふたの V と下の折り目）と、白い縁の黒い丸（マスター指定 2026-12-08: 白黒で、大きく。以前は青い封筒と赤い丸）。
 //   尾の先が PC の上に来るよう、絵の下端の近くを基準に置く
 const MAIL_BUBBLE_PX = { w: 512, h: 448 };
-const MAIL_BUBBLE_SIZE = { w: 0.78, h: 0.6825 };   // 部屋の中での大きさ（絵の縦横の比のまま。以前は 0.6 × 0.525）
+// 部屋の中での大きさ（絵の縦横の比のまま）。マスター指定 2026-12-08: 吹き出しを大きくして封筒の周りに余白を持たせる
+// （封筒の画面での大きさはそのまま。以前は 0.78 × 0.6825、その前は 0.6 × 0.525）
+const MAIL_BUBBLE_SIZE = { w: 1.0, h: 0.875 };
 const mailBubbleTexture = (() => {
   const { w, h } = MAIL_BUBBLE_PX;
   const t = canvasTexture(w, h, (g) => {
@@ -1037,7 +1039,8 @@ const mailBubbleTexture = (() => {
     g.restore();
     outline(); g.lineWidth = 3; g.strokeStyle = 'rgba(40, 52, 72, 0.16)'; g.stroke();
     // 封筒（吹き出しの中いっぱいに近く、白黒）
-    const ex = 102, ey = 74, ew = 308, eh = 212, er = 24, cx = ex + ew / 2;
+    // 吹き出し（44～468 × 30～330）の真ん中に、周りを広く空けて置く
+    const ew = 236, eh = 162, er = 20, cx = w / 2, ex = cx - ew / 2, ey = 30 + 150 - eh / 2;
     g.save();
     g.beginPath(); g.roundRect(ex, ey, ew, eh, er); g.clip();
     // 白い封筒（マスター指定 2026-12-08）。白い吹き出しの上で形が分かるよう、下へわずかに灰をのせ、墨色の縁取りと V で描く
@@ -1053,9 +1056,9 @@ const mailBubbleTexture = (() => {
     g.lineJoin = 'round'; g.lineCap = 'round'; g.lineWidth = 28; g.strokeStyle = '#16171a';
     g.beginPath(); g.roundRect(ex, ey, ew, eh, er); g.stroke();
     // ふたの V
-    g.beginPath(); g.moveTo(ex + 18, ey + 20); g.lineTo(cx, ey + eh * 0.56); g.lineTo(ex + ew - 18, ey + 20); g.stroke();
+    g.beginPath(); g.moveTo(ex + 16, ey + 18); g.lineTo(cx, ey + eh * 0.56); g.lineTo(ex + ew - 16, ey + 18); g.stroke();
     // 赤い丸（白い縁）
-    const bx = ex + ew - 8, by = ey + 8, br = 38;
+    const bx = ex + ew - 4, by = ey + 4, br = 32;
     g.save(); g.shadowColor = 'rgba(120, 20, 20, 0.3)'; g.shadowBlur = 10; g.shadowOffsetY = 3;
     g.fillStyle = '#ffffff'; g.beginPath(); g.arc(bx, by, br + 10, 0, Math.PI * 2); g.fill(); g.restore();
     const dot = g.createLinearGradient(0, by - br, 0, by + br);

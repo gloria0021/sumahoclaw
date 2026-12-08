@@ -372,9 +372,22 @@ private fun AutomationRow(
             val accent = jp.miyavi.android.sumahoclaw.core.designsystem.accentContainer()
             // 名前はピルの右に並べる（マスター指定 2026-12-08）。ピルは長い式でも幅を取りすぎないよう上限を付ける
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
+                // 数字（時刻・間隔）だけを大きく（名前の 1.25 倍 = 既定で 20sp）、「毎時」「毎日」などの言葉は名前と同じ大きさ（マスター指定 2026-12-08）。
+                // 式のまま出す Cron は数字を大きくしない
+                val text = scheduleText(job.schedule)
+                val plain = remember(job.schedule) { summarizeSchedule(job.schedule) is ScheduleSummary.Raw }
+                val base = MaterialTheme.typography.titleMedium
+                val styled = remember(text, plain, base) {
+                    androidx.compose.ui.text.buildAnnotatedString {
+                        append(text)
+                        if (!plain) SCHEDULE_NUMBER.findAll(text).forEach { match ->
+                            addStyle(androidx.compose.ui.text.SpanStyle(fontSize = base.fontSize * SCHEDULE_NUMBER_SCALE), match.range.first, match.range.last + 1)
+                        }
+                    }
+                }
                 Text(
-                    scheduleText(job.schedule),
-                    style = MaterialTheme.typography.titleLargeEmphasized,
+                    styled,
+                    style = base,
                     color = if (job.enabled) accent.content else colors.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -417,6 +430,12 @@ private fun AutomationRow(
         }
     }
 }
+
+/** いつ動くかのピルの中で大きくする数字（時刻・間隔・日）。 */
+private val SCHEDULE_NUMBER = Regex("\\d+(:\\d+)?")
+
+/** いつ動くかの数字の大きさ（名前の `titleMedium` に対する割合。既定の 16sp で 20sp）。 */
+private const val SCHEDULE_NUMBER_SCALE = 1.25f
 
 /** スイッチと持ち手が入れ替わるときの大きさの割合。 */
 private const val TRAILING_SWAP_SCALE = 0.6f

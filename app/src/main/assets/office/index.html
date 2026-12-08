@@ -1896,8 +1896,10 @@ function update(dt, t) {
     c.head.getWorldPosition(tmp);
     const sleeping = p.place === 'bed';
     updateZzz(c, sleeping, t, p.slot);
-    // 作業中の記号は、頭の上の吹き出し（コード・時計）と重なるので、吹き出しが出ているあいだは出さない（マスター指定 2026-12-08）
-    updateGrawlix(c, p.place === 'desk' && !!p.agent.busy && !p.agent.session && !p.agent.job, tmp, t, p.slot);
+    // 机で動いているあいだは、頭から記号（# @ $ …）がぶわーっと出る（マスター指定 2026-12-08: 吹き出しよりこちらがよい）。
+    // そのあいだは吹き出しを出さない（下の bubbleState）
+    const grawlixOn = p.place === 'desk' && !p.walk && !!p.agent.busy;
+    updateGrawlix(c, grawlixOn, tmp, t, p.slot);
     // 吹き出し（マスター指定 2026-12-08）:
     //   セッションが動いていればコード、自動化（ジョブ）が動いていれば時計。どちらも机での仕事の印なので、椅子に座ってから PC の上に出す
     //   （歩いているあいだは出さない。マスター指摘: 座る前に出ていた）
@@ -1908,7 +1910,7 @@ function update(dt, t) {
       // 机へ歩いているあいだに終わると、座る前に未読に変わっていた）
       const work = p.agent.session ? 'code' : p.agent.job ? 'clock' : null;
       if (work) p.lastWork = work;
-      desk.bubbleState = work ?? (p.agent.working ? (p.lastWork ?? 'code') : p.agent.roam ? 'mail' : null);
+      desk.bubbleState = grawlixOn ? null : work ?? (p.agent.working ? (p.lastWork ?? 'code') : p.agent.roam ? 'mail' : null);
       if (desk.bubbleState) {
         headBox.setFromObject(c.head);
         desk.bubbleAt = (desk.bubbleAt ?? new THREE.Vector3()).set((headBox.min.x + headBox.max.x) / 2, headBox.max.y + HEAD_BUBBLE_GAP, (headBox.min.z + headBox.max.z) / 2);

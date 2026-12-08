@@ -275,7 +275,7 @@ internal object Parse {
             running = obj.bool("hasActiveRun") == true || status == "running" || status == "queued",
             unread = obj.bool("unread") == true,
             archived = obj.bool("archived") == true,
-            isAutomation = obj.string("createdVia") == "cron",
+            isAutomation = obj.string("createdVia") == "cron" || isAutomationSessionKey(key),
             isMain = obj.bool("isMain") == true || key.endsWith(":main"),
             pinned = obj.bool("pinned") == true,
             worktreeBranch = obj.obj("worktree")?.string("branch")?.takeIf(String::isNotBlank),
@@ -767,3 +767,6 @@ fun providerBrand(ids: List<String>, name: String?): ProviderBrand? {
 }
 
 enum class ProviderBrand { CLAUDE, OPENAI, GEMINI, DEEPSEEK, GROK, MISTRAL, META, PERPLEXITY, QWEN, ANTIGRAVITY }
+
+/** 自動化（ジョブ）の実行の会話のキーか（`agent:<id>:cron:<jobId>…`。Gateway のキーの付け方。2026-12-09 に確かめた）。 */
+fun isAutomationSessionKey(key: String): Boolean = key.split(':').let { it.size >= 4 && it[0] == "agent" && it[2] == "cron" }

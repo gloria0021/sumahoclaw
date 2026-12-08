@@ -216,6 +216,8 @@ internal class PushManager(
         when (message.kind) {
             PushKind.REPLY -> {
                 val sessionKey = message.sessionKey ?: return
+                // 自動化の会話で「自動化の応答」がオフなら、解きもつなぎもしない
+                if (!notifier.wantsReply(sessionKey)) return
                 val content = plain?.let(::parseReplyContent)
                 if (content != null) notifier.showPushReply(message.agentId, sessionKey, content)
                 else {

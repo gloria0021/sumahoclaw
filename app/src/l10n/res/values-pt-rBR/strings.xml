@@ -881,6 +881,8 @@
     <string name="settings_language_system">Sistema</string>
     <string name="settings_notify_approvals">Aprovações pendentes</string>
     <string name="settings_notify_automation">Falhas de automação</string>
+    <string name="settings_notify_automation_replies">Respostas de automações</string>
+    <string name="settings_notify_automation_replies_desc">Também notifica quando tarefas, como rondas, são concluídas</string>
     <string name="settings_notify_background">Sempre conectado</string>
     <string name="settings_notify_background_desc">Receba notificações mesmo com o app fechado. Aumenta o consumo de bateria</string>
     <string name="settings_notify_battery">Otimização de bateria</string>

@@ -876,6 +876,8 @@
     <string name="settings_language_system">System</string>
     <string name="settings_notify_approvals">Pending approvals</string>
     <string name="settings_notify_automation">Automation failures</string>
+    <string name="settings_notify_automation_replies">Automation replies</string>
+    <string name="settings_notify_automation_replies_desc">Also notify when jobs like patrols finish</string>
     <string name="settings_notify_background">Always connected</string>
     <string name="settings_notify_background_desc">Receive notifications even when the app is closed. Uses more battery</string>
     <string name="settings_notify_battery">Battery optimization</string>

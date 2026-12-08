@@ -108,6 +108,10 @@ private fun NotificationSection(
     val pushBuild = push != null && push.status !is PushStatus.Unavailable
     if (!pushBuild) BackgroundItems(settings, onChange, optimized)
     SwitchItem(R.drawable.ic_huge_ai_chat, R.string.settings_notify_replies, null, settings.notifyReplies) { onChange(settings.copy(notifyReplies = it)) }
+    // 自動化（ジョブ）の応答は別に切り替える（既定はオフ。マスター指定 2026-12-09）。応答の完了がオフなら、こちらも出ない
+    SwitchItem(R.drawable.ic_huge_clock, R.string.settings_notify_automation_replies, R.string.settings_notify_automation_replies_desc, settings.notifyAutomationReplies) {
+        onChange(settings.copy(notifyAutomationReplies = it))
+    }
     SwitchItem(R.drawable.ic_huge_check_circle, R.string.settings_notify_approvals, null, settings.notifyApprovals) { onChange(settings.copy(notifyApprovals = it)) }
     SwitchItem(R.drawable.ic_huge_automation, R.string.settings_notify_automation, null, settings.notifyAutomationFailures) {
         onChange(settings.copy(notifyAutomationFailures = it))

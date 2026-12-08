@@ -1097,6 +1097,8 @@
     <string name="settings_notify_background">常時接続</string>
     <string name="settings_notify_background_desc">アプリを閉じていても通知を受け取ります。電池の消費が増えます</string>
     <string name="settings_notify_replies">応答の完了</string>
+    <string name="settings_notify_automation_replies">自動化の応答</string>
+    <string name="settings_notify_automation_replies_desc">見回りなどのジョブが終わったときも通知します</string>
     <string name="settings_notify_approvals">承認待ち</string>
     <string name="settings_notify_automation">自動化の失敗</string>
     <string name="settings_notify_battery">電池の最適化</string>

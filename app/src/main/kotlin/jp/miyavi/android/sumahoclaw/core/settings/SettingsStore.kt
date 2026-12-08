@@ -65,6 +65,8 @@ data class NotificationSettings(
     /** 常時接続（常駐して裏でも通知を受ける）。電池を使うので既定はオフ（マスター指定 2026-11-26）。 */
     val backgroundConnection: Boolean = false,
     val notifyReplies: Boolean = true,
+    /** 自動化（ジョブ）の実行が終わったときの応答の通知。見回りなどで毎回鳴らないよう既定はオフ（マスター指定 2026-12-09）。 */
+    val notifyAutomationReplies: Boolean = false,
     val notifyApprovals: Boolean = true,
     val notifyAutomationFailures: Boolean = true,
 )
@@ -152,6 +154,7 @@ class SettingsStore(context: Context) {
             enabled = p[NOTIFICATIONS_ENABLED] ?: true,
             backgroundConnection = p[BACKGROUND_CONNECTION] ?: false,
             notifyReplies = p[NOTIFY_REPLIES] ?: true,
+            notifyAutomationReplies = p[NOTIFY_AUTOMATION_REPLIES] ?: false,
             notifyApprovals = p[NOTIFY_APPROVALS] ?: true,
             notifyAutomationFailures = p[NOTIFY_AUTOMATION_FAILURES] ?: true,
         )
@@ -190,6 +193,7 @@ class SettingsStore(context: Context) {
         it[NOTIFICATIONS_ENABLED] = v.enabled
         it[BACKGROUND_CONNECTION] = v.backgroundConnection
         it[NOTIFY_REPLIES] = v.notifyReplies
+        it[NOTIFY_AUTOMATION_REPLIES] = v.notifyAutomationReplies
         it[NOTIFY_APPROVALS] = v.notifyApprovals
         it[NOTIFY_AUTOMATION_FAILURES] = v.notifyAutomationFailures
     }
@@ -349,6 +353,7 @@ class SettingsStore(context: Context) {
         val NOTIFY_REPLIES = booleanPreferencesKey("notify_replies")
         val NOTIFY_APPROVALS = booleanPreferencesKey("notify_approvals")
         val NOTIFY_AUTOMATION_FAILURES = booleanPreferencesKey("notify_automation_failures")
+        val NOTIFY_AUTOMATION_REPLIES = booleanPreferencesKey("notify_automation_replies")
         val SELECTED_AGENT = stringPreferencesKey("selected_agent")
         val SELECTED_SESSIONS = stringPreferencesKey("selected_sessions")
         val AGENT_LAYOUT = stringPreferencesKey("agent_layout")

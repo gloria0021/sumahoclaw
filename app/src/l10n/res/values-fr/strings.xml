@@ -881,6 +881,8 @@
     <string name="settings_language_system">Système</string>
     <string name="settings_notify_approvals">Approbations en attente</string>
     <string name="settings_notify_automation">Échecs d\'automatisation</string>
+    <string name="settings_notify_automation_replies">Réponses d\'automatisation</string>
+    <string name="settings_notify_automation_replies_desc">Notifie aussi quand des tâches comme les rondes se terminent</string>
     <string name="settings_notify_background">Connexion permanente</string>
     <string name="settings_notify_background_desc">Recevez des notifications même lorsque l\'application est fermée. Consomme plus de batterie</string>
     <string name="settings_notify_battery">Optimisation de la batterie</string>

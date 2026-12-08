@@ -181,7 +181,7 @@ internal class Notifier(
      */
     suspend fun showPushReply(agentId: String?, sessionKey: String, content: jp.miyavi.android.sumahoclaw.core.push.ReplyContent) {
         val config = currentConfig()
-        if (!config.enabled || !config.notifyReplies || foreground.isViewing(sessionKey)) return
+        if (!config.enabled || !wantsReply(sessionKey) || foreground.isViewing(sessionKey)) return
         val id = agentId ?: return showPushPlaceholder(jp.miyavi.android.sumahoclaw.core.push.PushKind.REPLY, sessionKey, null)
         replyLock.withLock {
             if (content.replyId != null && notified.getString(sessionKey, null) == content.replyId) return
@@ -206,6 +206,16 @@ internal class Notifier(
         onAutomationFailure(failure)
     }
 
+    /**
+     * この会話の応答を通知するか。自動化（ジョブ）の会話は「自動化の応答」がオンのときだけ（マスター指定 2026-12-09。見回りのたびに鳴っていた）。
+     * 自動化の会話は、記録の印（`createdVia: cron`）か会話のキー（`agent:<id>:cron:…`）で見分ける（即時通知はキーしか届かない）
+     */
+    fun wantsReply(sessionKey: String, automation: Boolean = false): Boolean {
+        if (!config.notifyReplies) return false
+        val job = automation || jp.miyavi.android.sumahoclaw.core.data.isAutomationSessionKey(sessionKey)
+        return !job || config.notifyAutomationReplies
+    }
+
     /** 種類ごとの通知がオンか（受け取ったときに、つなぐ前に確かめる。spec 011）。 */
     suspend fun wants(kind: jp.miyavi.android.sumahoclaw.core.push.PushKind): Boolean {
         val config = currentConfig()
@@ -222,7 +232,7 @@ internal class Notifier(
     fun showPushPlaceholder(kind: jp.miyavi.android.sumahoclaw.core.push.PushKind, ref: String, agentId: String?) {
         if (!config.enabled) return
         when (kind) {
-            jp.miyavi.android.sumahoclaw.core.push.PushKind.REPLY -> if (config.notifyReplies && !foreground.isViewing(ref)) center.showPlaceholder(kind, ref, agentId)
+            jp.miyavi.android.sumahoclaw.core.push.PushKind.REPLY -> if (wantsReply(ref) && !foreground.isViewing(ref)) center.showPlaceholder(kind, ref, agentId)
             jp.miyavi.android.sumahoclaw.core.push.PushKind.APPROVAL -> if (config.notifyApprovals && !foreground.inForeground.value) center.showPlaceholder(kind, ref, agentId)
             jp.miyavi.android.sumahoclaw.core.push.PushKind.AUTOMATION_FAILURE -> if (config.notifyAutomationFailures && !foreground.inForeground.value) center.showPlaceholder(kind, ref, agentId)
             else -> Unit
@@ -285,7 +295,7 @@ internal class Notifier(
     }
 
     private suspend fun notifyReply(session: SessionSummary, timeoutMs: Long = GatewayClient.DEFAULT_REQUEST_TIMEOUT_MS): ReplyResult {
-        if (!config.enabled || !config.notifyReplies || foreground.isViewing(session.key)) return ReplyResult.SUPPRESSED
+        if (!config.enabled || !wantsReply(session.key, session.isAutomation) || foreground.isViewing(session.key)) return ReplyResult.SUPPRESSED
         val agentId = session.agentId ?: return ReplyResult.FAILED
         val messages = runCatching {
             gateway.request("chat.history", buildJsonObject {

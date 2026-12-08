@@ -365,25 +365,19 @@ private fun AutomationRow(
                 // 長押しの触覚は設定に従わせる（AGENTS.md 2.12）
                 hapticFeedbackEnabled = false,
             )
-            .padding(start = Spacing.l, end = Spacing.m, top = Spacing.m, bottom = Spacing.l),
+            .padding(start = Spacing.l, end = Spacing.m, top = Spacing.l, bottom = Spacing.m),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.m),
     ) {
-        // 1 段目に名前（名前の 1.125 倍 = 既定で 18sp）、2 段目にいつ動くかのピルと次回・前回（マスター指定 2026-12-08）。
-        // 名前は行の高さの上下に余白を持つので、上の余白を 12dp・段のあいだを 12dp・下の余白を 16dp にして見た目の間をそろえる
+        // 名前はピルの下と面の下端のあいだの真ん中に置く（上の間と下の余白をどちらも 12dp。マスター指定 2026-12-08）
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
-            val titleBase = MaterialTheme.typography.titleMedium
-            val titleStyle = remember(titleBase) {
-                titleBase.copy(fontSize = titleBase.fontSize * AUTOMATION_NAME_SCALE, lineHeight = titleBase.lineHeight * AUTOMATION_NAME_SCALE)
-            }
-            Text(job.name, style = titleStyle, maxLines = 2, overflow = TextOverflow.Ellipsis)
             // いつ動くかは、繰り返し方を先に（毎日 8:00・毎時 0分・1時間ごと）1 つのピルで囲んで目立たせる。
             // 色は自分の吹き出しと同じ（マスター指定 2026-12-08）。無効のものは面も文字も引いた色にする
             val accent = jp.miyavi.android.sumahoclaw.core.designsystem.accentContainer()
-            // 次回・前回はピルの右に（マスター指定 2026-12-08）。ピルは長い式でも幅を取りすぎないよう上限を付ける
+            // 次回・前回はピルの右に、名前は 2 段目に（マスター指定 2026-12-08）。ピルは長い式でも幅を取りすぎないよう上限を付ける
             // ピルは右の次回・前回（2 行）と同じ高さまで伸ばす（マスター指定 2026-12-08）
             Row(Modifier.height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
-                // 数字（時刻・間隔）だけを大きく（titleMedium の 1.25 倍 = 既定で 20sp）、「毎時」「毎日」などの言葉は titleMedium（マスター指定 2026-12-08）。
+                // 数字（時刻・間隔）だけを大きく（名前の 1.25 倍 = 既定で 20sp）、「毎時」「毎日」などの言葉は名前と同じ大きさ（マスター指定 2026-12-08）。
                 // 式のまま出す Cron は数字を大きくしない
                 val text = scheduleText(job.schedule)
                 val plain = remember(job.schedule) { summarizeSchedule(job.schedule) is ScheduleSummary.Raw }
@@ -415,6 +409,7 @@ private fun AutomationRow(
                 }
                 RunLine(job, Modifier.weight(1f), stacked = true)
             }
+            Text(job.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         val motion = MaterialTheme.motionScheme
         AnimatedContent(
@@ -449,10 +444,7 @@ private fun AutomationRow(
 /** いつ動くかのピルの中で大きくする数字（時刻・間隔・日）。 */
 private val SCHEDULE_NUMBER = Regex("\\d+(:\\d+)?")
 
-/** 自動化の名前の大きさ（`titleMedium` に対する割合。既定の 16sp で 18sp。マスター指定 2026-12-08）。 */
-private const val AUTOMATION_NAME_SCALE = 1.125f
-
-/** いつ動くかの数字の大きさ（`titleMedium` に対する割合。既定の 16sp で 20sp）。 */
+/** いつ動くかの数字の大きさ（名前の `titleMedium` に対する割合。既定の 16sp で 20sp）。 */
 private const val SCHEDULE_NUMBER_SCALE = 1.25f
 
 /** スイッチと持ち手が入れ替わるときの大きさの割合。 */

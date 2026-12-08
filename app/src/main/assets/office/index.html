@@ -1904,7 +1904,11 @@ function update(dt, t) {
     //   どちらでもなく未読があれば未読メール。本人の状態なので、頭の上に出して、コーヒーやソファへ移っても付いていく
     const desk = desks[p.slot];
     if (desk) {
-      desk.bubbleState = p.agent.session ? 'code' : p.agent.job ? 'clock' : p.agent.roam ? 'mail' : null;
+      // 動き終わっても、机に残っている 20 秒（working）は、直前の仕事の吹き出しのまま。未読メールはそのあと（マスター指摘 2026-12-08:
+      // 机へ歩いているあいだに終わると、座る前に未読に変わっていた）
+      const work = p.agent.session ? 'code' : p.agent.job ? 'clock' : null;
+      if (work) p.lastWork = work;
+      desk.bubbleState = work ?? (p.agent.working ? (p.lastWork ?? 'code') : p.agent.roam ? 'mail' : null);
       if (desk.bubbleState) {
         headBox.setFromObject(c.head);
         desk.bubbleAt = (desk.bubbleAt ?? new THREE.Vector3()).set((headBox.min.x + headBox.max.x) / 2, headBox.max.y + HEAD_BUBBLE_GAP, (headBox.min.z + headBox.max.z) / 2);

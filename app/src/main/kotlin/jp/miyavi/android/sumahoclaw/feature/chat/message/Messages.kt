@@ -486,9 +486,9 @@ private val ASSISTANT_BUBBLE_END_INSET = Spacing.xl
 private fun assistantBubbleShape(continued: Boolean, continues: Boolean): androidx.compose.ui.graphics.Shape {
     val shapes = MaterialTheme.shapes
     return remember(shapes, continued, continues) {
-        // 同じ実行でつながる吹き出しは、つながる側の角（前の下 2 つ・次の上 2 つ）を `shapes.extraSmall`（4dp）まで尖らせてつながりを見せる
-        // （マスター指定 2026-12-08。前は続く側の右上を左上と同じ 16dp にしていた）
-        val joint = shapes.extraSmall.topStart
+        // 同じ実行でつながる吹き出しは、つながる側の角（前の下 2 つ・次の上 2 つ）を `shapes.small`（8dp）まで尖らせてつながりを見せる
+        // （マスター指定 2026-12-08。4dp は角が立ちすぎて 8dp に。前は続く側の右上を左上と同じ 16dp にしていた）
+        val joint = shapes.small.topStart
         val top = if (continued) joint else shapes.large.topStart
         val bottom = if (continues) joint else shapes.large.bottomStart
         shapes.large.copy(

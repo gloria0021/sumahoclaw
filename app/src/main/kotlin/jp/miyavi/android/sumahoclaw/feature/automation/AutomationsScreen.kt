@@ -370,7 +370,7 @@ private fun AutomationRow(
             // いつ動くかは、繰り返し方を先に（毎日 8:00・毎時 0分・1時間ごと）1 つのピルで囲んで目立たせる。
             // 色は自分の吹き出しと同じ（マスター指定 2026-12-08）。無効のものは面も文字も引いた色にする
             val accent = jp.miyavi.android.sumahoclaw.core.designsystem.accentContainer()
-            // 名前はピルの右に並べる（マスター指定 2026-12-08）。ピルは長い式でも幅を取りすぎないよう上限を付ける
+            // 次回・前回はピルの右に、名前は 2 段目に（マスター指定 2026-12-08）。ピルは長い式でも幅を取りすぎないよう上限を付ける
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
                 // 数字（時刻・間隔）だけを大きく（名前の 1.25 倍 = 既定で 20sp）、「毎時」「毎日」などの言葉は名前と同じ大きさ（マスター指定 2026-12-08）。
                 // 式のまま出す Cron は数字を大きくしない
@@ -397,9 +397,9 @@ private fun AutomationRow(
                         .background(if (job.enabled) accent.container else colors.surfaceContainerHighest)
                         .padding(horizontal = Spacing.m, vertical = Spacing.xs),
                 )
-                Text(job.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                RunLine(job, Modifier.weight(1f))
             }
-            RunLine(job)
+            Text(job.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         val motion = MaterialTheme.motionScheme
         AnimatedContent(
@@ -445,7 +445,7 @@ private const val TRAILING_SWAP_SCALE = 0.6f
  * 実行中は頭に「実行中」。読み上げは「成功」を文字で読む
  */
 @Composable
-internal fun RunLine(job: Automation) {
+internal fun RunLine(job: Automation, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     val ok = job.lastRunAtMs != null && job.lastRunStatus == CronRunStatus.OK
     val okLabel = stringResource(R.string.automation_status_ok)
@@ -484,7 +484,7 @@ internal fun RunLine(job: Automation) {
                 Icon(painterResource(R.drawable.ic_huge_check), contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.fillMaxSize())
             },
         ),
-        modifier = Modifier.semantics { contentDescription = spoken },
+        modifier = modifier.semantics { contentDescription = spoken },
     )
 }
 

@@ -797,7 +797,9 @@ for (let i = 0; i < SEATS; i++) {
   box(g, 'chair', 0.48, 0.55, 0.07, 0, 0.55, 0.98);
   // 画面と照り返し（状態で変わるので、まとめる対象の外に置く）
 
-  const glow = new THREE.PointLight('#9cc8ff', 0, 2.6, 2); glow.position.set(x, 1.05, z + 0.1); glow.userData.on = 2.2; scene.add(glow);
+  // 届く範囲は自分の机だけ（1.6）。以前の 2.6 だと、奥の机の明かりが手前の机のキーボード（約 2.67 先）にちょうど届くか届かないかの境で、
+  // 端末の GPU では計算の粗さから明るい・暗いが入れ替わってチカチカした（マスター指摘 2026-12-08: 夜、奥だけ座ると手前のキーボードがチラつく）
+  const glow = new THREE.PointLight('#9cc8ff', 0, 1.6, 2); glow.position.set(x, 1.05, z + 0.1); glow.userData.on = 2.2; scene.add(glow);
   desks.push({ screens, canvases, mode: 'code', shown: null, since: 0, paintedAt: -Infinity, top: new THREE.Vector3(x, DESK_BUBBLE_Y, z - 0.3), bubble: null, bubbleState: null, glow, seat: new THREE.Vector3(x, 0.07, z + 0.72), stand: new THREE.Vector3(x, 0, z + 1.4), on: false });
 }
 

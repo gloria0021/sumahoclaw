@@ -7,7 +7,11 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.SwitchDefaults
@@ -46,8 +50,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
@@ -60,7 +62,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -263,7 +264,7 @@ private fun AutomationList(
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = motionItem().widthIn(max = Dimens.maxReadingWidth).fillMaxWidth()
-                            .padding(start = Spacing.l, end = Spacing.l, top = Spacing.l, bottom = Spacing.xs)
+                            .padding(start = Spacing.l + Spacing.l, end = Spacing.l, top = Spacing.l, bottom = Spacing.s)
                             .semantics { heading() },
                     )
                 }
@@ -276,6 +277,8 @@ private fun AutomationList(
                     job, onOpen = { onOpen(job) }, onToggle = { onToggle(job, it) },
                     reordering = reordering,
                     onStartReorder = onStartReorder,
+                    first = index == 0,
+                    last = index == section.jobs.lastIndex,
                     dragging = dragging,
                     // 並べ替えているあいだは、持ち手を触ってすぐに動かせる
                     dragHandle = Modifier.pointerInput(job.id, sectionIndex) {
@@ -309,8 +312,10 @@ private fun AutomationList(
 }
 
 /**
- * 一覧の 1 行（マスター指定 2026-12-08。時計のアラームの一覧に倣う）。左の列にいつ動くか（時刻か間隔を大きく、繰り返し方を小さく）、
- * 右に名前と次回・前回、いちばん右に有効・無効のスイッチ。押すと詳細、長押しで並べ替え。並べ替えているあいだはスイッチが持ち手に入れ替わる
+ * 一覧の 1 件（マスター指定 2026-12-08）。縦に積む: 1 段目にいつ動くか（時刻か間隔を大きく、右に繰り返し方を小さく）、
+ * 2 段目に名前、3 段目に次回・前回。右にスイッチ。押すと詳細、長押しで並べ替え。並べ替えているあいだはスイッチが持ち手に入れ替わる。
+ * 1 件ずつ角丸の面に載せ、固まり（有効・無効）の外側の角を大きく、項目どうしが接する角を小さくする
+ * （Expressive の項目のまとめ方。リストの項目を角丸にしない決まりの、この画面だけの例外。`docs/design/screens.md`）
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -321,6 +326,8 @@ private fun AutomationRow(
     reordering: Boolean,
     onStartReorder: () -> Unit,
     dragHandle: Modifier,
+    first: Boolean,
+    last: Boolean,
     modifier: Modifier = Modifier,
     dragging: Boolean = false,
 ) {
@@ -328,65 +335,90 @@ private fun AutomationRow(
     val reorderLabel = stringResource(R.string.automation_reorder_start_label)
     val haptics = jp.miyavi.android.sumahoclaw.core.designsystem.LocalAppHaptics.current
     val colors = MaterialTheme.colorScheme
-    ListItem(
-        modifier = modifier.combinedClickable(
-            enabled = !reordering,
-            onClickLabel = openLabel,
-            onClick = onOpen,
-            onLongClickLabel = reorderLabel,
-            onLongClick = { haptics.longPress(); onStartReorder() },
-            // 長押しの触覚は設定に従わせる（AGENTS.md 2.12）
-            hapticFeedbackEnabled = false,
-        ),
-        colors = ListItemDefaults.colors(containerColor = if (dragging) colors.surfaceContainerHigh else Color.Transparent),
-        leadingContent = {
+    val shapes = MaterialTheme.shapes
+    val shape = remember(shapes, first, last) {
+        val outer = shapes.extraLarge.topStart
+        val joint = shapes.small.topStart
+        shapes.extraLarge.copy(
+            topStart = if (first) outer else joint,
+            topEnd = if (first) outer else joint,
+            bottomStart = if (last) outer else joint,
+            bottomEnd = if (last) outer else joint,
+        )
+    }
+    Row(
+        modifier
+            .padding(horizontal = Spacing.l)
+            .padding(top = if (first) 0.dp else Dimens.segmentedItemGap)
+            .clip(shape)
+            .background(if (dragging) colors.surfaceContainerHighest else colors.surfaceContainer)
+            .combinedClickable(
+                enabled = !reordering,
+                onClickLabel = openLabel,
+                onClick = onOpen,
+                onLongClickLabel = reorderLabel,
+                onLongClick = { haptics.longPress(); onStartReorder() },
+                // 長押しの触覚は設定に従わせる（AGENTS.md 2.12）
+                hapticFeedbackEnabled = false,
+            )
+            .padding(start = Spacing.l, end = Spacing.m, top = Spacing.l, bottom = Spacing.l),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.m),
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             val badge = scheduleBadge(job.schedule)
-            // 無効のものは時刻を引いた色にする
-            Column(Modifier.widthIn(min = Dimens.automationScheduleMinWidth, max = Dimens.automationScheduleMaxWidth)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+                // 無効のものは時刻を引いた色にする
                 Text(
                     badge.main,
                     style = MaterialTheme.typography.titleLargeEmphasized,
                     color = if (job.enabled) colors.onSurface else colors.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.alignByBaseline().weight(1f, fill = false),
                 )
                 if (badge.sub.isNotEmpty()) {
-                    Text(badge.sub, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                }
-            }
-        },
-        headlineContent = { Text(job.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-        supportingContent = { RunLine(job) },
-        trailingContent = {
-            val motion = MaterialTheme.motionScheme
-            AnimatedContent(
-                targetState = reordering,
-                transitionSpec = {
-                    (fadeIn(motion.defaultEffectsSpec()) + scaleIn(motion.defaultSpatialSpec(), initialScale = TRAILING_SWAP_SCALE)) togetherWith
-                        (fadeOut(motion.fastEffectsSpec()) + scaleOut(motion.fastSpatialSpec(), targetScale = TRAILING_SWAP_SCALE))
-                },
-                contentAlignment = Alignment.CenterEnd,
-                label = "automationTrailing",
-            ) { moving ->
-                if (moving) {
-                    Box(Modifier.size(Dimens.minTouchTarget).then(dragHandle), contentAlignment = Alignment.Center) {
-                        Icon(painterResource(R.drawable.ic_huge_drag), contentDescription = null, tint = colors.onSurfaceVariant)
-                    }
-                } else {
-                    val toggleLabel = stringResource(R.string.automation_toggle_cd, job.name)
-                    Switch(
-                        checked = job.enabled,
-                        onCheckedChange = jp.miyavi.android.sumahoclaw.core.designsystem.withToggleHaptics(onToggle),
-                        // オンのときは丸の中にチェック（Expressive の標準の見せ方）
-                        thumbContent = if (job.enabled) {
-                            { Icon(painterResource(R.drawable.ic_huge_check), contentDescription = null, modifier = Modifier.size(SwitchDefaults.IconSize)) }
-                        } else null,
-                        modifier = Modifier.semantics { contentDescription = toggleLabel },
+                    Text(
+                        badge.sub,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = colors.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.alignByBaseline().weight(1f, fill = false),
                     )
                 }
             }
-        },
-    )
+            Text(job.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            RunLine(job)
+        }
+        val motion = MaterialTheme.motionScheme
+        AnimatedContent(
+            targetState = reordering,
+            transitionSpec = {
+                (fadeIn(motion.defaultEffectsSpec()) + scaleIn(motion.defaultSpatialSpec(), initialScale = TRAILING_SWAP_SCALE)) togetherWith
+                    (fadeOut(motion.fastEffectsSpec()) + scaleOut(motion.fastSpatialSpec(), targetScale = TRAILING_SWAP_SCALE))
+            },
+            contentAlignment = Alignment.CenterEnd,
+            label = "automationTrailing",
+        ) { moving ->
+            if (moving) {
+                Box(Modifier.size(Dimens.minTouchTarget).then(dragHandle), contentAlignment = Alignment.Center) {
+                    Icon(painterResource(R.drawable.ic_huge_drag), contentDescription = null, tint = colors.onSurfaceVariant)
+                }
+            } else {
+                val toggleLabel = stringResource(R.string.automation_toggle_cd, job.name)
+                Switch(
+                    checked = job.enabled,
+                    onCheckedChange = jp.miyavi.android.sumahoclaw.core.designsystem.withToggleHaptics(onToggle),
+                    // オンのときは丸の中にチェック（Expressive の標準の見せ方）
+                    thumbContent = if (job.enabled) {
+                        { Icon(painterResource(R.drawable.ic_huge_check), contentDescription = null, modifier = Modifier.size(SwitchDefaults.IconSize)) }
+                    } else null,
+                    modifier = Modifier.semantics { contentDescription = toggleLabel },
+                )
+            }
+        }
+    }
 }
 
 /** スイッチと持ち手が入れ替わるときの大きさの割合。 */

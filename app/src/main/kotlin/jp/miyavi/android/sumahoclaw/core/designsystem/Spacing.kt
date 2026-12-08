@@ -18,9 +18,8 @@ object Dimens {
     val userBubbleStartInset = 26.dp
     /** 応答の吹き出しの右上の角の丸み（ほかの角は shapes.large。マスター指定 2026-12-07）。 */
     val assistantBubbleTopEndCorner = 40.dp
-    /** 自動化の一覧の左の列（いつ動くか）の幅。そろえて縦に読めるようにし、文字を大きくしたときだけ広がる（マスター指定 2026-12-08）。 */
-    val automationScheduleMinWidth = 72.dp
-    val automationScheduleMaxWidth = 120.dp
+    /** 角丸の面でまとめた項目（自動化の一覧）どうしのあいだ（Expressive の項目のまとめ方。4dp の格子の例外。マスター指定 2026-12-08）。 */
+    val segmentedItemGap = 2.dp
     val minTouchTarget = 48.dp
     /** M3 の 2 行の一覧の最低の高さ。 */
     val listItemTwoLine = 64.dp

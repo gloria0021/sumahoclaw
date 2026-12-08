@@ -974,7 +974,7 @@ function spriteFromCanvas(w, h, draw) {
 }
 // Zzz（マスター指定 2026-12-08: タバコの煙のように縦に立ちのぼる）。z を 1 文字ずつ頭から出し、
 // 上へ昇りながらゆらゆら左右に揺れ、少しずつ大きく・薄くなって消える。白文字に薄い縁取り（どちらのテーマでも読める）
-const ZZZ_COUNT = 4;        // 同時に昇っている z の数
+const ZZZ_COUNT = 3;        // 同時に昇っている z の数（マスター指定 2026-12-08: 4 から 1 つ減らした）
 const ZZZ_LIFE = 3.6;       // 1 文字が出てから消えるまで（秒）
 const ZZZ_RISE = 1.05;      // 消えるまでに昇る高さ
 const zzzTexture = canvasTexture(128, 128, (g) => {
@@ -1864,7 +1864,7 @@ function updateZzz(c, on, t, slot) {
     let age, sway;
     if (reduced) {
       if (k >= 3) { s.visible = false; return; }
-      age = 0.18 + k * 0.26; sway = 0;
+      age = 0.18 + k * 0.3; sway = 0;
     } else {
       const clock = t + slot * 0.9 + k * (ZZZ_LIFE / ZZZ_COUNT);
       age = (clock % ZZZ_LIFE) / ZZZ_LIFE;
@@ -1872,7 +1872,7 @@ function updateZzz(c, on, t, slot) {
     }
     s.visible = true;
     s.position.copy(base).addScaledVector(screenUp, age * ZZZ_RISE).addScaledVector(screenRight, sway + age * 0.08);
-    const size = 0.16 + age * 0.22;
+    const size = 0.21 + age * 0.29;   // 出たときから大きめに（マスター指定 2026-12-08）
     s.scale.set(size, size, 1);
     s.material.rotation = reduced ? 0 : sway * 1.6;
     s.material.opacity = reduced ? 1 : Math.min(1, age / 0.12) * Math.min(1, (1 - age) / 0.45);

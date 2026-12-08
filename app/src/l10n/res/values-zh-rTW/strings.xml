@@ -266,9 +266,10 @@
     <string name="chat_permission_readonly_description">僅允許讀取，工具專屬的核准規則仍然適用。</string>
     <string name="chat_permission_workspace">工作區</string>
     <string name="chat_permission_workspace_description">額外的存取由 AI 審核，必要時再交由人工處理。</string>
+    <string name="chat_reaction_add_cd">新增表情回應</string>
     <string name="chat_reaction_failed">無法新增回應</string>
-    <string name="chat_reaction_seen_add_cd">標記為已讀</string>
-    <string name="chat_reaction_seen_remove_cd">取消已讀標記</string>
+    <string name="chat_reaction_pick_cd">使用 %1$s 回應</string>
+    <string name="chat_reaction_remove_cd">移除 %1$s 回應</string>
     <string name="chat_remove_attachment_cd">移除附件</string>
     <string name="chat_resources_title">資源</string>
     <string name="chat_reuse_cd">複製到輸入欄</string>

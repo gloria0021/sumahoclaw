@@ -650,7 +650,7 @@ class ChatViewModel(
     fun reactionsSupported(): Boolean = currentChat.value?.reactionsSupported == true
 
     /**
-     * メッセージのリアクションを付け外しする（今は「見た」の ✅ だけ。マスター指定 2026-12-08）。
+     * メッセージのリアクションを付け外しする（選べるのは ✅・⏳。マスター指定 2026-12-08）。
      * 付いていれば外し、無ければ付ける。失敗したら戻して知らせる
      */
     fun toggleReaction(messageId: String, emoji: String) {

@@ -266,9 +266,10 @@
     <string name="chat_permission_readonly_description">읽기만 허용합니다. 도구별 승인 규칙도 적용됩니다.</string>
     <string name="chat_permission_workspace">워크스페이스</string>
     <string name="chat_permission_workspace_description">추가 액세스는 AI가 검토하고, 필요하면 사람에게 넘깁니다.</string>
+    <string name="chat_reaction_add_cd">리액션 추가</string>
     <string name="chat_reaction_failed">리액션을 추가하지 못했어요</string>
-    <string name="chat_reaction_seen_add_cd">읽음 표시 추가</string>
-    <string name="chat_reaction_seen_remove_cd">읽음 표시 해제</string>
+    <string name="chat_reaction_pick_cd">%1$s 리액션 추가</string>
+    <string name="chat_reaction_remove_cd">%1$s 리액션 제거</string>
     <string name="chat_remove_attachment_cd">첨부 제거</string>
     <string name="chat_resources_title">리소스</string>
     <string name="chat_reuse_cd">입력란에 복사</string>

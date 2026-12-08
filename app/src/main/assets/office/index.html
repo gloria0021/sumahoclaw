@@ -1842,6 +1842,7 @@ function setTheme({ dark = false, accent } = {}) {
 // ============================================================
 const tmp = new THREE.Vector3();
 const headBox = new THREE.Box3(), zzzAt = new THREE.Vector3(), screenRight = new THREE.Vector3(), screenUp = new THREE.Vector3();
+const HEAD_BUBBLE_GAP = 0.12;   // 頭のてっぺんから吹き出しの尾の先まで
 function update(dt, t) {
   simT += dt;
   screenClock = t;
@@ -1896,10 +1897,21 @@ function update(dt, t) {
     const sleeping = p.place === 'bed';
     updateZzz(c, sleeping, t, p.slot);
     updateGrawlix(c, p.place === 'desk' && !!p.agent.busy, tmp, t, p.slot);
-    // PC の上の吹き出し（席を離れていても、PC の印として出す）: セッションが動いていればコード、
-    // 自動化（ジョブ）が動いていれば時計、どちらでもなく未読があれば未読メール（マスター指定 2026-12-08）
+    // 吹き出し（マスター指定 2026-12-08）:
+    //   セッションが動いていればコード、自動化（ジョブ）が動いていれば時計。どちらも机での仕事の印なので、椅子に座ってから PC の上に出す
+    //   （歩いているあいだは出さない。マスター指摘: 座る前に出ていた）
+    //   どちらでもなく未読があれば未読メール。本人の状態なので、頭の上に出して、コーヒーやソファへ移っても付いていく
     const desk = desks[p.slot];
-    if (desk) desk.bubbleState = p.agent.session ? 'code' : p.agent.job ? 'clock' : p.agent.roam ? 'mail' : null;
+    if (desk) {
+      const seated = p.place === 'desk' && !p.walk;
+      const work = p.agent.session ? 'code' : p.agent.job ? 'clock' : null;
+      if (work) { desk.bubbleState = seated ? work : null; desk.bubbleAt = null; }
+      else if (p.agent.roam) {
+        desk.bubbleState = 'mail';
+        headBox.setFromObject(c.head);
+        desk.bubbleAt = (desk.bubbleAt ?? new THREE.Vector3()).set((headBox.min.x + headBox.max.x) / 2, headBox.max.y + HEAD_BUBBLE_GAP, (headBox.min.z + headBox.max.z) / 2);
+      } else desk.bubbleState = null;
+    }
   }
   desks.forEach((d, i) => {
     const state = [...people.values()].some((p) => p.slot === i) ? d.bubbleState : null;
@@ -1908,8 +1920,8 @@ function update(dt, t) {
     b.visible = !!state;
     if (!state) return;
     if (b.userData.kind !== state) fitMailBubble(b, state);
-    // 揺らさずに止めて出す（マスター指定 2026-12-08。以前はゆっくり上下に揺らしていた）
-    b.position.copy(d.top);
+    // 揺らさずに出す（マスター指定 2026-12-08。以前はゆっくり上下に揺らしていた）。未読メールは頭の上、それ以外は PC の上
+    b.position.copy(state === 'mail' && d.bubbleAt ? d.bubbleAt : d.top);
     snapToPixel(b);
   });
 }

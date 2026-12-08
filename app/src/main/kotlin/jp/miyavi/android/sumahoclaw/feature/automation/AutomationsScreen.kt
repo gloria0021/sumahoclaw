@@ -365,11 +365,12 @@ private fun AutomationRow(
                 // 長押しの触覚は設定に従わせる（AGENTS.md 2.12）
                 hapticFeedbackEnabled = false,
             )
-            .padding(start = Spacing.l, end = Spacing.m, top = Spacing.l, bottom = Spacing.l),
+            .padding(start = Spacing.l, end = Spacing.m, top = Spacing.l, bottom = Spacing.m),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.m),
     ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        // 名前はピルの下と面の下端のあいだの真ん中に置く（上の間と下の余白をどちらも 12dp。マスター指定 2026-12-08）
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
             // いつ動くかは、繰り返し方を先に（毎日 8:00・毎時 0分・1時間ごと）1 つのピルで囲んで目立たせる。
             // 色は自分の吹き出しと同じ（マスター指定 2026-12-08）。無効のものは面も文字も引いた色にする
             val accent = jp.miyavi.android.sumahoclaw.core.designsystem.accentContainer()

@@ -1016,7 +1016,7 @@ const MAIL_DESIGN = { w: 512, h: 448, tipY: 404 };   // 形を決める座標（
 const MAIL_BUBBLE_SIZE = { w: 1.0, h: 0.875 };       // 部屋の中での大きさ（絵の縦横の比のまま）
 const MAIL_LINE_DP = 0.8;                            // 封筒の縁と V の線の太さ（マスター指定 2026-12-08）
 const MAIL_OVERSAMPLE = 2;                           // 押して寄ったときにもぼけないよう、画面の 2 倍で描く
-const BUBBLE_KINDS = ['mail', 'code', 'clock'];
+const BUBBLE_KINDS = ['mail', 'clock'];   // コードの吹き出しは使わない（マスター指定 2026-12-08。描き方は drawDeskBubble に残す）
 function drawDeskBubble(g, scale, linePx, kind) {
   const { w } = MAIL_DESIGN, u = 1 / scale;          // u: 描く絵の 1 px を、形の座標に直した長さ
   g.scale(scale, scale);
@@ -1908,9 +1908,11 @@ function update(dt, t) {
     if (desk) {
       // 動き終わっても、机に残っている 20 秒（working）は、直前の仕事の吹き出しのまま。未読メールはそのあと（マスター指摘 2026-12-08:
       // 机へ歩いているあいだに終わると、座る前に未読に変わっていた）
-      const work = p.agent.session ? 'code' : p.agent.job ? 'clock' : null;
+      // セッション稼働中は吹き出しを出さない（記号で十分。マスター指定 2026-12-08: コードの吹き出しは要らない）。ジョブは時計
+      const work = p.agent.session ? 'none' : p.agent.job ? 'clock' : null;
       if (work) p.lastWork = work;
-      desk.bubbleState = grawlixOn ? null : work ?? (p.agent.working ? (p.lastWork ?? 'code') : p.agent.roam ? 'mail' : null);
+      const shown = grawlixOn ? null : work ?? (p.agent.working ? (p.lastWork ?? 'none') : p.agent.roam ? 'mail' : null);
+      desk.bubbleState = shown === 'none' ? null : shown;
       if (desk.bubbleState) {
         headBox.setFromObject(c.head);
         desk.bubbleAt = (desk.bubbleAt ?? new THREE.Vector3()).set((headBox.min.x + headBox.max.x) / 2, headBox.max.y + HEAD_BUBBLE_GAP, (headBox.min.z + headBox.max.z) / 2);

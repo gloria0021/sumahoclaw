@@ -244,6 +244,9 @@
     <string name="chat_newer_failed">新しいメッセージを読み込めませんでした。押すと再試行します</string>
     <string name="chat_notice_compaction">コンテキストを圧縮しました</string>
     <string name="chat_notice_compaction_tokens">コンテキストを圧縮しました（%1$s → %2$s トークン）</string>
+    <string name="chat_notice_forwarded">送信元：%1$s</string>
+    <string name="chat_notice_forwarded_automation">自動化</string>
+    <string name="chat_notice_forwarded_other">ほかの会話</string>
     <string name="chat_notice_hide">中身を閉じる</string>
     <string name="chat_notice_injected_context">システムが文脈を追加しました</string>
     <string name="chat_notice_new_session">新しいセッションを始めました</string>

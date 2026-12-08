@@ -47,6 +47,11 @@
 - Skill Workshop の「💾 Learned: …」は吹き出しにせず、リセット・圧縮と同じ線のあいだの 1 行にする。見分けるのは記録の印（`openclawDeliveryMirror` の `plugin-notice` / `skill-workshop` / `skills-changed`）だけで、本文は見ない
 - 電球のアイコン・「学習済み · 更新 スキル名」（`labelMedium`・`onSurfaceVariant`、2 行まで）・右に「元に戻す」（`skills.workshop.undo`。戻しているあいだは小さな輪、戻したらチェックと「元に戻しました」、失敗したら下に `error` の一言と触感の failure）。説明があれば、一言を押すと下に開く。スキルの名前は押せない（アプリに Skill Workshop の画面が無い）
 
+**ほかの会話から届いたメッセージ**（2026-12-09。Control UI の「更新1件、送信元：…」の行に倣う。`SystemNotice.Forwarded`）
+- `provenance.kind = inter_session`（自動化の `sessions_send` の指示、ほかのエージェントの依頼）は吹き出しにせず、リセット・圧縮と同じ線のあいだの 1 行にする。押すと中身を下に開く
+- 「送信元：名前」。名前は Gateway が履歴に付ける `senderSession.label`（自動化ならジョブの名前）、無ければエージェントの id、それも無ければ「自動化」「ほかの会話」。アイコンは自動化なら時計、ほかは `ic_huge_redo`
+- 返信ではないので回答までの時間は出さず、それへの返信の時間はここから測る（FR-025a）
+
 **作業中のエージェントの顔**
 - 右上のピルの顔にはアメーバを出さない（マスター指定 2026-12-07。作業中は考え中の表示で分かる）
 

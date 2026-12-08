@@ -244,6 +244,9 @@
     <string name="chat_newer_failed">無法載入較新的訊息。點一下即可重試</string>
     <string name="chat_notice_compaction">已壓縮脈絡</string>
     <string name="chat_notice_compaction_tokens">已壓縮脈絡（%1$s → %2$s 個 token）</string>
+    <string name="chat_notice_forwarded">來源:%1$s</string>
+    <string name="chat_notice_forwarded_automation">自動化</string>
+    <string name="chat_notice_forwarded_other">其他對話</string>
     <string name="chat_notice_hide">收合內容</string>
     <string name="chat_notice_injected_context">系統已新增脈絡</string>
     <string name="chat_notice_new_session">已開始新的工作階段</string>

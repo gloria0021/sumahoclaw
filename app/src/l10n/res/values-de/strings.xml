@@ -245,6 +245,9 @@
     <string name="chat_newer_failed">Neuere Nachrichten konnten nicht geladen werden. Tippen zum Wiederholen</string>
     <string name="chat_notice_compaction">Kontext komprimiert</string>
     <string name="chat_notice_compaction_tokens">Kontext komprimiert (%1$s → %2$s Tokens)</string>
+    <string name="chat_notice_forwarded">Von: %1$s</string>
+    <string name="chat_notice_forwarded_automation">Automatisierung</string>
+    <string name="chat_notice_forwarded_other">Anderer Chat</string>
     <string name="chat_notice_hide">Inhalt ausblenden</string>
     <string name="chat_notice_injected_context">System hat Kontext hinzugefügt</string>
     <string name="chat_notice_new_session">Neue Sitzung gestartet</string>

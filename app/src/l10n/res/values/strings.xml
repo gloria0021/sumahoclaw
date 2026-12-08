@@ -245,6 +245,9 @@
     <string name="chat_newer_failed">Couldn\'t load newer messages. Tap to retry</string>
     <string name="chat_notice_compaction">Context compacted</string>
     <string name="chat_notice_compaction_tokens">Context compacted (%1$s → %2$s tokens)</string>
+    <string name="chat_notice_forwarded">From: %1$s</string>
+    <string name="chat_notice_forwarded_automation">Automation</string>
+    <string name="chat_notice_forwarded_other">Another chat</string>
     <string name="chat_notice_hide">Hide contents</string>
     <string name="chat_notice_injected_context">System added context</string>
     <string name="chat_notice_new_session">Started a new session</string>

@@ -28,6 +28,20 @@ class SystemNoticeParseTest {
         assertEquals(SystemNotice.Compaction(120000, 18000), m.notice)
     }
 
+    @Test fun automationMessage_isForwardedNoticeWithJobName() {
+        val m = parse(
+            """{"role":"assistant","content":"patrol","senderSession":{"sessionKey":"agent:architect:cron:28bc:run:5277","agentId":"architect","label":"ムーンショット見回り"},"provenance":{"kind":"inter_session","sourceSessionKey":"agent:architect:cron:28bc:run:5277","sourceTool":"sessions_send"}}""",
+        )
+        assertEquals(SystemNotice.Forwarded("ムーンショット見回り", "architect", automation = true), m.notice)
+        assertEquals(ChatMessage.Role.SYSTEM, m.role)
+        assertTrue(m.interSession)
+    }
+
+    @Test fun otherAgentMessage_isForwardedNoticeWithoutLabel() {
+        val m = parse("""{"role":"assistant","content":"review please","provenance":{"kind":"inter_session","sourceSessionKey":"agent:wordsmith:main"}}""")
+        assertEquals(SystemNotice.Forwarded(null, "wordsmith", automation = false), m.notice)
+    }
+
     @Test fun ordinaryUserMessage_hasNoNotice() {
         val m = parse("""{"role":"user","content":"hello"}""")
         assertNull(m.notice)

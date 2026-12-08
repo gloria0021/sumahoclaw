@@ -317,6 +317,11 @@ fun SystemNoticeDivider(
             },
         )
         is SystemNotice.SkillsLearned -> return
+        is SystemNotice.Forwarded -> {
+            val source = notice.label ?: notice.agentId?.takeUnless { notice.automation }
+                ?: stringResource(if (notice.automation) R.string.chat_notice_forwarded_automation else R.string.chat_notice_forwarded_other)
+            stringResource(R.string.chat_notice_forwarded, source)
+        }
     }
     val icon = when (notice) {
         is SystemNotice.Compaction -> R.drawable.ic_huge_layers
@@ -324,6 +329,7 @@ fun SystemNoticeDivider(
         SystemNotice.TaskNotification -> R.drawable.ic_huge_notification
         is SystemNotice.Reset -> R.drawable.ic_huge_restart
         is SystemNotice.SkillsLearned -> R.drawable.ic_huge_bulb
+        is SystemNotice.Forwarded -> if (notice.automation) R.drawable.ic_huge_clock else R.drawable.ic_huge_redo
     }
     val color = MaterialTheme.colorScheme.onSurfaceVariant
     // リセットの中身は送ったコマンドか「Reset」だけなので、開けるようにしない

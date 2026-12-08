@@ -246,6 +246,9 @@
     <string name="chat_newer_failed">Impossible de charger les messages plus récents. Appuyez pour réessayer</string>
     <string name="chat_notice_compaction">Contexte compacté</string>
     <string name="chat_notice_compaction_tokens">Contexte compacté (%1$s → %2$s jetons)</string>
+    <string name="chat_notice_forwarded">Source : %1$s</string>
+    <string name="chat_notice_forwarded_automation">Automatisation</string>
+    <string name="chat_notice_forwarded_other">Autre discussion</string>
     <string name="chat_notice_hide">Masquer le contenu</string>
     <string name="chat_notice_injected_context">Le système a ajouté du contexte</string>
     <string name="chat_notice_new_session">Nouvelle session démarrée</string>

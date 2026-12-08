@@ -244,6 +244,9 @@
     <string name="chat_newer_failed">无法加载更新的消息。点按重试</string>
     <string name="chat_notice_compaction">上下文已压缩</string>
     <string name="chat_notice_compaction_tokens">上下文已压缩（%1$s → %2$s 个 token）</string>
+    <string name="chat_notice_forwarded">来自：%1$s</string>
+    <string name="chat_notice_forwarded_automation">自动化</string>
+    <string name="chat_notice_forwarded_other">其他会话</string>
     <string name="chat_notice_hide">收起内容</string>
     <string name="chat_notice_injected_context">系统已添加上下文</string>
     <string name="chat_notice_new_session">已开始新会话</string>

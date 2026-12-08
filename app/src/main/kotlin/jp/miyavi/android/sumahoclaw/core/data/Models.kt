@@ -193,6 +193,13 @@ sealed interface SystemNotice {
      * 本文（「💾 Learned: …」）ではなく、記録に付く印（`openclawDeliveryMirror`）だけで見分ける（普通の返答を取り違えない）
      */
     data class SkillsLearned(val agentId: String, val runId: String, val skills: List<LearnedSkill>) : SystemNotice
+
+    /**
+     * ほかの会話から届いたメッセージ（`provenance.kind = inter_session`。自動化の指示・ほかのエージェントの依頼）。
+     * Control UI の「更新1件、送信元：…」の行と同じく、吹き出しにせず送り元の一行にまとめ、押すと中身を開く（マスター指定 2026-12-09）。
+     * [label] は Gateway が付ける送り元の名前（自動化ならジョブの名前）、[automation] は送り元が自動化の実行か。
+     */
+    data class Forwarded(val label: String?, val agentId: String?, val automation: Boolean) : SystemNotice
 }
 
 /** 学習したスキル 1 つ（名前・変え方・ひとことの説明）。 */
@@ -453,6 +460,7 @@ internal object Parse {
             resetCommandKind(parts.filterIsInstance<MessagePart.Text>().singleOrNull()?.markdown)?.let { return SystemNotice.Reset(it) }
         }
         val provenance = obj.obj("provenance") ?: meta?.obj("provenance") ?: return null
+        if (provenance.string("kind") == "inter_session") return forwarded(obj.obj("senderSession"), provenance)
         if (provenance.string("kind") != "internal_system") return null
         return when (provenance.string("sourceTool")) {
             "cli_harness_context" -> {
@@ -462,6 +470,18 @@ internal object Parse {
             "claude_cli_task_notification" -> SystemNotice.TaskNotification
             else -> null
         }
+    }
+
+    /** 送り元。名前は Gateway が履歴に付ける `senderSession`（自動化はジョブの名前）、無ければ `provenance` の会話のキーから。 */
+    private fun forwarded(sender: JsonObject?, provenance: JsonObject): SystemNotice.Forwarded {
+        val key = sender?.string("sessionKey") ?: provenance.string("sourceSessionKey")
+        val parts = key?.split(':').orEmpty()
+        val agentId = sender?.string("agentId") ?: parts.getOrNull(1)?.takeIf { parts.firstOrNull() == "agent" }
+        return SystemNotice.Forwarded(
+            label = sender?.string("label")?.takeIf(String::isNotBlank),
+            agentId = agentId?.takeIf(String::isNotBlank),
+            automation = parts.size >= 4 && parts[0] == "agent" && parts[2] == "cron",
+        )
     }
 
     /**

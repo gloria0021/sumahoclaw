@@ -1058,15 +1058,34 @@ function drawMailBubble(g, scale, linePx) {
   dot.addColorStop(0, '#ff6a5c'); dot.addColorStop(1, '#e2342b');
   g.fillStyle = dot; g.beginPath(); g.arc(bx, by, br, 0, Math.PI * 2); g.fill();
 }
-let mailBubbleTexture = null, mailBubbleScale = 0;
+let mailBubbleTexture = null, mailBubbleScale = 0, mailBubbleWorld = null;
+function fitMailBubble(b) {
+  b.material.map = mailBubbleTexture; b.material.needsUpdate = true;
+  b.scale.set(mailBubbleWorld.w, mailBubbleWorld.h, 1);
+  b.center.set(0.5, mailBubbleWorld.tip);
+}
+// 吹き出しの左下の角を、画面の px の格子にそろえる（マスター指摘 2026-12-08: 上下に揺れるあいだ、px の途中に来ると
+// 封筒の線が 2 つの px にまたがって太さが変わって見えた）。揺れも 1 px ずつ動く
+const snapTmp = new THREE.Vector3();
+function snapToPixel(b) {
+  if (!mailBubbleWorld) return;
+  const unit = (camera.right - camera.left) / renderer.domElement.width;   // 画面の 1 px の長さ
+  snapTmp.copy(b.position).applyMatrix4(camera.matrixWorldInverse);
+  const left = snapTmp.x - mailBubbleWorld.w * b.center.x - camera.left;
+  const bottom = snapTmp.y - mailBubbleWorld.h * b.center.y - camera.bottom;
+  snapTmp.x += Math.round(left / unit) * unit - left;
+  snapTmp.y += Math.round(bottom / unit) * unit - bottom;
+  b.position.copy(snapTmp.applyMatrix4(camera.matrixWorld));
+}
 // 今の寄りで、吹き出しが画面（描く面の px）に何 px で出るかに合わせて描き直す。大きさがほぼ同じなら描き直さない
 function refreshMailBubble() {
   const pxPerUnit = renderer.domElement.width / Math.max(1e-6, camera.right - camera.left);
   const scale = (MAIL_BUBBLE_SIZE.w * pxPerUnit * MAIL_OVERSAMPLE) / MAIL_DESIGN.w;
   if (!isFinite(scale) || scale <= 0) return;
-  if (mailBubbleTexture && Math.abs(scale / mailBubbleScale - 1) < 0.05) return;
+  if (mailBubbleTexture && scale === mailBubbleScale) return;   // 大きさが少しでも変われば描き直す（絵と画面の px を 2:1 に保つ）
   const c = document.createElement('canvas');
-  c.width = Math.ceil(MAIL_DESIGN.w * scale); c.height = Math.ceil(MAIL_DESIGN.h * scale);
+  // 幅と高さは偶数（画面の 1 px = 絵の 2 px にきっちり合わせる）
+  c.width = 2 * Math.ceil(MAIL_DESIGN.w * scale / 2); c.height = 2 * Math.ceil(MAIL_DESIGN.h * scale / 2);
   drawMailBubble(c.getContext('2d'), scale, MAIL_LINE_DP * renderer.getPixelRatio() * MAIL_OVERSAMPLE);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
@@ -1074,15 +1093,16 @@ function refreshMailBubble() {
   t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.magFilter = THREE.LinearFilter;
   mailBubbleTexture?.dispose();
   mailBubbleTexture = t; mailBubbleScale = scale;
-  desks.forEach((d) => { if (d.bubble) d.bubble.material.map = t; });
+  // 部屋の中での大きさは、絵の px から逆に決める（画面では絵の 2 px がちょうど 1 px）
+  mailBubbleWorld = { w: c.width / (pxPerUnit * MAIL_OVERSAMPLE), h: c.height / (pxPerUnit * MAIL_OVERSAMPLE), tip: 1 - (MAIL_DESIGN.tipY * scale) / c.height };
+  desks.forEach((d) => { if (d.bubble) fitMailBubble(d.bubble); });
   invalidate();
 }
 function deskBubble(d) {
   if (!d.bubble) {
     if (!mailBubbleTexture) refreshMailBubble();
     const b = new THREE.Sprite(new THREE.SpriteMaterial({ map: mailBubbleTexture, transparent: true, depthTest: false }));
-    b.center.set(0.5, 1 - MAIL_DESIGN.tipY / MAIL_DESIGN.h);   // 尾の先を基準にする
-    b.scale.set(MAIL_BUBBLE_SIZE.w, MAIL_BUBBLE_SIZE.h, 1);
+    fitMailBubble(b);   // 尾の先を基準にする
     b.renderOrder = 10; b.visible = false; scene.add(b);
     d.bubble = b;
   }
@@ -1863,6 +1883,7 @@ function update(dt, t) {
     b.visible = !!state;
     if (!state) return;
     b.position.set(d.top.x, d.top.y + (reduced ? 0 : Math.sin(t * 2.2 + i) * 0.03), d.top.z);
+    snapToPixel(b);
   });
 }
 // 頭の上から z を 1 文字ずつ、画面の真上へ立ちのぼらせる。昇るほど左右の揺れが大きく、文字は大きく、薄くなる（煙のように）。

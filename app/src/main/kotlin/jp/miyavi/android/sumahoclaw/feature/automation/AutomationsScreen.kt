@@ -367,31 +367,20 @@ private fun AutomationRow(
         horizontalArrangement = Arrangement.spacedBy(Spacing.m),
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            val badge = scheduleBadge(job.schedule)
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
-                // 時刻か間隔はピルの面で囲んで目立たせる（マスター指定 2026-12-08）。無効のものは面も文字も引いた色にする
-                Text(
-                    badge.main,
-                    style = MaterialTheme.typography.titleLargeEmphasized,
-                    color = if (job.enabled) colors.onSecondaryContainer else colors.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.alignByBaseline().weight(1f, fill = false)
-                        .clip(CircleShape)
-                        .background(if (job.enabled) colors.secondaryContainer else colors.surfaceContainerHighest)
-                        .padding(horizontal = Spacing.m, vertical = Spacing.xs),
-                )
-                if (badge.sub.isNotEmpty()) {
-                    Text(
-                        badge.sub,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = colors.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.alignByBaseline().weight(1f, fill = false),
-                    )
-                }
-            }
+            // いつ動くかは、繰り返し方を先に（毎日 8:00・毎時 0分・1時間ごと）1 つのピルで囲んで目立たせる。
+            // 色は自分の吹き出しと同じ（マスター指定 2026-12-08）。無効のものは面も文字も引いた色にする
+            val accent = jp.miyavi.android.sumahoclaw.core.designsystem.accentContainer()
+            Text(
+                scheduleText(job.schedule),
+                style = MaterialTheme.typography.titleLargeEmphasized,
+                color = if (job.enabled) accent.content else colors.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(if (job.enabled) accent.container else colors.surfaceContainerHighest)
+                    .padding(horizontal = Spacing.m, vertical = Spacing.xs),
+            )
             Text(job.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             RunLine(job)
         }

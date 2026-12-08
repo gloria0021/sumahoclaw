@@ -768,17 +768,6 @@
     <string name="restart_done">Gateway に再接続しました</string>
     <string name="restart_failed">再起動を指示できませんでした</string>
     <string name="restart_timeout">Gateway に再接続できませんでした</string>
-    <string name="schedule_badge_cron">Cron</string>
-    <string name="schedule_badge_daily">毎日</string>
-    <string name="schedule_badge_days">%1$d日</string>
-    <string name="schedule_badge_every">ごと</string>
-    <string name="schedule_badge_hourly">毎時</string>
-    <string name="schedule_badge_hours">%1$d時間</string>
-    <string name="schedule_badge_minutes">%1$d分</string>
-    <string name="schedule_badge_monthly">毎月 %1$d日</string>
-    <string name="schedule_badge_once">1 回だけ</string>
-    <string name="schedule_badge_weekdays">平日</string>
-    <string name="schedule_badge_weekly">毎週 %1$s</string>
     <string name="schedule_cron">Cron %1$s</string>
     <string name="schedule_daily">毎日 %1$s</string>
     <string-array name="schedule_day_names">

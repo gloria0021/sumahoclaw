@@ -773,17 +773,6 @@
     <string name="restart_done">Reconnected to the Gateway</string>
     <string name="restart_failed">Couldn\'t request a restart</string>
     <string name="restart_timeout">Couldn\'t reconnect to the Gateway</string>
-    <string name="schedule_badge_cron">Cron</string>
-    <string name="schedule_badge_daily">Daily</string>
-    <string name="schedule_badge_days">%1$dd</string>
-    <string name="schedule_badge_every">Every</string>
-    <string name="schedule_badge_hourly">Hourly</string>
-    <string name="schedule_badge_hours">%1$dh</string>
-    <string name="schedule_badge_minutes">%1$dm</string>
-    <string name="schedule_badge_monthly">Monthly on day %1$d</string>
-    <string name="schedule_badge_once">Once</string>
-    <string name="schedule_badge_weekdays">Weekdays</string>
-    <string name="schedule_badge_weekly">Weekly %1$s</string>
     <string name="schedule_cron">Cron %1$s</string>
     <string name="schedule_daily">Daily at %1$s</string>
     <string-array name="schedule_day_names">

@@ -768,17 +768,6 @@
     <string name="restart_done">Gateway에 다시 연결했습니다</string>
     <string name="restart_failed">다시 시작을 요청하지 못했습니다</string>
     <string name="restart_timeout">Gateway에 다시 연결하지 못했습니다</string>
-    <string name="schedule_badge_cron">Cron</string>
-    <string name="schedule_badge_daily">매일</string>
-    <string name="schedule_badge_days">%1$d일</string>
-    <string name="schedule_badge_every">마다</string>
-    <string name="schedule_badge_hourly">매시간</string>
-    <string name="schedule_badge_hours">%1$d시간</string>
-    <string name="schedule_badge_minutes">%1$d분</string>
-    <string name="schedule_badge_monthly">매월 %1$d일</string>
-    <string name="schedule_badge_once">1회</string>
-    <string name="schedule_badge_weekdays">평일</string>
-    <string name="schedule_badge_weekly">매주 %1$s</string>
     <string name="schedule_cron">Cron %1$s</string>
     <string name="schedule_daily">매일 %1$s</string>
     <string-array name="schedule_day_names">

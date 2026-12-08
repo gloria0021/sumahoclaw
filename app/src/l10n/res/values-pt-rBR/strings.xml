@@ -778,17 +778,6 @@
     <string name="restart_done">Reconectado ao Gateway</string>
     <string name="restart_failed">Não foi possível solicitar a reinicialização</string>
     <string name="restart_timeout">Não foi possível reconectar ao Gateway</string>
-    <string name="schedule_badge_cron">Cron</string>
-    <string name="schedule_badge_daily">Diário</string>
-    <string name="schedule_badge_days">%1$dd</string>
-    <string name="schedule_badge_every">A cada</string>
-    <string name="schedule_badge_hourly">A cada hora</string>
-    <string name="schedule_badge_hours">%1$dh</string>
-    <string name="schedule_badge_minutes">%1$dmin</string>
-    <string name="schedule_badge_monthly">Todo dia %1$d</string>
-    <string name="schedule_badge_once">Uma vez</string>
-    <string name="schedule_badge_weekdays">Dias úteis</string>
-    <string name="schedule_badge_weekly">Semanal %1$s</string>
     <string name="schedule_cron">Cron %1$s</string>
     <string name="schedule_daily">Diariamente às %1$s</string>
     <string-array name="schedule_day_names">

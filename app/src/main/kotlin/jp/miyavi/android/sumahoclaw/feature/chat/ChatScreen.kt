@@ -1456,6 +1456,11 @@ private fun MessageList(
         val liveContinues = liveShown && liveText.isNotBlank() && liveRunId != null &&
             latestFirst.firstOrNull { !it.toolsOnly }?.let { it.contentType == ChatRow.CONTENT_REPLY && it.last.message.runId == liveRunId } == true
         val liveContinuedRow = if (liveContinues) latestFirst.firstOrNull { !it.toolsOnly } else null
+        // つないだら、前の応答までのツールの実行も生成中の応答の下の 1 行にまとめる
+        val liveTools = remember(liveContinuedRow, liveToolsRow) {
+            val chained = liveContinuedRow?.let { row -> row.chain.tools.ifEmpty { row.tools + row.last.message.parts.filterIsInstance<MessagePart.ToolCall>() } }.orEmpty()
+            chained + liveToolsRow?.tools.orEmpty()
+        }
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize().hazeSource(hazeState),
@@ -1481,7 +1486,7 @@ private fun MessageList(
                         LiveAssistantMessage(
                             text = liveText,
                             running = chat.running,
-                            tools = liveToolsRow?.tools.orEmpty(),
+                            tools = liveTools,
                             startedAt = chat.runStartedAt,
                             reportedOutputTokens = chat.reportedOutputTokens,
                             compacting = chat.activity == jp.miyavi.android.sumahoclaw.core.data.RunActivity.Compacting,

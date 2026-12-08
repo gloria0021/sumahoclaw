@@ -77,8 +77,12 @@ class ChatRowsTest {
         // ツールの後の応答もつながる（ツールはその応答の行に入る）
         assertEquals(ReplyChain(before = true, after = true), rows[2].chain)
         assertEquals(1, rows[2].tools.size)
-        // 最後の行だけが、全文のコピーを持つ
-        assertEquals(ReplyChain(before = true, after = false, copyText = "first\n\nsecond\n\nthird"), rows[3].chain)
+        // 最後の行だけが、全文のコピーと、あいだのツールの実行の全部を持つ
+        val last = rows[3].chain
+        assertEquals(true, last.before)
+        assertEquals(false, last.after)
+        assertEquals("first\n\nsecond\n\nthird", last.copyText)
+        assertEquals(listOf("c-t1"), last.tools.map { it.callId })
     }
 
     @Test fun differentRunsOrUserBetween_areNotLinked() {

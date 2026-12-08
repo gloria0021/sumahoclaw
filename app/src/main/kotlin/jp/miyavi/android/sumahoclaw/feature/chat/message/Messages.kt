@@ -175,15 +175,14 @@ fun AssistantMessage(
     /** 同じ実行の応答が前後に続くときのつながり（マスター指定 2026-12-08）。 */
     chain: jp.miyavi.android.sumahoclaw.feature.chat.ReplyChain = jp.miyavi.android.sumahoclaw.feature.chat.ReplyChain.NONE,
 ) {
-    val tools = remember(precedingTools, message.parts) { precedingTools + message.parts.filterIsInstance<MessagePart.ToolCall>() }
+    // 続いた応答では、あいだのツールの実行をまとめて最後の吹き出しの下の 1 行に出す
+    // （吹き出しのあいだに挟むとつながって見えなかった。マスター指定 2026-12-08）
+    val tools = remember(precedingTools, message.parts, chain) {
+        if (chain.linked) chain.tools else precedingTools + message.parts.filterIsInstance<MessagePart.ToolCall>()
+    }
     var toolsOpen by rememberSaveable(message.id) { mutableStateOf(false) }
     androidx.compose.runtime.CompositionLocalProvider(jp.miyavi.android.sumahoclaw.core.data.LocalMessageScope provides message.id) {
     ReplyLayout(modifier) {
-        // 続いた応答では、ツールの実行は動いた所（吹き出しの上、前の応答とのあいだ）に出す（マスター指定 2026-12-08）
-        if (chain.linked && tools.isNotEmpty()) {
-            ToolToggle(tools, toolsOpen, compact = true) { toolsOpen = !toolsOpen }
-            ToolDetails(tools, toolsOpen)
-        }
         var textIndex = 0
         // 続いて並ぶ画像は 1 行にまとめる（複数なら横にスクロール）。全画面ではメッセージの画像すべてを横にめくれる
         val allImages = remember(message.parts) { message.parts.filterIsInstance<MessagePart.Image>() }
@@ -220,7 +219,7 @@ fun AssistantMessage(
         // 文字を大きくして入りきらないときだけ折り返す
         val text = message.text
         val copyText = chain.copyText ?: text
-        val footerTools = !chain.linked && tools.isNotEmpty()
+        val footerTools = !chain.after && tools.isNotEmpty()
         if (!chain.after && (timeLabel != null || elapsedMs != null || footerTools || text.isNotBlank())) {
             val metadataColor = MaterialTheme.colorScheme.onSurfaceVariant
             androidx.compose.foundation.layout.FlowRow(
@@ -247,7 +246,7 @@ fun AssistantMessage(
                 }
             }
         }
-        // 開いたツールの実行は、その行の下に出す（続いた応答では吹き出しの上に出している）
+        // 開いたツールの実行は、その行の下に出す
         if (footerTools) ToolDetails(tools, toolsOpen)
     }
     }

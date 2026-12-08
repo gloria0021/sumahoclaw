@@ -47,10 +47,16 @@ data class ChatRow(
 /**
  * 同じ実行のエージェントの応答が続くときのつながり（マスター指定 2026-12-08）。
  * [before] は前（古い方）に同じ実行の応答の行がある、[after] は後ろに続く。続いた応答は吹き出しを分けたまま並べ、
- * 下の 1 行（時刻・回答時間・コピー・リアクション）は最後の吹き出しの下に 1 回だけ出す。[copyText] は最後の行で、続いた応答の全文
+ * 下の 1 行（時刻・回答時間・ツールの開閉・コピー・リアクション）は最後の吹き出しの下に 1 回だけ出す。[copyText] と [tools] は最後の行で、
+ * 続いた応答の全文と、あいだのツールの実行の全部（吹き出しのあいだにツールの開閉を挟むとつながって見えないため、まとめて下の 1 行に置く）
  */
 @Immutable
-data class ReplyChain(val before: Boolean, val after: Boolean, val copyText: String? = null) {
+data class ReplyChain(
+    val before: Boolean,
+    val after: Boolean,
+    val copyText: String? = null,
+    val tools: List<MessagePart.ToolCall> = emptyList(),
+) {
     val linked: Boolean get() = before || after
 
     companion object {
@@ -110,13 +116,14 @@ internal fun replyChains(groups: List<List<MessageUi>>): List<ReplyChain> {
     val after = BooleanArray(groups.size) { i -> i + 1 < groups.size && before[i + 1] }
     return groups.indices.map { i ->
         if (!before[i] && !after[i]) return@map ReplyChain.NONE
-        // 最後の行に、続いた応答の全文（コピー用）
-        val copy = if (!after[i]) {
-            var start = i
-            while (start > 0 && before[start]) start--
-            (start..i).map { groups[it].last().message.text.trim() }.filter(String::isNotEmpty).joinToString("\n\n")
-        } else null
-        ReplyChain(before[i], after[i], copy)
+        if (after[i]) return@map ReplyChain(before[i], after = true)
+        // 最後の行に、続いた応答の全文（コピー用）と、あいだのツールの実行の全部
+        var start = i
+        while (start > 0 && before[start]) start--
+        val range = start..i
+        val copy = range.map { groups[it].last().message.text.trim() }.filter(String::isNotEmpty).joinToString("\n\n")
+        val tools = range.flatMap { r -> groups[r].flatMap { it.message.parts.filterIsInstance<MessagePart.ToolCall>() } }
+        ReplyChain(before[i], after = false, copy, tools)
     }
 }
 

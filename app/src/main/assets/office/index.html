@@ -1048,7 +1048,8 @@ const mailBubbleTexture = (() => {
     g.fillStyle = 'rgba(40, 48, 64, 0.06)';
     g.beginPath(); g.moveTo(ex, ey + eh); g.lineTo(cx, ey + eh * 0.5); g.lineTo(ex + ew, ey + eh); g.closePath(); g.fill();
     g.restore();
-    g.lineJoin = 'round'; g.lineCap = 'round'; g.lineWidth = 11; g.strokeStyle = '#33363d';
+    // 線は黒に近い墨色（マスター指定 2026-12-08: #33363d だと縮めたときに灰色に見えた）。縮めても薄まらないよう少し太く
+    g.lineJoin = 'round'; g.lineCap = 'round'; g.lineWidth = 13; g.strokeStyle = '#16171a';
     g.beginPath(); g.roundRect(ex, ey, ew, eh, er); g.stroke();
     // ふたの V
     g.beginPath(); g.moveTo(ex + 10, ey + 12); g.lineTo(cx, ey + eh * 0.58); g.lineTo(ex + ew - 10, ey + 12); g.stroke();

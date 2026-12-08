@@ -515,7 +515,7 @@ internal val MessageBubbleShape: androidx.compose.ui.graphics.Shape
 
 /**
  * 回答にかかった時間。タイマーのアイコンと時間だけ（読み上げは「回答まで約…」）。
- * 自動化の実行結果では、実行の始まりから届くまでを「ジョブ実行 32秒」の形で出す（マスター指定 2026-12-09）。
+ * 自動化の実行結果では、自動化のアイコンと、実行の始まりから届くまでを「ジョブ実行 32秒」の形で出す（マスター指定 2026-12-09）。
  */
 @Composable
 private fun ElapsedLabel(elapsedMs: Long, automation: Boolean = false) {
@@ -533,7 +533,8 @@ private fun ElapsedLabel(elapsedMs: Long, automation: Boolean = false) {
         horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(painterResource(R.drawable.ic_huge_timer), contentDescription = null, tint = color, modifier = Modifier.size(Dimens.smallIcon))
+        // ジョブの実行は、サイドパネルの自動化と同じアイコン（マスター指定 2026-12-09）
+        Icon(painterResource(if (automation) R.drawable.ic_huge_automation else R.drawable.ic_huge_timer), contentDescription = null, tint = color, modifier = Modifier.size(Dimens.smallIcon))
         Text(label, style = MaterialTheme.typography.labelMedium, color = color, maxLines = 1)
     }
 }

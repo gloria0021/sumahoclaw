@@ -1866,7 +1866,8 @@ function update(dt, t) {
     updateZzz(c, sleeping, t, p.slot);
     // 机で動いているあいだは、頭から記号（# @ $ …）がぶわーっと出る（マスター指定 2026-12-08: 吹き出しよりこちらがよい）。
     // そのあいだは吹き出しを出さない（下の bubbleState）
-    const grawlixOn = p.place === 'desk' && !p.walk && !!p.agent.busy;
+    // 記号は純粋なセッション稼働中だけ。ジョブ稼働中は座っていても時計のまま（マスター指定 2026-12-08）
+    const grawlixOn = p.place === 'desk' && !p.walk && !!p.agent.session;
     updateGrawlix(c, grawlixOn, tmp, t, p.slot);
     // 吹き出し（マスター指定 2026-12-08）:
     //   セッションが動いていればコード、自動化（ジョブ）が動いていれば時計。どちらも机での仕事の印なので、椅子に座ってから PC の上に出す

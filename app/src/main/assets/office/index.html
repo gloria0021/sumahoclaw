@@ -1048,11 +1048,12 @@ const mailBubbleTexture = (() => {
     g.fillStyle = 'rgba(40, 48, 64, 0.06)';
     g.beginPath(); g.moveTo(ex, ey + eh); g.lineTo(cx, ey + eh * 0.5); g.lineTo(ex + ew, ey + eh); g.closePath(); g.fill();
     g.restore();
-    // 線は黒に近い墨色（マスター指定 2026-12-08: #33363d だと縮めたときに灰色に見えた）。縮めても薄まらないよう少し太く
-    g.lineJoin = 'round'; g.lineCap = 'round'; g.lineWidth = 13; g.strokeStyle = '#16171a';
+    // 線は黒に近い墨色で太く（マスター指摘 2026-12-08: 実機で薄い）。この絵はパネルでは横 40 px ほどに縮むので、
+    // 細い線は周りの白と混ざって灰色に薄まる。縮んでも 2～3 px 残る太さ（28 / 512）にする
+    g.lineJoin = 'round'; g.lineCap = 'round'; g.lineWidth = 28; g.strokeStyle = '#16171a';
     g.beginPath(); g.roundRect(ex, ey, ew, eh, er); g.stroke();
     // ふたの V
-    g.beginPath(); g.moveTo(ex + 10, ey + 12); g.lineTo(cx, ey + eh * 0.58); g.lineTo(ex + ew - 10, ey + 12); g.stroke();
+    g.beginPath(); g.moveTo(ex + 18, ey + 20); g.lineTo(cx, ey + eh * 0.56); g.lineTo(ex + ew - 18, ey + 20); g.stroke();
     // 赤い丸（白い縁）
     const bx = ex + ew - 8, by = ey + 8, br = 38;
     g.save(); g.shadowColor = 'rgba(120, 20, 20, 0.3)'; g.shadowBlur = 10; g.shadowOffsetY = 3;

@@ -251,6 +251,7 @@ private fun DocumentBlock(body: String) {
             typography = LocalMarkdownTypography.current,
             padding = LocalMarkdownPadding.current,
             dimens = LocalMarkdownDimens.current,
+            annotator = com.mikepenz.markdown.compose.LocalMarkdownAnnotator.current,
             components = LocalMarkdownComponents.current,
             modifier = Modifier.fillMaxWidth().padding(start = Spacing.l, end = Spacing.l, bottom = Spacing.l),
         )

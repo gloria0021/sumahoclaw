@@ -585,6 +585,14 @@ fun ToolDetails(parts: List<MessagePart.ToolCall>, expanded: Boolean, modifier: 
     }
 }
 
+/**
+ * 会話の本文は、段落の中の 1 つだけの改行もそのまま改行にする（Control UI と同じ。流れてくる途中の表示とも揃う）。
+ * Markdown の決まりどおりに空白へ変えると、2 行の返事が 1 行につながって見えた（マスター指摘 2026-12-09）。
+ */
+internal val ChatMarkdownAnnotator = com.mikepenz.markdown.model.markdownAnnotator(
+    config = com.mikepenz.markdown.model.markdownAnnotatorConfig(eolAsNewLine = true),
+)
+
 @Composable
 private fun MarkdownText(markdown: String, parsed: com.mikepenz.markdown.model.State?) {
     SelectionContainer {
@@ -593,9 +601,9 @@ private fun MarkdownText(markdown: String, parsed: com.mikepenz.markdown.model.S
         val components = rememberHighlightComponents(LocalSearchHighlight.current)
         if (parsed != null) {
             // 解析済み（ViewModel で作った）。組み立てるだけ
-            Markdown(state = parsed, colors = markdownColor(), typography = appMarkdownTypography(), padding = appMarkdownPadding(), components = components)
+            Markdown(state = parsed, colors = markdownColor(), typography = appMarkdownTypography(), padding = appMarkdownPadding(), annotator = ChatMarkdownAnnotator, components = components)
         } else {
-            Markdown(content = markdown, colors = markdownColor(), typography = appMarkdownTypography(), padding = appMarkdownPadding(), components = components)
+            Markdown(content = markdown, colors = markdownColor(), typography = appMarkdownTypography(), padding = appMarkdownPadding(), annotator = ChatMarkdownAnnotator, components = components)
         }
     }
 }

@@ -1366,6 +1366,8 @@ private fun MessageList(
     val latestFirst = remember(rows) { rows.asReversed() }
     // 一番古い行だけ上の余白を付けない。位置（index）で比べると、1 件増えるたびに全部の行の index がずれて組み直しになる
     val oldestKey = rows.firstOrNull()?.key
+    // ほかの会話から届いた行の送り元は、エージェントの表示名で出す
+    val agentNames = remember(state.agents.agents) { state.agents.agents.associate { it.id to it.name } }
     val live = chat?.live
     val liveText = live?.text.orEmpty()
     when {
@@ -1513,7 +1515,7 @@ private fun MessageList(
                 val notice = message.notice
                 if (notice != null) {
                     // コンテキストの圧縮などのお知らせは、吹き出しではなく区切りで出す
-                    SystemNoticeDivider(notice, message.text, item.markdown.singleOrNull(), itemModifier)
+                    SystemNoticeDivider(notice, message.text, item.markdown.singleOrNull(), itemModifier, agentNames)
                 } else if (message.parts.isEmpty()) {
                     // モデルの切り替えの記録だけの行
                     if (modelChange != null) ModelChangeDivider(modelChange, itemModifier)

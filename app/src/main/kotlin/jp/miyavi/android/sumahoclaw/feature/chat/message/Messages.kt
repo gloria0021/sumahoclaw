@@ -293,6 +293,8 @@ fun SystemNoticeDivider(
     body: String,
     parsed: com.mikepenz.markdown.model.State?,
     modifier: Modifier = Modifier,
+    /** エージェントの id から表示名（ほかの会話から届いた行の送り元に使う。Control UI と同じく表示名で出す）。 */
+    agentNames: Map<String, String> = emptyMap(),
 ) {
     if (notice is SystemNotice.SkillsLearned) {
         SkillLearnedNotice(notice, modifier)
@@ -318,7 +320,7 @@ fun SystemNoticeDivider(
         )
         is SystemNotice.SkillsLearned -> return
         is SystemNotice.Forwarded -> {
-            val source = notice.label ?: notice.agentId?.takeUnless { notice.automation }
+            val source = notice.label ?: notice.agentId?.takeUnless { notice.automation }?.let { agentNames[it] ?: it }
                 ?: stringResource(if (notice.automation) R.string.chat_notice_forwarded_automation else R.string.chat_notice_forwarded_other)
             stringResource(R.string.chat_notice_forwarded, source)
         }

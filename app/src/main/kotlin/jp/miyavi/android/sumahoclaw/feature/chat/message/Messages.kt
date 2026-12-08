@@ -151,8 +151,6 @@ fun UserMessage(
                         Icon(painterResource(R.drawable.ic_huge_copy), contentDescription = stringResource(R.string.action_copy), tint = metadataColor, modifier = Modifier.offset(x = if (onReuse != null) -Spacing.xs else 0.dp).size(Dimens.smallIcon))
                     }
                 }
-                // リアクション（マスター指定 2026-12-08）
-                MessageReactionControls(message.id, metadataColor, Modifier.offset(x = -Spacing.s))
             }
         }
     }

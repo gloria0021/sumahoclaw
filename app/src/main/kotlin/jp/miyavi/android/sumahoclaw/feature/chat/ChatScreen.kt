@@ -258,7 +258,7 @@ internal fun ChatScreen(
         // メッセージの下の「見た」のリアクション（マスター指定 2026-12-08）
         jp.miyavi.android.sumahoclaw.feature.chat.message.LocalReactions provides
             if (!viewModel.reactionsSupported()) null
-            else jp.miyavi.android.sumahoclaw.feature.chat.message.MessageReactions(state.chat?.reactions.orEmpty(), viewModel::toggleReaction),
+            else jp.miyavi.android.sumahoclaw.feature.chat.message.MessageReactions(state.chat?.reactions.orEmpty(), viewModel::pickReaction),
         LocalWorktreeNaming provides WorktreeNaming(
             takenNames = viewModel::takenWorktreeNames,
             archived = { agentId -> state.sessionsByAgent[agentId]?.archived.orEmpty() },

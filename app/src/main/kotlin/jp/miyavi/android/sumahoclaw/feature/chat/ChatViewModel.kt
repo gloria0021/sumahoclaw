@@ -651,13 +651,20 @@ class ChatViewModel(
 
     /**
      * メッセージのリアクションを付け外しする（選べるのは ✅・⏳。マスター指定 2026-12-08）。
-     * 付いていれば外し、無ければ付ける。失敗したら戻して知らせる
+     * 1 つのメッセージに 1 つ（マスター指定 2026-12-08）。同じものを選んだら外し、別のものなら今のものを外してから付ける。
+     * 失敗したら戻して知らせる
      */
-    fun toggleReaction(messageId: String, emoji: String) {
+    fun pickReaction(messageId: String, emoji: String) {
         val chat = currentChat.value ?: return
-        val remove = chat.state.value.reactions[messageId].orEmpty().any { it.emoji == emoji }
+        val current = chat.state.value.reactions[messageId].orEmpty().map { it.emoji }
+        val same = current.filter { jp.miyavi.android.sumahoclaw.feature.chat.message.sameReaction(it, emoji) }
         viewModelScope.launch {
-            if (!chat.setReaction(messageId, emoji, remove)) _events.tryEmit(ChatEvent.ReactionFailed)
+            val ok = if (same.isNotEmpty()) {
+                same.all { chat.setReaction(messageId, it, remove = true) }
+            } else {
+                current.all { chat.setReaction(messageId, it, remove = true) } && chat.setReaction(messageId, emoji, remove = false)
+            }
+            if (!ok) _events.tryEmit(ChatEvent.ReactionFailed)
         }
     }
 

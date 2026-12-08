@@ -268,6 +268,7 @@
     <string name="chat_permission_workspace">Workspace</string>
     <string name="chat_permission_workspace_description">AI reviews additional access and falls back to human review.</string>
     <string name="chat_reaction_add_cd">Add reaction</string>
+    <string name="chat_reaction_change_cd">Reaction %1$s. Tap to change</string>
     <string name="chat_reaction_failed">Couldn\'t add the reaction</string>
     <string name="chat_reaction_pick_cd">React with %1$s</string>
     <string name="chat_reaction_remove_cd">Remove %1$s reaction</string>

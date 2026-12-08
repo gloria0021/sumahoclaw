@@ -268,6 +268,7 @@
     <string name="chat_permission_workspace">Arbeitsbereich</string>
     <string name="chat_permission_workspace_description">Zusätzlicher Zugriff wird von der KI geprüft und bei Bedarf an eine Person übergeben.</string>
     <string name="chat_reaction_add_cd">Reaktion hinzufügen</string>
+    <string name="chat_reaction_change_cd">Reaktion %1$s. Zum Ändern tippen</string>
     <string name="chat_reaction_failed">Reaktion konnte nicht hinzugefügt werden</string>
     <string name="chat_reaction_pick_cd">Mit %1$s reagieren</string>
     <string name="chat_reaction_remove_cd">Reaktion %1$s entfernen</string>

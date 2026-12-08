@@ -170,6 +170,7 @@
     <string name="chat_notice_show">中身を開く</string>
     <string name="chat_notice_hide">中身を閉じる</string>
     <string name="chat_reaction_add_cd">リアクションを付ける</string>
+    <string name="chat_reaction_change_cd">リアクション %1$s。押すと変えられます</string>
     <string name="chat_reaction_pick_cd">%1$s を付ける</string>
     <string name="chat_reaction_remove_cd">%1$s を外す</string>
     <string name="chat_reaction_failed">リアクションを付けられませんでした</string>

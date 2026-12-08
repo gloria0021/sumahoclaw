@@ -199,6 +199,7 @@
     <string name="chat_context_tokens">%1$s / %2$s トークン</string>
     <string name="chat_document_block">文章作成</string>
     <string name="chat_elapsed">回答まで約%1$s</string>
+    <string name="chat_elapsed_automation">ジョブ実行 %1$s</string>
     <string name="chat_elapsed_minutes_seconds">%1$d分%2$d秒</string>
     <string name="chat_elapsed_seconds">%1$d秒</string>
     <string name="chat_empty_title">何をしましょうか</string>

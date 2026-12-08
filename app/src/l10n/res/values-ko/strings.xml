@@ -199,6 +199,7 @@
     <string name="chat_context_tokens">%1$s / %2$s 토큰</string>
     <string name="chat_document_block">문서 작성</string>
     <string name="chat_elapsed">답변까지 약 %1$s</string>
+    <string name="chat_elapsed_automation">작업 실행 %1$s</string>
     <string name="chat_elapsed_minutes_seconds">%1$d분 %2$d초</string>
     <string name="chat_elapsed_seconds">%1$d초</string>
     <string name="chat_empty_title">무엇을 할까요?</string>

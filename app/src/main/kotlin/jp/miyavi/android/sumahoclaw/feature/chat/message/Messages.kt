@@ -235,7 +235,7 @@ fun AssistantMessage(
                         maxLines = 1,
                     )
                 }
-                elapsedMs?.let { ElapsedLabel(it) }
+                elapsedMs?.let { ElapsedLabel(it, automation = message.automationResult) }
                 if (footerTools) ToolToggle(tools, toolsOpen, compact = true) { toolsOpen = !toolsOpen }
                 // 返信（入力欄へ引用）は外した。文字を選んで「プロンプトに入力」で足す（マスター指定 2026-11-25）
                 if (text.isNotBlank()) {
@@ -513,16 +513,20 @@ internal val MessageBubbleShape: androidx.compose.ui.graphics.Shape
     @OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
     @Composable get() = MaterialTheme.shapes.largeIncreased
 
-/** 回答にかかった時間。タイマーのアイコンと時間だけ（読み上げは「回答まで約…」）。 */
+/**
+ * 回答にかかった時間。タイマーのアイコンと時間だけ（読み上げは「回答まで約…」）。
+ * 自動化の実行結果では、実行の始まりから届くまでを「ジョブ実行 32秒」の形で出す（マスター指定 2026-12-09）。
+ */
 @Composable
-private fun ElapsedLabel(elapsedMs: Long) {
+private fun ElapsedLabel(elapsedMs: Long, automation: Boolean = false) {
     val seconds = (elapsedMs / 1_000).coerceAtLeast(1)
     val duration = if (seconds < 60) {
         stringResource(R.string.chat_elapsed_seconds, seconds)
     } else {
         stringResource(R.string.chat_elapsed_minutes_seconds, seconds / 60, seconds % 60)
     }
-    val description = stringResource(R.string.chat_elapsed, duration)
+    val label = if (automation) stringResource(R.string.chat_elapsed_automation, duration) else duration
+    val description = if (automation) label else stringResource(R.string.chat_elapsed, duration)
     val color = MaterialTheme.colorScheme.onSurfaceVariant
     Row(
         Modifier.clearAndSetSemantics { contentDescription = description },
@@ -530,7 +534,7 @@ private fun ElapsedLabel(elapsedMs: Long) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(painterResource(R.drawable.ic_huge_timer), contentDescription = null, tint = color, modifier = Modifier.size(Dimens.smallIcon))
-        Text(duration, style = MaterialTheme.typography.labelMedium, color = color, maxLines = 1)
+        Text(label, style = MaterialTheme.typography.labelMedium, color = color, maxLines = 1)
     }
 }
 

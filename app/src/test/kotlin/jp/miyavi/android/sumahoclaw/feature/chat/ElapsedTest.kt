@@ -26,13 +26,18 @@ class ElapsedTest {
         assertEquals(listOf(null, 5_000L, null, 76_000L), formatMessages(messages) { "" }.map { it.elapsedMs })
     }
 
-    @Test fun automationResult_hasNoElapsed() {
+    @Test fun automationResult_showsRunDuration_notTimeSincePrompt() {
         val result = message(
-            """{"role":"assistant","content":"today","timestamp":90000,"openclawAutomation":{"kind":"cron","jobId":"j","runId":"cron:j:1"}}""",
+            """{"role":"assistant","content":"today","timestamp":90000,"openclawAutomation":{"kind":"cron","jobId":"j","runId":"cron:j:65000"}}""",
             2,
         )
+        val unknownRun = message(
+            """{"role":"assistant","content":"today","timestamp":95000,"openclawAutomation":{"kind":"cron","jobId":"j","runId":"other"}}""",
+            3,
+        )
         assertTrue(result.automationResult)
-        val messages = listOf(user(0, 0), reply(5_000, "u0", 1), result)
-        assertEquals(listOf(null, 5_000L, null), formatMessages(messages) { "" }.map { it.elapsedMs })
+        val messages = listOf(user(0, 0), reply(5_000, "u0", 1), result, unknownRun)
+        // 実行の始まり（runId の末尾）から届くまで。形が違えば出さない（前の発言からは測らない）
+        assertEquals(listOf(null, 5_000L, 25_000L, null), formatMessages(messages) { "" }.map { it.elapsedMs })
     }
 }

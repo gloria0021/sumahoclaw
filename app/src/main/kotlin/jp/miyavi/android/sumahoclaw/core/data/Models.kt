@@ -155,6 +155,11 @@ data class ChatMessage(
      * 利用者の発言への返信ではないので、回答までの時間を出さない（マスター指摘 2026-12-09）。
      */
     val automationResult: Boolean = false,
+    /**
+     * その自動化の実行が始まった時刻（`openclawAutomation.runId` = `cron:<jobId>:<開始のミリ秒>` の末尾）。
+     * 回答までの時間の代わりに、実行の始まりから届くまでを出す（マスター指定 2026-12-09）。形が違えば null。
+     */
+    val automationStartedAt: Long? = null,
 ) {
     enum class Role { USER, ASSISTANT, TOOL_RESULT, SYSTEM }
 
@@ -447,6 +452,8 @@ internal object Parse {
             notice = notice,
             interSession = (obj.obj("provenance") ?: meta?.obj("provenance"))?.string("kind") == "inter_session",
             automationResult = obj.obj("openclawAutomation")?.string("kind") == "cron",
+            automationStartedAt = obj.obj("openclawAutomation")?.takeIf { it.string("kind") == "cron" }
+                ?.string("runId")?.substringAfterLast(':')?.toLongOrNull(),
         )
     }
 

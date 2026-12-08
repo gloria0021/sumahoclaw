@@ -201,6 +201,7 @@
     <string name="chat_context_tokens">%1$s / %2$s tokens</string>
     <string name="chat_document_block">Redação</string>
     <string name="chat_elapsed">Respondeu em cerca de %1$s</string>
+    <string name="chat_elapsed_automation">Execução do job %1$s</string>
     <string name="chat_elapsed_minutes_seconds">%1$d min %2$d s</string>
     <string name="chat_elapsed_seconds">%1$d s</string>
     <string name="chat_empty_title">Em que posso ajudar?</string>

@@ -1215,14 +1215,17 @@ internal fun formatMessages(messages: List<ChatMessage>, timeFormatter: (Long) -
             latestPrompt = message
             message.runId?.let { promptsByRun[it] = message }
         }
-        // 自動化の実行結果（announce で直接届いたもの）も、誰かへの返信ではないので時間を出さない
-        val elapsed = if (message.role == ChatMessage.Role.ASSISTANT && !message.isError && !message.interSession && !message.automationResult) {
+        // 自動化の実行結果（announce で直接届いたもの）は誰かへの返信ではないので、実行の始まりから届くまでを出す
+        val automationStart = message.automationStartedAt
+        val end = message.timestamp
+        val elapsed = if (message.automationResult) {
+            if (automationStart != null && end != null && end >= automationStart) end - automationStart else null
+        } else if (message.role == ChatMessage.Role.ASSISTANT && !message.isError && !message.interSession) {
             val runId = message.runId
             val prompt = if (runId == null) latestPrompt else {
                 promptsByRun[runId] ?: latestPrompt?.takeIf { it.runId == null }
             }
             val start = prompt?.timestamp
-            val end = message.timestamp
             if (start != null && end != null && end >= start) end - start else null
         } else {
             null

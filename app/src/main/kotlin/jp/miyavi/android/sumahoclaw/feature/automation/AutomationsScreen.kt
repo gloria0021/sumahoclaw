@@ -370,18 +370,22 @@ private fun AutomationRow(
             // いつ動くかは、繰り返し方を先に（毎日 8:00・毎時 0分・1時間ごと）1 つのピルで囲んで目立たせる。
             // 色は自分の吹き出しと同じ（マスター指定 2026-12-08）。無効のものは面も文字も引いた色にする
             val accent = jp.miyavi.android.sumahoclaw.core.designsystem.accentContainer()
-            Text(
-                scheduleText(job.schedule),
-                style = MaterialTheme.typography.titleLargeEmphasized,
-                color = if (job.enabled) accent.content else colors.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .background(if (job.enabled) accent.container else colors.surfaceContainerHighest)
-                    .padding(horizontal = Spacing.m, vertical = Spacing.xs),
-            )
-            Text(job.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            // 名前はピルの右に並べる（マスター指定 2026-12-08）。ピルは長い式でも幅を取りすぎないよう上限を付ける
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
+                Text(
+                    scheduleText(job.schedule),
+                    style = MaterialTheme.typography.titleLargeEmphasized,
+                    color = if (job.enabled) accent.content else colors.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .widthIn(max = Dimens.automationSchedulePillMaxWidth)
+                        .clip(CircleShape)
+                        .background(if (job.enabled) accent.container else colors.surfaceContainerHighest)
+                        .padding(horizontal = Spacing.m, vertical = Spacing.xs),
+                )
+                Text(job.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            }
             RunLine(job)
         }
         val motion = MaterialTheme.motionScheme

@@ -64,7 +64,17 @@ fun officeAvatarOf(agentId: String, chosen: Map<String, Int>): Int {
  * [unread] は未読の会話が 1 つでもあるか（タブのバッジと同じ数え方）。手が空いているとき、未読があれば起きて 8 割はデスクでメール・文章、
  * 2 割でコーヒーかソファ。無ければ寝る（マスター指定 2026-12-08）。
  */
-internal data class OfficeAgent(val id: String, val name: String, val running: Boolean, val updatedAt: Long?, val unread: Boolean = false)
+internal data class OfficeAgent(
+    val id: String,
+    val name: String,
+    val running: Boolean,
+    val updatedAt: Long?,
+    val unread: Boolean = false,
+    /** 会話（自動化ではないセッション）が動いている。PC の上にコードの吹き出し（マスター指定 2026-12-08）。 */
+    val sessionRunning: Boolean = false,
+    /** 自動化（ジョブ）が動いている。PC の上に時計の吹き出し（マスター指定 2026-12-08）。 */
+    val jobRunning: Boolean = false,
+)
 
 internal fun officeAgents(
     agents: List<Agent>,
@@ -75,10 +85,13 @@ internal fun officeAgents(
         val list = sessionsByAgent[agent.id]
         val all = listOfNotNull(list?.home) + list?.sessions.orEmpty()
         // 自動化の実行中も作業中（デスクで仕事）にする（マスター指定 2026-12-06）
-        val running = all.any { it.running } || agent.id in automationBusy
+        val sessionRunning = all.any { it.running && !it.isAutomation }
+        val jobRunning = agent.id in automationBusy || all.any { it.running && it.isAutomation }
         OfficeAgent(
-            agent.id, agent.name, running = running, updatedAt = all.mapNotNull { it.updatedAt }.maxOrNull(),
+            agent.id, agent.name, running = sessionRunning || jobRunning, updatedAt = all.mapNotNull { it.updatedAt }.maxOrNull(),
             unread = all.any { it.unread },
+            sessionRunning = sessionRunning,
+            jobRunning = jobRunning,
         )
     }
 
@@ -186,6 +199,9 @@ internal fun AgentOffice(
                     put("busy", a.running)
                     // 手が空いているとき: 未読があれば起きて主にデスクで過ごし、無ければ寝る。未読があれば PC の上に未読メールの吹き出し（マスター指定 2026-12-08）
                     put("roam", a.unread)
+                    // PC の上の吹き出し: セッション稼働中はコード、ジョブ稼働中は時計（マスター指定 2026-12-08）
+                    put("session", a.sessionRunning)
+                    put("job", a.jobRunning)
                 }
             },
         ).toString()

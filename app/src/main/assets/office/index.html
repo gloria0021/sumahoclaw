@@ -1005,8 +1005,10 @@ function glyphMaterial(ch) {
   });
   return glyphTextures[ch];
 }
-// PC の上の未読メールの吹き出し（マスター指定 2026-12-08: 2D で描く。立体は部屋の中で重たく見えた）。
-//   尾まで 1 本の線でつないだ白い角丸の吹き出し・やわらかい影の中に、白い封筒（黒い縁と V）と、白い縁の赤い丸。
+// PC の上の吹き出し（マスター指定 2026-12-08: 2D で描く。立体は部屋の中で重たく見えた）。
+//   尾まで 1 本の線でつないだ白い角丸の吹き出し・やわらかい影の中に、黒い線の絵を 1 つ:
+//   未読メール（白い封筒に黒い縁と V、白い縁の赤い丸）・セッション稼働中（コードの </>）・ジョブ稼働中（時計）。
+//   出す順は セッション稼働中 → ジョブ稼働中 → 未読メール（マスター指定 2026-12-08）。
 //   尾の先が PC の上に来るよう、絵の下端の近くを基準に置く。
 //   絵は、画面に出る大きさに合わせて描く（マスター指摘 2026-12-08: 512 px の大きな絵を小さく縮めて出していたので、
 //   細い線が周りの白と混ざって灰色に薄まっていた）。部屋の寄りが変わったら描き直す。線の太さは dp で決める
@@ -1014,7 +1016,8 @@ const MAIL_DESIGN = { w: 512, h: 448, tipY: 404 };   // 形を決める座標（
 const MAIL_BUBBLE_SIZE = { w: 1.0, h: 0.875 };       // 部屋の中での大きさ（絵の縦横の比のまま）
 const MAIL_LINE_DP = 0.8;                            // 封筒の縁と V の線の太さ（マスター指定 2026-12-08）
 const MAIL_OVERSAMPLE = 2;                           // 押して寄ったときにもぼけないよう、画面の 2 倍で描く
-function drawMailBubble(g, scale, linePx) {
+const BUBBLE_KINDS = ['mail', 'code', 'clock'];
+function drawDeskBubble(g, scale, linePx, kind) {
   const { w } = MAIL_DESIGN, u = 1 / scale;          // u: 描く絵の 1 px を、形の座標に直した長さ
   g.scale(scale, scale);
   const x = 44, y = 30, bw = w - 88, bh = 300, r = 84, tipX = w / 2, tipY = MAIL_DESIGN.tipY;
@@ -1039,8 +1042,23 @@ function drawMailBubble(g, scale, linePx) {
   g.fillStyle = fill; g.fill();
   g.restore();
   outline(); g.lineWidth = Math.max(1, linePx * 0.6) * u; g.strokeStyle = 'rgba(40, 52, 72, 0.18)'; g.stroke();
+  const cx = w / 2, cy = 30 + 150;
+  g.lineJoin = 'round'; g.lineCap = 'round'; g.lineWidth = linePx * u; g.strokeStyle = '#000000';
+  if (kind === 'code') {   // </>（封筒と同じくらいの大きさ）
+    g.beginPath();
+    g.moveTo(cx - 58, cy - 70); g.lineTo(cx - 122, cy); g.lineTo(cx - 58, cy + 70);
+    g.moveTo(cx + 58, cy - 70); g.lineTo(cx + 122, cy); g.lineTo(cx + 58, cy + 70);
+    g.moveTo(cx + 26, cy - 88); g.lineTo(cx - 26, cy + 88);
+    g.stroke();
+    return;
+  }
+  if (kind === 'clock') {   // 時計（文字盤と、10 時すぎを指す 2 本の針）
+    g.beginPath(); g.arc(cx, cy, 96, 0, Math.PI * 2); g.stroke();
+    g.beginPath(); g.moveTo(cx, cy - 58); g.lineTo(cx, cy); g.lineTo(cx + 44, cy + 28); g.stroke();
+    return;
+  }
   // 白い封筒（吹き出しの真ん中に、周りを広く空けて置く）
-  const ew = 236, eh = 162, er = 20, cx = w / 2, ex = cx - ew / 2, ey = 30 + 150 - eh / 2;
+  const ew = 236, eh = 162, er = 20, ex = cx - ew / 2, ey = cy - eh / 2;
   g.save();
   g.beginPath(); g.roundRect(ex, ey, ew, eh, er); g.clip();
   const body = g.createLinearGradient(0, ey, 0, ey + eh);
@@ -1058,9 +1076,10 @@ function drawMailBubble(g, scale, linePx) {
   dot.addColorStop(0, '#ff6a5c'); dot.addColorStop(1, '#e2342b');
   g.fillStyle = dot; g.beginPath(); g.arc(bx, by, br, 0, Math.PI * 2); g.fill();
 }
-let mailBubbleTexture = null, mailBubbleScale = 0, mailBubbleWorld = null;
-function fitMailBubble(b) {
-  b.material.map = mailBubbleTexture; b.material.needsUpdate = true;
+let bubbleTextures = null, mailBubbleScale = 0, mailBubbleWorld = null;
+function fitMailBubble(b, kind = b.userData.kind ?? 'mail') {
+  b.userData.kind = kind;
+  b.material.map = bubbleTextures[kind]; b.material.needsUpdate = true;
   b.scale.set(mailBubbleWorld.w, mailBubbleWorld.h, 1);
   b.center.set(0.5, mailBubbleWorld.tip);
 }
@@ -1082,17 +1101,22 @@ function refreshMailBubble() {
   const pxPerUnit = renderer.domElement.width / Math.max(1e-6, camera.right - camera.left);
   const scale = (MAIL_BUBBLE_SIZE.w * pxPerUnit * MAIL_OVERSAMPLE) / MAIL_DESIGN.w;
   if (!isFinite(scale) || scale <= 0) return;
-  if (mailBubbleTexture && scale === mailBubbleScale) return;   // 大きさが少しでも変われば描き直す（絵と画面の px を 2:1 に保つ）
-  const c = document.createElement('canvas');
+  if (bubbleTextures && scale === mailBubbleScale) return;   // 大きさが少しでも変われば描き直す（絵と画面の px を 2:1 に保つ）
   // 幅と高さは偶数（画面の 1 px = 絵の 2 px にきっちり合わせる）
-  c.width = 2 * Math.ceil(MAIL_DESIGN.w * scale / 2); c.height = 2 * Math.ceil(MAIL_DESIGN.h * scale / 2);
-  drawMailBubble(c.getContext('2d'), scale, MAIL_LINE_DP * renderer.getPixelRatio() * MAIL_OVERSAMPLE);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  // ちょうど 2 倍で描いてあるので、段階の縮小（mipmap）はせず、なめらかに 1 回だけ縮める（線が灰色に薄まらない）
-  t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.magFilter = THREE.LinearFilter;
-  mailBubbleTexture?.dispose();
-  mailBubbleTexture = t; mailBubbleScale = scale;
+  const cw = 2 * Math.ceil(MAIL_DESIGN.w * scale / 2), ch = 2 * Math.ceil(MAIL_DESIGN.h * scale / 2);
+  const next = {};
+  for (const kind of BUBBLE_KINDS) {
+    const c = document.createElement('canvas'); c.width = cw; c.height = ch;
+    drawDeskBubble(c.getContext('2d'), scale, MAIL_LINE_DP * renderer.getPixelRatio() * MAIL_OVERSAMPLE, kind);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    // ちょうど 2 倍で描いてあるので、段階の縮小（mipmap）はせず、なめらかに 1 回だけ縮める（線が灰色に薄まらない）
+    t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.magFilter = THREE.LinearFilter;
+    next[kind] = t;
+  }
+  if (bubbleTextures) Object.values(bubbleTextures).forEach((t) => t.dispose());
+  bubbleTextures = next; mailBubbleScale = scale;
+  const c = { width: cw, height: ch };
   // 部屋の中での大きさは、絵の px から逆に決める（画面では絵の 2 px がちょうど 1 px）
   mailBubbleWorld = { w: c.width / (pxPerUnit * MAIL_OVERSAMPLE), h: c.height / (pxPerUnit * MAIL_OVERSAMPLE), tip: 1 - (MAIL_DESIGN.tipY * scale) / c.height };
   desks.forEach((d) => { if (d.bubble) fitMailBubble(d.bubble); });
@@ -1100,8 +1124,8 @@ function refreshMailBubble() {
 }
 function deskBubble(d) {
   if (!d.bubble) {
-    if (!mailBubbleTexture) refreshMailBubble();
-    const b = new THREE.Sprite(new THREE.SpriteMaterial({ map: mailBubbleTexture, transparent: true, depthTest: false }));
+    if (!bubbleTextures) refreshMailBubble();
+    const b = new THREE.Sprite(new THREE.SpriteMaterial({ map: bubbleTextures.mail, transparent: true, depthTest: false }));
     fitMailBubble(b);   // 尾の先を基準にする
     b.renderOrder = 10; b.visible = false; scene.add(b);
     d.bubble = b;
@@ -1872,9 +1896,10 @@ function update(dt, t) {
     const sleeping = p.place === 'bed';
     updateZzz(c, sleeping, t, p.slot);
     updateGrawlix(c, p.place === 'desk' && !!p.agent.busy, tmp, t, p.slot);
-    // PC の上の吹き出し: 未読があれば未読メール（席を離れていても、PC に届いている印として出す。動いているあいだは記号の方を見せる）
+    // PC の上の吹き出し（席を離れていても、PC の印として出す）: セッションが動いていればコード、
+    // 自動化（ジョブ）が動いていれば時計、どちらでもなく未読があれば未読メール（マスター指定 2026-12-08）
     const desk = desks[p.slot];
-    if (desk) desk.bubbleState = !p.agent.busy && p.agent.roam ? 'mail' : null;
+    if (desk) desk.bubbleState = p.agent.session ? 'code' : p.agent.job ? 'clock' : p.agent.roam ? 'mail' : null;
   }
   desks.forEach((d, i) => {
     const state = [...people.values()].some((p) => p.slot === i) ? d.bubbleState : null;
@@ -1882,6 +1907,7 @@ function update(dt, t) {
     const b = deskBubble(d);
     b.visible = !!state;
     if (!state) return;
+    if (b.userData.kind !== state) fitMailBubble(b, state);
     // 揺らさずに止めて出す（マスター指定 2026-12-08。以前はゆっくり上下に揺らしていた）
     b.position.copy(d.top);
     snapToPixel(b);
@@ -2137,7 +2163,8 @@ function renderPanel() {
     row.append(name, state, sel); root.append(row);
   });
 }
-function push() { setAgents(demo.map((a) => ({ ...a }))); renderPanel(); }
+// 試作の画面では「作業中」をセッション稼働中として見せる（PC の上にコードの吹き出し）
+function push() { setAgents(demo.map((a) => ({ ...a, session: a.session ?? a.busy }))); renderPanel(); }
 document.getElementById('add').onclick = () => { const n = demo.length; if (n >= SEATS) return; demo.push({ id: `a${n + 1}`, name: NAMES[n], working: false, busy: false, roam: false }); push(); };
 document.getElementById('remove').onclick = () => { demo.pop(); push(); };
 const sysDark = matchMedia('(prefers-color-scheme: dark)');

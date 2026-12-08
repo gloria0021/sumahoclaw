@@ -210,6 +210,8 @@
     <string name="chat_file_preview_failed">내용을 표시할 수 없습니다. 파일을 다운로드하여 열어 주세요.</string>
     <string name="chat_file_save_cd">다운로드</string>
     <string name="chat_file_saved">저장했습니다</string>
+    <string name="chat_forwarded_collapse">접기</string>
+    <string name="chat_forwarded_expand">더 보기</string>
     <string name="chat_image_cd">이미지</string>
     <string name="chat_image_close_cd">이미지 닫기</string>
     <string name="chat_image_failed">표시할 수 없음</string>
@@ -245,7 +247,6 @@
     <string name="chat_newer_failed">새 메시지를 불러오지 못했습니다. 탭하면 다시 시도합니다</string>
     <string name="chat_notice_compaction">컨텍스트를 압축했습니다</string>
     <string name="chat_notice_compaction_tokens">컨텍스트를 압축했습니다 (%1$s → %2$s 토큰)</string>
-    <string name="chat_notice_forwarded">보낸 곳: %1$s</string>
     <string name="chat_notice_forwarded_automation">자동화</string>
     <string name="chat_notice_forwarded_other">다른 대화</string>
     <string name="chat_notice_hide">내용 접기</string>

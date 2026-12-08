@@ -210,6 +210,8 @@
     <string name="chat_file_preview_failed">無法顯示內容，請下載檔案後開啟。</string>
     <string name="chat_file_save_cd">下載</string>
     <string name="chat_file_saved">已儲存</string>
+    <string name="chat_forwarded_collapse">收合</string>
+    <string name="chat_forwarded_expand">顯示更多</string>
     <string name="chat_image_cd">圖片</string>
     <string name="chat_image_close_cd">關閉圖片</string>
     <string name="chat_image_failed">無法顯示</string>
@@ -245,7 +247,6 @@
     <string name="chat_newer_failed">無法載入較新的訊息。點一下即可重試</string>
     <string name="chat_notice_compaction">已壓縮脈絡</string>
     <string name="chat_notice_compaction_tokens">已壓縮脈絡（%1$s → %2$s 個 token）</string>
-    <string name="chat_notice_forwarded">來源:%1$s</string>
     <string name="chat_notice_forwarded_automation">自動化</string>
     <string name="chat_notice_forwarded_other">其他對話</string>
     <string name="chat_notice_hide">收合內容</string>

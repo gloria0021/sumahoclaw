@@ -89,4 +89,20 @@ class ChatRowsTest {
         val rows = build(listOf(runReply("a1", "one", "r1"), runReply("a2", "two", "r2"), user("u1", "hi"), runReply("a3", "three", "r2")))
         rows.forEach { assertEquals(ReplyChain.NONE, it.chain) }
     }
+
+    private fun forwarded(id: String) = message(
+        """{"role":"assistant","content":"please","provenance":{"kind":"inter_session","sourceSessionKey":"agent:blue:main","sourceTool":"sessions_send"},"__openclaw":{"id":"$id"}}""",
+    )
+
+    @Test fun forwardedMessage_sharesRowWithToolsAndReply() {
+        val rows = build(listOf(user("u1", "hi"), forwarded("f1"), tool("t1"), reply("a1", "done"), forwarded("f2")))
+        assertEquals(listOf(listOf("u1"), listOf("f1", "t1", "a1"), listOf("f2")), rows.map { r -> r.items.map { it.message.id } })
+        // 行の目印は届いたメッセージ（返事が届いても同じ行のまま）
+        assertEquals(rows[1].key, build(listOf(user("u1", "hi"), forwarded("f1"))).last().key)
+    }
+
+    @Test fun forwardedWithoutReply_keepsPendingToolsSeparate() {
+        val rows = build(listOf(forwarded("f1"), tool("t1")))
+        assertEquals(listOf(listOf("f1"), listOf("t1")), rows.map { r -> r.items.map { it.message.id } })
+    }
 }

@@ -210,6 +210,8 @@
     <string name="chat_file_preview_failed">无法显示内容。请下载文件后打开。</string>
     <string name="chat_file_save_cd">下载</string>
     <string name="chat_file_saved">已保存</string>
+    <string name="chat_forwarded_collapse">收起</string>
+    <string name="chat_forwarded_expand">展开</string>
     <string name="chat_image_cd">图片</string>
     <string name="chat_image_close_cd">关闭图片</string>
     <string name="chat_image_failed">无法显示</string>
@@ -245,7 +247,6 @@
     <string name="chat_newer_failed">无法加载更新的消息。点按重试</string>
     <string name="chat_notice_compaction">上下文已压缩</string>
     <string name="chat_notice_compaction_tokens">上下文已压缩（%1$s → %2$s 个 token）</string>
-    <string name="chat_notice_forwarded">来自：%1$s</string>
     <string name="chat_notice_forwarded_automation">自动化</string>
     <string name="chat_notice_forwarded_other">其他会话</string>
     <string name="chat_notice_hide">收起内容</string>

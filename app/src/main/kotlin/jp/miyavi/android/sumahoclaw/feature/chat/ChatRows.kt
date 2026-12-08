@@ -2,6 +2,7 @@ package jp.miyavi.android.sumahoclaw.feature.chat
 
 import androidx.compose.runtime.Immutable
 import jp.miyavi.android.sumahoclaw.core.data.ChatMessage
+import jp.miyavi.android.sumahoclaw.core.data.SystemNotice
 import jp.miyavi.android.sumahoclaw.core.data.MessagePart
 
 /**
@@ -130,24 +131,37 @@ internal fun replyChains(groups: List<List<MessageUi>>): List<ReplyChain> {
 /** 続いたツールの実行を 1 つにまとめ、次に来たエージェントの応答と同じ行にする。 */
 private fun groupChatRows(items: List<MessageUi>): List<List<MessageUi>> = buildList {
     var tools = mutableListOf<MessageUi>()
+    // ほかの会話から届いたメッセージは、続く返事と同じ行にする（返事の吹き出しに重ねて出す。マスター指定 2026-12-09）
+    var forwarded: MessageUi? = null
+    fun flush() {
+        forwarded?.let { add(listOf(it)) }
+        forwarded = null
+        if (tools.isNotEmpty()) {
+            add(tools)
+            tools = mutableListOf()
+        }
+    }
     for (item in items) {
         val toolOnly = item.message.parts.isNotEmpty() && item.message.parts.all { it is MessagePart.ToolCall }
+        val isReply = item.message.role == ChatMessage.Role.ASSISTANT && item.message.notice == null
         when {
+            item.message.notice is SystemNotice.Forwarded -> {
+                flush()
+                forwarded = item
+            }
             toolOnly -> tools += item
-            item.message.role == ChatMessage.Role.ASSISTANT && tools.isNotEmpty() -> {
-                add(tools + item)
+            isReply && (tools.isNotEmpty() || forwarded != null) -> {
+                add(listOfNotNull(forwarded) + tools + item)
+                forwarded = null
                 tools = mutableListOf()
             }
             else -> {
-                if (tools.isNotEmpty()) {
-                    add(tools)
-                    tools = mutableListOf()
-                }
+                flush()
                 add(listOf(item))
             }
         }
     }
-    if (tools.isNotEmpty()) add(tools)
+    flush()
 }
 
 private fun rowTools(group: List<MessageUi>): List<MessagePart.ToolCall> {

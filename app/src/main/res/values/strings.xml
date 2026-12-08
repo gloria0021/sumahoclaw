@@ -167,8 +167,9 @@
     <string name="chat_notice_reset">セッションをリセットしました</string>
     <string name="chat_notice_reset_soft">履歴を残してセッションをリセットしました</string>
     <string name="chat_notice_new_session">新しいセッションを始めました</string>
-    <string name="chat_notice_forwarded">送信元：%1$s</string>
     <string name="chat_notice_forwarded_automation">自動化</string>
+    <string name="chat_forwarded_expand">続きを読む</string>
+    <string name="chat_forwarded_collapse">閉じる</string>
     <string name="chat_notice_forwarded_other">ほかの会話</string>
     <string name="chat_notice_show">中身を開く</string>
     <string name="chat_notice_hide">中身を閉じる</string>

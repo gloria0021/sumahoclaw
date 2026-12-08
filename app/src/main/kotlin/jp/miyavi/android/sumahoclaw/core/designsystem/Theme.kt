@@ -352,6 +352,17 @@ fun chatBackgroundColor(): Color = MaterialTheme.colorScheme.surface
 @ReadOnlyComposable
 fun assistantBubbleColor(): Color = MaterialTheme.colorScheme.surfaceContainerHigh
 
+/**
+ * ほかの会話（エージェント・自動化）から届いたメッセージの吹き出しの面。応答の吹き出し（`surfaceContainerHigh`）の上に重ねるので、
+ * それより明るい面（ライト `surfaceContainerLowest`、ダーク `surfaceContainerHighest`。マスター指定 2026-12-09。`secondaryContainer` は重すぎた）。
+ */
+@Composable
+@ReadOnlyComposable
+fun forwardedBubbleColor(): Color {
+    val c = MaterialTheme.colorScheme
+    return if (c.surface.luminance() < 0.5f) c.surfaceContainerHighest else c.surfaceContainerLowest
+}
+
 /** シートの中で読む・書く部分の面（AGENTS.md 2.5）。 */
 @Composable
 @ReadOnlyComposable

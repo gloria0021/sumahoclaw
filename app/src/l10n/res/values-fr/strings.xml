@@ -212,6 +212,8 @@
     <string name="chat_file_preview_failed">Impossible d\'afficher le contenu. Téléchargez le fichier pour l\'ouvrir.</string>
     <string name="chat_file_save_cd">Télécharger</string>
     <string name="chat_file_saved">Enregistré</string>
+    <string name="chat_forwarded_collapse">Voir moins</string>
+    <string name="chat_forwarded_expand">Lire la suite</string>
     <string name="chat_image_cd">Image</string>
     <string name="chat_image_close_cd">Fermer l\'image</string>
     <string name="chat_image_failed">Affichage impossible</string>
@@ -247,7 +249,6 @@
     <string name="chat_newer_failed">Impossible de charger les messages plus récents. Appuyez pour réessayer</string>
     <string name="chat_notice_compaction">Contexte compacté</string>
     <string name="chat_notice_compaction_tokens">Contexte compacté (%1$s → %2$s jetons)</string>
-    <string name="chat_notice_forwarded">Source : %1$s</string>
     <string name="chat_notice_forwarded_automation">Automatisation</string>
     <string name="chat_notice_forwarded_other">Autre discussion</string>
     <string name="chat_notice_hide">Masquer le contenu</string>

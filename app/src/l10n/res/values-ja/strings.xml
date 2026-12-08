@@ -210,6 +210,8 @@
     <string name="chat_file_preview_failed">中身を表示できませんでした。ダウンロードして開いてください</string>
     <string name="chat_file_save_cd">ダウンロード</string>
     <string name="chat_file_saved">保存しました</string>
+    <string name="chat_forwarded_collapse">閉じる</string>
+    <string name="chat_forwarded_expand">続きを読む</string>
     <string name="chat_image_cd">画像</string>
     <string name="chat_image_close_cd">画像を閉じる</string>
     <string name="chat_image_failed">表示できません</string>
@@ -245,7 +247,6 @@
     <string name="chat_newer_failed">新しいメッセージを読み込めませんでした。押すと再試行します</string>
     <string name="chat_notice_compaction">コンテキストを圧縮しました</string>
     <string name="chat_notice_compaction_tokens">コンテキストを圧縮しました（%1$s → %2$s トークン）</string>
-    <string name="chat_notice_forwarded">送信元：%1$s</string>
     <string name="chat_notice_forwarded_automation">自動化</string>
     <string name="chat_notice_forwarded_other">ほかの会話</string>
     <string name="chat_notice_hide">中身を閉じる</string>

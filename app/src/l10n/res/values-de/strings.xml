@@ -211,6 +211,8 @@
     <string name="chat_file_preview_failed">Der Inhalt konnte nicht angezeigt werden. Lade die Datei herunter, um sie zu öffnen.</string>
     <string name="chat_file_save_cd">Herunterladen</string>
     <string name="chat_file_saved">Gespeichert</string>
+    <string name="chat_forwarded_collapse">Weniger anzeigen</string>
+    <string name="chat_forwarded_expand">Mehr anzeigen</string>
     <string name="chat_image_cd">Bild</string>
     <string name="chat_image_close_cd">Bild schließen</string>
     <string name="chat_image_failed">Anzeige nicht möglich</string>
@@ -246,7 +248,6 @@
     <string name="chat_newer_failed">Neuere Nachrichten konnten nicht geladen werden. Tippen zum Wiederholen</string>
     <string name="chat_notice_compaction">Kontext komprimiert</string>
     <string name="chat_notice_compaction_tokens">Kontext komprimiert (%1$s → %2$s Tokens)</string>
-    <string name="chat_notice_forwarded">Von: %1$s</string>
     <string name="chat_notice_forwarded_automation">Automatisierung</string>
     <string name="chat_notice_forwarded_other">Anderer Chat</string>
     <string name="chat_notice_hide">Inhalt ausblenden</string>

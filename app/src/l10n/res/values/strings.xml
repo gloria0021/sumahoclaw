@@ -211,6 +211,8 @@
     <string name="chat_file_preview_failed">Couldn\'t show the contents. Download the file to open it.</string>
     <string name="chat_file_save_cd">Download</string>
     <string name="chat_file_saved">Saved</string>
+    <string name="chat_forwarded_collapse">Show less</string>
+    <string name="chat_forwarded_expand">Read more</string>
     <string name="chat_image_cd">Image</string>
     <string name="chat_image_close_cd">Close image</string>
     <string name="chat_image_failed">Can\'t display</string>
@@ -246,7 +248,6 @@
     <string name="chat_newer_failed">Couldn\'t load newer messages. Tap to retry</string>
     <string name="chat_notice_compaction">Context compacted</string>
     <string name="chat_notice_compaction_tokens">Context compacted (%1$s → %2$s tokens)</string>
-    <string name="chat_notice_forwarded">From: %1$s</string>
     <string name="chat_notice_forwarded_automation">Automation</string>
     <string name="chat_notice_forwarded_other">Another chat</string>
     <string name="chat_notice_hide">Hide contents</string>

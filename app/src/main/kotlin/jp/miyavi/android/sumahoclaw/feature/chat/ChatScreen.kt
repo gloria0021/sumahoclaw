@@ -1366,8 +1366,8 @@ private fun MessageList(
     val latestFirst = remember(rows) { rows.asReversed() }
     // 一番古い行だけ上の余白を付けない。位置（index）で比べると、1 件増えるたびに全部の行の index がずれて組み直しになる
     val oldestKey = rows.firstOrNull()?.key
-    // ほかの会話から届いた行の送り元は、エージェントの表示名で出す
-    val agentNames = remember(state.agents.agents) { state.agents.agents.associate { it.id to it.name } }
+    // ほかの会話から届いた吹き出しの送り元は、エージェントの顔と表示名で出す
+    val agentsById = remember(state.agents.agents) { state.agents.agents.associateBy { it.id } }
     val live = chat?.live
     val liveText = live?.text.orEmpty()
     when {
@@ -1513,9 +1513,36 @@ private fun MessageList(
                     .padding(top = if (row.key == oldestKey) 0.dp else if (row.chain.before) Spacing.xs else Spacing.l)
                 val modelChange = item.modelChange
                 val notice = message.notice
-                if (notice != null) {
+                // ほかの会話から届いたメッセージ（行の先頭）。返事があれば、その吹き出しに重ねて出す
+                val forwardedItem = row.items.first()
+                val forwarded = forwardedItem.message.notice as? jp.miyavi.android.sumahoclaw.core.data.SystemNotice.Forwarded
+                if (forwarded != null) {
+                    ForwardedMessage(
+                        notice = forwarded,
+                        text = forwardedItem.message.text,
+                        timeLabel = forwardedItem.timeLabel,
+                        messageId = forwardedItem.message.id,
+                        agents = agentsById,
+                        modifier = itemModifier,
+                        reply = if (row.items.size < 2) null else { inset ->
+                            AssistantMessage(
+                                message = message,
+                                markdown = item.markdown,
+                                precedingTools = row.tools,
+                                timeLabel = item.timeLabel,
+                                elapsedMs = item.elapsedMs,
+                                onCopy = onCopy,
+                                onOpenImage = onOpenImage,
+                                onOpenVideo = onOpenVideo,
+                                onShowFull = null,
+                                chain = if (row === liveContinuedRow) row.chain.copy(after = true, copyText = null) else row.chain,
+                                topInset = inset,
+                            )
+                        },
+                    )
+                } else if (notice != null) {
                     // コンテキストの圧縮などのお知らせは、吹き出しではなく区切りで出す
-                    SystemNoticeDivider(notice, message.text, item.markdown.singleOrNull(), itemModifier, agentNames)
+                    SystemNoticeDivider(notice, message.text, item.markdown.singleOrNull(), itemModifier)
                 } else if (message.parts.isEmpty()) {
                     // モデルの切り替えの記録だけの行
                     if (modelChange != null) ModelChangeDivider(modelChange, itemModifier)

@@ -48,9 +48,11 @@
 - Skill Workshop の「💾 Learned: …」は吹き出しにせず、リセット・圧縮と同じ線のあいだの 1 行にする。見分けるのは記録の印（`openclawDeliveryMirror` の `plugin-notice` / `skill-workshop` / `skills-changed`）だけで、本文は見ない
 - 電球のアイコン・「学習済み · 更新 スキル名」（`labelMedium`・`onSurfaceVariant`、2 行まで）・右に「元に戻す」（`skills.workshop.undo`。戻しているあいだは小さな輪、戻したらチェックと「元に戻しました」、失敗したら下に `error` の一言と触感の failure）。説明があれば、一言を押すと下に開く。スキルの名前は押せない（アプリに Skill Workshop の画面が無い）
 
-**ほかの会話から届いたメッセージ**（2026-12-09。Control UI の「更新1件、送信元：…」の行に倣う。`SystemNotice.Forwarded`）
-- `provenance.kind = inter_session`（自動化の `sessions_send` の指示、ほかのエージェントの依頼）は吹き出しにせず、リセット・圧縮と同じ線のあいだの 1 行にする。押すと中身を下に開く
-- 「送信元：名前」。名前は Gateway が履歴に付ける `senderSession.label`（自動化ならジョブの名前）、無ければ送り元のエージェントの表示名（エージェントの一覧の名前。一覧に無ければ id）、それも無ければ「自動化」「ほかの会話」。アイコンは自動化なら時計、ほかは `ic_huge_redo`
+**ほかの会話から届いたメッセージ**（2026-12-09。マスター指定。エージェントも人として、話しかけてきたように見せる。`ForwardedMessage.kt`）
+- `provenance.kind = inter_session`（自動化の `sessions_send` の指示、ほかのエージェントの依頼）は、線の 1 行ではなく吹き出しで出す。線のあいだの 1 行はシステムのお知らせ（リセット・圧縮・学習済み）だけ
+- グループチャットの形: 左に寄せ、上に送り元の顔（`Dimens.avatar`）・名前（`labelLarge`）・時刻（`labelMedium`）。エージェントなら顔と表示名（一覧の名前）、自動化なら自動化のアイコンとジョブ名（`senderSession.label`）。分からなければ「自動化」「ほかの会話」
+- 吹き出しは返事より明るい面（ライト `surfaceContainerLowest`、ダーク `surfaceContainerHighest`。`forwardedBubbleColor()`）、`shapes.large`、文字は `bodyMedium`。返事の吹き出しより細く、左を 16dp 字下げ・右を 48dp 空ける。3 行で畳み「続きを読む」、押すと開く（Markdown の記号は外して文字で出す）
+- 受け手の返事が続けば、同じ行にまとめ、届いた吹き出しを返事の吹き出しの上端に 16dp 重ねる（届いた吹き出しが前。影は付けない）。返事の本文は重なったぶん下げる。返事が無ければ吹き出しだけ
 - 返信ではないので回答までの時間は出さず、それへの返信の時間はここから測る（FR-025a）
 
 **作業中のエージェントの顔**

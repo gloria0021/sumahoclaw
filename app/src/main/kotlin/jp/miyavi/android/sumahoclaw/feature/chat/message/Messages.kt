@@ -62,6 +62,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import coil3.compose.AsyncImage
 import com.mikepenz.markdown.m3.Markdown
 import com.mikepenz.markdown.m3.markdownColor
@@ -174,6 +175,8 @@ fun AssistantMessage(
     modifier: Modifier = Modifier,
     /** 同じ実行の応答が前後に続くときのつながり（マスター指定 2026-12-08）。 */
     chain: jp.miyavi.android.sumahoclaw.feature.chat.ReplyChain = jp.miyavi.android.sumahoclaw.feature.chat.ReplyChain.NONE,
+    /** 吹き出しの上端に重なるもの（ほかの会話から届いた吹き出し）の高さ。そのぶん本文を下げて隠れないようにする。 */
+    topInset: Dp = 0.dp,
 ) {
     // 続いた応答では、あいだのツールの実行をまとめて最後の吹き出しの下の 1 行に出す
     // （吹き出しのあいだに挟むとつながって見えなかった。マスター指定 2026-12-08）
@@ -190,7 +193,7 @@ fun AssistantMessage(
         // ツールの実行だけのメッセージでは、空の吹き出しを出さない
         val hasBody = remember(blocks) { blocks.any { !(it is PartBlock.Single && it.part is MessagePart.ToolCall) } }
         // 文字を選んだメニューの「リアクション」と、下の 1 行が無い吹き出しの右下の絵文字（つながった途中の応答に付けるため）
-        if (hasBody || message.truncated && onShowFull != null) BubbleReactions(message.id, badge = chain.after) { ReplyBubble(continued = chain.before, continues = chain.after) {
+        if (hasBody || message.truncated && onShowFull != null) BubbleReactions(message.id, badge = chain.after) { ReplyBubble(continued = chain.before, continues = chain.after, topInset = topInset) {
         blocks.forEach { block ->
             when (block) {
                 is PartBlock.Images -> MessageImages(block.images, { gallery ->
@@ -293,8 +296,6 @@ fun SystemNoticeDivider(
     body: String,
     parsed: com.mikepenz.markdown.model.State?,
     modifier: Modifier = Modifier,
-    /** エージェントの id から表示名（ほかの会話から届いた行の送り元に使う。Control UI と同じく表示名で出す）。 */
-    agentNames: Map<String, String> = emptyMap(),
 ) {
     if (notice is SystemNotice.SkillsLearned) {
         SkillLearnedNotice(notice, modifier)
@@ -319,11 +320,8 @@ fun SystemNoticeDivider(
             },
         )
         is SystemNotice.SkillsLearned -> return
-        is SystemNotice.Forwarded -> {
-            val source = notice.label ?: notice.agentId?.takeUnless { notice.automation }?.let { agentNames[it] ?: it }
-                ?: stringResource(if (notice.automation) R.string.chat_notice_forwarded_automation else R.string.chat_notice_forwarded_other)
-            stringResource(R.string.chat_notice_forwarded, source)
-        }
+        // ほかの会話から届いたものは吹き出しで出す（ForwardedMessage.kt）
+        is SystemNotice.Forwarded -> return
     }
     val icon = when (notice) {
         is SystemNotice.Compaction -> R.drawable.ic_huge_layers
@@ -331,7 +329,7 @@ fun SystemNoticeDivider(
         SystemNotice.TaskNotification -> R.drawable.ic_huge_notification
         is SystemNotice.Reset -> R.drawable.ic_huge_restart
         is SystemNotice.SkillsLearned -> R.drawable.ic_huge_bulb
-        is SystemNotice.Forwarded -> if (notice.automation) R.drawable.ic_huge_clock else R.drawable.ic_huge_redo
+        is SystemNotice.Forwarded -> return
     }
     val color = MaterialTheme.colorScheme.onSurfaceVariant
     // リセットの中身は送ったコマンドか「Reset」だけなので、開けるようにしない
@@ -469,7 +467,7 @@ private fun ReplyLayout(
  * 左に寄せ、右に [ASSISTANT_BUBBLE_END_INSET] だけ余分に空ける（`Spacing.xl`。マスター指定 2026-12-07。0・8dp・16dp を試して戻した）。角は [assistantBubbleShape]。
  */
 @Composable
-private fun ReplyBubble(continued: Boolean = false, continues: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+private fun ReplyBubble(continued: Boolean = false, continues: Boolean = false, topInset: Dp = 0.dp, content: @Composable ColumnScope.() -> Unit) {
     Surface(
         color = jp.miyavi.android.sumahoclaw.core.designsystem.assistantBubbleColor(),
         shape = assistantBubbleShape(continued, continues),
@@ -477,7 +475,7 @@ private fun ReplyBubble(continued: Boolean = false, continues: Boolean = false, 
     ) {
         Column(
             // 内側は四辺とも 16dp（マスター指定 2026-12-07。最後のかたまりが自分で持つ下の余白は詰めてある）
-            Modifier.padding(Spacing.l),
+            Modifier.padding(start = Spacing.l, end = Spacing.l, bottom = Spacing.l, top = Spacing.l + topInset),
             verticalArrangement = Arrangement.spacedBy(Spacing.xs),
         ) { content() }
     }

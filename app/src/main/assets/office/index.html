@@ -1005,73 +1005,83 @@ function glyphMaterial(ch) {
   });
   return glyphTextures[ch];
 }
-// PC の上の未読メールの吹き出し（マスター指定 2026-12-08: 2D で高精細に。立体は部屋の中で重たく見えた）。
-//   大きな絵（512 × 448）に、尾まで 1 本の線でつないだ角丸の吹き出し・やわらかい影・上から下への白のグラデーションを描き、
-//   中に白黒の封筒（墨色の本体・ふたの V と下の折り目）と、白い縁の黒い丸（マスター指定 2026-12-08: 白黒で、大きく。以前は青い封筒と赤い丸）。
-//   尾の先が PC の上に来るよう、絵の下端の近くを基準に置く
-const MAIL_BUBBLE_PX = { w: 512, h: 448 };
-// 部屋の中での大きさ（絵の縦横の比のまま）。マスター指定 2026-12-08: 吹き出しを大きくして封筒の周りに余白を持たせる
-// （封筒の画面での大きさはそのまま。以前は 0.78 × 0.6825、その前は 0.6 × 0.525）
-const MAIL_BUBBLE_SIZE = { w: 1.0, h: 0.875 };
-const mailBubbleTexture = (() => {
-  const { w, h } = MAIL_BUBBLE_PX;
-  const t = canvasTexture(w, h, (g) => {
-    const x = 44, y = 30, bw = w - 88, bh = 300, r = 84, tipX = w / 2, tipY = 404;
-    // 吹き出しの輪郭（角丸の四角と尾を 1 本の線で）
-    const outline = () => {
-      g.beginPath();
-      g.moveTo(x + r, y);
-      g.lineTo(x + bw - r, y); g.arcTo(x + bw, y, x + bw, y + r, r);
-      g.lineTo(x + bw, y + bh - r); g.arcTo(x + bw, y + bh, x + bw - r, y + bh, r);
-      g.lineTo(tipX + 46, y + bh);
-      g.quadraticCurveTo(tipX + 12, y + bh + 22, tipX, tipY);
-      g.quadraticCurveTo(tipX - 10, y + bh + 30, tipX - 52, y + bh);
-      g.lineTo(x + r, y + bh); g.arcTo(x, y + bh, x, y + bh - r, r);
-      g.lineTo(x, y + r); g.arcTo(x, y, x + r, y, r);
-      g.closePath();
-    };
-    g.save();
-    g.shadowColor = 'rgba(16, 22, 34, 0.28)'; g.shadowBlur = 26; g.shadowOffsetY = 10;
-    outline();
-    const fill = g.createLinearGradient(0, y, 0, tipY);
-    fill.addColorStop(0, '#ffffff'); fill.addColorStop(1, '#eef2f8');
-    g.fillStyle = fill; g.fill();
-    g.restore();
-    outline(); g.lineWidth = 3; g.strokeStyle = 'rgba(40, 52, 72, 0.16)'; g.stroke();
-    // 封筒（吹き出しの中いっぱいに近く、白黒）
-    // 吹き出し（44～468 × 30～330）の真ん中に、周りを広く空けて置く
-    const ew = 236, eh = 162, er = 20, cx = w / 2, ex = cx - ew / 2, ey = 30 + 150 - eh / 2;
-    g.save();
-    g.beginPath(); g.roundRect(ex, ey, ew, eh, er); g.clip();
-    // 白い封筒（マスター指定 2026-12-08）。白い吹き出しの上で形が分かるよう、下へわずかに灰をのせ、墨色の縁取りと V で描く
-    const body = g.createLinearGradient(0, ey, 0, ey + eh);
-    body.addColorStop(0, '#ffffff'); body.addColorStop(1, '#e9ecf1');
-    g.fillStyle = body; g.fillRect(ex, ey, ew, eh);
-    // 下の折り目（左右から真ん中へ、わずかに濃く）
-    g.fillStyle = 'rgba(40, 48, 64, 0.06)';
-    g.beginPath(); g.moveTo(ex, ey + eh); g.lineTo(cx, ey + eh * 0.5); g.lineTo(ex + ew, ey + eh); g.closePath(); g.fill();
-    g.restore();
-    // 線は黒に近い墨色で太く（マスター指摘 2026-12-08: 実機で薄い）。この絵はパネルでは横 40 px ほどに縮むので、
-    // 細い線は周りの白と混ざって灰色に薄まる。縮んでも残る太さにする（22 / 512。マスター指定 2026-12-08: 28 から少し細く）
-    g.lineJoin = 'round'; g.lineCap = 'round'; g.lineWidth = 22; g.strokeStyle = '#16171a';
-    g.beginPath(); g.roundRect(ex, ey, ew, eh, er); g.stroke();
-    // ふたの V
-    g.beginPath(); g.moveTo(ex + 16, ey + 18); g.lineTo(cx, ey + eh * 0.56); g.lineTo(ex + ew - 16, ey + 18); g.stroke();
-    // 赤い丸（白い縁）
-    const bx = ex + ew - 4, by = ey + 4, br = 32;
-    g.save(); g.shadowColor = 'rgba(120, 20, 20, 0.3)'; g.shadowBlur = 10; g.shadowOffsetY = 3;
-    g.fillStyle = '#ffffff'; g.beginPath(); g.arc(bx, by, br + 10, 0, Math.PI * 2); g.fill(); g.restore();
-    const dot = g.createLinearGradient(0, by - br, 0, by + br);
-    dot.addColorStop(0, '#ff6a5c'); dot.addColorStop(1, '#e2342b');
-    g.fillStyle = dot; g.beginPath(); g.arc(bx, by, br, 0, Math.PI * 2); g.fill();
-  });
-  t.anisotropy = 8;
-  return t;
-})();
+// PC の上の未読メールの吹き出し（マスター指定 2026-12-08: 2D で描く。立体は部屋の中で重たく見えた）。
+//   尾まで 1 本の線でつないだ白い角丸の吹き出し・やわらかい影の中に、白い封筒（黒い縁と V）と、白い縁の赤い丸。
+//   尾の先が PC の上に来るよう、絵の下端の近くを基準に置く。
+//   絵は、画面に出る大きさに合わせて描く（マスター指摘 2026-12-08: 512 px の大きな絵を小さく縮めて出していたので、
+//   細い線が周りの白と混ざって灰色に薄まっていた）。部屋の寄りが変わったら描き直す。線の太さは dp で決める
+const MAIL_DESIGN = { w: 512, h: 448, tipY: 404 };   // 形を決める座標（描くときに画面の大きさへ縮める）
+const MAIL_BUBBLE_SIZE = { w: 1.0, h: 0.875 };       // 部屋の中での大きさ（絵の縦横の比のまま）
+const MAIL_LINE_DP = 0.8;                            // 封筒の縁と V の線の太さ（マスター指定 2026-12-08）
+const MAIL_OVERSAMPLE = 2;                           // 押して寄ったときにもぼけないよう、画面の 2 倍で描く
+function drawMailBubble(g, scale, linePx) {
+  const { w } = MAIL_DESIGN, u = 1 / scale;          // u: 描く絵の 1 px を、形の座標に直した長さ
+  g.scale(scale, scale);
+  const x = 44, y = 30, bw = w - 88, bh = 300, r = 84, tipX = w / 2, tipY = MAIL_DESIGN.tipY;
+  const outline = () => {
+    g.beginPath();
+    g.moveTo(x + r, y);
+    g.lineTo(x + bw - r, y); g.arcTo(x + bw, y, x + bw, y + r, r);
+    g.lineTo(x + bw, y + bh - r); g.arcTo(x + bw, y + bh, x + bw - r, y + bh, r);
+    g.lineTo(tipX + 46, y + bh);
+    g.quadraticCurveTo(tipX + 12, y + bh + 22, tipX, tipY);
+    g.quadraticCurveTo(tipX - 10, y + bh + 30, tipX - 52, y + bh);
+    g.lineTo(x + r, y + bh); g.arcTo(x, y + bh, x, y + bh - r, r);
+    g.lineTo(x, y + r); g.arcTo(x, y, x + r, y, r);
+    g.closePath();
+  };
+  // 吹き出し（影はキャンバスの px で効くので、縮めた分だけ小さくする）
+  g.save();
+  g.shadowColor = 'rgba(16, 22, 34, 0.28)'; g.shadowBlur = 26 * scale; g.shadowOffsetY = 10 * scale;
+  outline();
+  const fill = g.createLinearGradient(0, y, 0, tipY);
+  fill.addColorStop(0, '#ffffff'); fill.addColorStop(1, '#eef2f8');
+  g.fillStyle = fill; g.fill();
+  g.restore();
+  outline(); g.lineWidth = Math.max(1, linePx * 0.6) * u; g.strokeStyle = 'rgba(40, 52, 72, 0.18)'; g.stroke();
+  // 白い封筒（吹き出しの真ん中に、周りを広く空けて置く）
+  const ew = 236, eh = 162, er = 20, cx = w / 2, ex = cx - ew / 2, ey = 30 + 150 - eh / 2;
+  g.save();
+  g.beginPath(); g.roundRect(ex, ey, ew, eh, er); g.clip();
+  const body = g.createLinearGradient(0, ey, 0, ey + eh);
+  body.addColorStop(0, '#ffffff'); body.addColorStop(1, '#e9ecf1');
+  g.fillStyle = body; g.fillRect(ex, ey, ew, eh);
+  g.restore();
+  // 縁と V は黒（マスター指定 2026-12-08）。太さは画面の px で決め、形の座標に直して引く
+  g.lineJoin = 'round'; g.lineCap = 'round'; g.lineWidth = linePx * u; g.strokeStyle = '#000000';
+  g.beginPath(); g.roundRect(ex, ey, ew, eh, er); g.stroke();
+  g.beginPath(); g.moveTo(ex + 10, ey + 12); g.lineTo(cx, ey + eh * 0.56); g.lineTo(ex + ew - 10, ey + 12); g.stroke();
+  // 赤い丸（白い縁）
+  const bx = ex + ew - 4, by = ey + 4, br = 32;
+  g.fillStyle = '#ffffff'; g.beginPath(); g.arc(bx, by, br + 10, 0, Math.PI * 2); g.fill();
+  const dot = g.createLinearGradient(0, by - br, 0, by + br);
+  dot.addColorStop(0, '#ff6a5c'); dot.addColorStop(1, '#e2342b');
+  g.fillStyle = dot; g.beginPath(); g.arc(bx, by, br, 0, Math.PI * 2); g.fill();
+}
+let mailBubbleTexture = null, mailBubbleScale = 0;
+// 今の寄りで、吹き出しが画面（描く面の px）に何 px で出るかに合わせて描き直す。大きさがほぼ同じなら描き直さない
+function refreshMailBubble() {
+  const pxPerUnit = renderer.domElement.width / Math.max(1e-6, camera.right - camera.left);
+  const scale = (MAIL_BUBBLE_SIZE.w * pxPerUnit * MAIL_OVERSAMPLE) / MAIL_DESIGN.w;
+  if (!isFinite(scale) || scale <= 0) return;
+  if (mailBubbleTexture && Math.abs(scale / mailBubbleScale - 1) < 0.05) return;
+  const c = document.createElement('canvas');
+  c.width = Math.ceil(MAIL_DESIGN.w * scale); c.height = Math.ceil(MAIL_DESIGN.h * scale);
+  drawMailBubble(c.getContext('2d'), scale, MAIL_LINE_DP * renderer.getPixelRatio() * MAIL_OVERSAMPLE);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  // ちょうど 2 倍で描いてあるので、段階の縮小（mipmap）はせず、なめらかに 1 回だけ縮める（線が灰色に薄まらない）
+  t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.magFilter = THREE.LinearFilter;
+  mailBubbleTexture?.dispose();
+  mailBubbleTexture = t; mailBubbleScale = scale;
+  desks.forEach((d) => { if (d.bubble) d.bubble.material.map = t; });
+  invalidate();
+}
 function deskBubble(d) {
   if (!d.bubble) {
+    if (!mailBubbleTexture) refreshMailBubble();
     const b = new THREE.Sprite(new THREE.SpriteMaterial({ map: mailBubbleTexture, transparent: true, depthTest: false }));
-    b.center.set(0.5, 1 - 404 / MAIL_BUBBLE_PX.h);   // 尾の先を基準にする
+    b.center.set(0.5, 1 - MAIL_DESIGN.tipY / MAIL_DESIGN.h);   // 尾の先を基準にする
     b.scale.set(MAIL_BUBBLE_SIZE.w, MAIL_BUBBLE_SIZE.h, 1);
     b.renderOrder = 10; b.visible = false; scene.add(b);
     d.bubble = b;
@@ -1989,6 +1999,7 @@ function layout() {
   const fx = cx - ((insets.left - insets.right) / 2) * unit, fy = cy + ((insets.top - insets.bottom) / 2) * unit;
   Object.assign(camera, { left: fx - (w / 2) * unit, right: fx + (w / 2) * unit, top: fy + (h / 2) * unit, bottom: fy - (h / 2) * unit });
   camera.updateProjectionMatrix(); invalidate();
+  refreshMailBubble();   // 寄りが変わったら、未読メールの吹き出しを画面の大きさで描き直す
 }
 new ResizeObserver(layout).observe(hero);
 // Keep the layout camera untouched: returning uses the exact current overview even after resize.

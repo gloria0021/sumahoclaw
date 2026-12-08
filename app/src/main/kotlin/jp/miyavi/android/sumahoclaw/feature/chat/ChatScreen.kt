@@ -1491,7 +1491,7 @@ private fun MessageList(
                             reportedOutputTokens = chat.reportedOutputTokens,
                             compacting = chat.activity == jp.miyavi.android.sumahoclaw.core.data.RunActivity.Compacting,
                             continued = liveContinues,
-                            modifier = Modifier.fillMaxWidth().padding(top = if (rows.isEmpty()) 0.dp else if (liveContinues) Dimens.chainedBubbleGap else Spacing.l),
+                            modifier = Modifier.fillMaxWidth().padding(top = if (rows.isEmpty()) 0.dp else if (liveContinues) Spacing.xs else Spacing.l),
                         )
                     }
                     // 送信済みで、まだ読まれていない送信。流れてくる応答より常に下に置き、読まれたらその位置で会話に入る
@@ -1508,7 +1508,7 @@ private fun MessageList(
                 val message = item.message
                 // 続いた応答は、前の吹き出しとの間を詰める（マスター指定 2026-12-08）
                 val itemModifier = Modifier.widthIn(max = Dimens.maxReadingWidth).fillMaxWidth()
-                    .padding(top = if (row.key == oldestKey) 0.dp else if (row.chain.before) Dimens.chainedBubbleGap else Spacing.l)
+                    .padding(top = if (row.key == oldestKey) 0.dp else if (row.chain.before) Spacing.xs else Spacing.l)
                 val modelChange = item.modelChange
                 val notice = message.notice
                 if (notice != null) {

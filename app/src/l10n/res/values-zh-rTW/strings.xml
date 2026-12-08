@@ -294,6 +294,15 @@
     <string name="chat_setting_permissions">執行權限</string>
     <string name="chat_settings_unavailable">此代理程式沒有可變更的項目</string>
     <string name="chat_show_full">顯示全文</string>
+    <string name="chat_skill_learned_archived">已封存</string>
+    <string name="chat_skill_learned_created">已建立</string>
+    <string name="chat_skill_learned_label">已學習</string>
+    <string name="chat_skill_learned_restored">已還原</string>
+    <string name="chat_skill_learned_undo">復原</string>
+    <string name="chat_skill_learned_undo_failed">無法復原</string>
+    <string name="chat_skill_learned_undoing">正在復原…</string>
+    <string name="chat_skill_learned_undone">已復原</string>
+    <string name="chat_skill_learned_updated">已更新</string>
     <string name="chat_stop_cd">停止</string>
     <string name="chat_text_chars">%1$d 個字元</string>
     <string name="chat_text_expand">放回輸入欄</string>

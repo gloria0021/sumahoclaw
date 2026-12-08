@@ -84,4 +84,54 @@ class SystemNoticeParseTest {
         // 単独の区切り（自動の切り替えなど）は残す
         assertEquals(listOf(hello, marker, hello), withoutDuplicateResets(listOf(hello, marker, hello)))
     }
+
+    // ---- Skill Workshop の学習の知らせ（2026-12-08）----
+
+    private val learnedText = "💾 Learned: updated `automation-chat-delivery` (定期通知を標準配信に一本化). Say \\\"undo\\\" to revert this skill change."
+
+    private fun learned(mirror: String) = parse(
+        """{"role":"assistant","provider":"openclaw","model":"delivery-mirror","content":[{"type":"text","text":"$learnedText"}],"openclawDeliveryMirror":$mirror,"__openclaw":{"id":"e42"}}""",
+    )
+
+    @Test fun skillWorkshopNotice_isSkillsLearned() {
+        val m = learned(
+            """{"kind":"plugin-notice","pluginId":"skill-workshop","type":"skills-changed","data":{"agentId":"oracle","runId":"run-1","skills":[{"name":"automation-chat-delivery","action":"updated","summary":"定期通知を標準配信に一本化"},{"name":"new-skill","action":"created"}]}}""",
+        )
+        assertEquals(
+            SystemNotice.SkillsLearned(
+                "oracle", "run-1",
+                listOf(
+                    LearnedSkill("automation-chat-delivery", LearnedAction.UPDATED, "定期通知を標準配信に一本化"),
+                    LearnedSkill("new-skill", LearnedAction.CREATED, null),
+                ),
+            ),
+            m.notice,
+        )
+        // 吹き出しではなくシステムの行。記録の id をそのまま使う（読み直しても同じ行になり、二重に出ない）
+        assertEquals(ChatMessage.Role.SYSTEM, m.role)
+        assertEquals("e42", m.id)
+    }
+
+    @Test fun learnedLookalikeWithoutMarker_staysAssistantReply() {
+        // 本文が同じでも、印が無ければ普通の返答（本文では見分けない）
+        val m = parse("""{"role":"assistant","content":[{"type":"text","text":"$learnedText"}]}""")
+        assertNull(m.notice)
+        assertEquals(ChatMessage.Role.ASSISTANT, m.role)
+    }
+
+    @Test fun otherPluginNoticesAndBrokenData_stayAssistantReply() {
+        val skills = """[{"name":"s","action":"updated"}]"""
+        listOf(
+            """{"kind":"plugin-notice","pluginId":"other","type":"skills-changed","data":{"agentId":"a","runId":"r","skills":$skills}}""",
+            """{"kind":"plugin-notice","pluginId":"skill-workshop","type":"other","data":{"agentId":"a","runId":"r","skills":$skills}}""",
+            """{"kind":"channel-final","pluginId":"skill-workshop","type":"skills-changed","data":{"agentId":"a","runId":"r","skills":$skills}}""",
+            """{"kind":"plugin-notice","pluginId":"skill-workshop","type":"skills-changed","data":{"agentId":"a","skills":$skills}}""",
+            """{"kind":"plugin-notice","pluginId":"skill-workshop","type":"skills-changed","data":{"agentId":"a","runId":"r","skills":[]}}""",
+            """{"kind":"plugin-notice","pluginId":"skill-workshop","type":"skills-changed","data":{"agentId":"a","runId":"r","skills":[{"name":"s","action":"renamed"}]}}""",
+        ).forEach { mirror ->
+            val m = learned(mirror)
+            assertNull(mirror, m.notice)
+            assertEquals(mirror, ChatMessage.Role.ASSISTANT, m.role)
+        }
+    }
 }

@@ -294,6 +294,15 @@
     <string name="chat_setting_permissions">実行権限</string>
     <string name="chat_settings_unavailable">このエージェントで変更できる項目はありません</string>
     <string name="chat_show_full">全文を表示</string>
+    <string name="chat_skill_learned_archived">アーカイブ</string>
+    <string name="chat_skill_learned_created">作成</string>
+    <string name="chat_skill_learned_label">学習済み</string>
+    <string name="chat_skill_learned_restored">復元</string>
+    <string name="chat_skill_learned_undo">元に戻す</string>
+    <string name="chat_skill_learned_undo_failed">元に戻せませんでした</string>
+    <string name="chat_skill_learned_undoing">戻しています</string>
+    <string name="chat_skill_learned_undone">元に戻しました</string>
+    <string name="chat_skill_learned_updated">更新</string>
     <string name="chat_stop_cd">停止</string>
     <string name="chat_text_chars">%1$d文字</string>
     <string name="chat_text_expand">入力欄に戻す</string>

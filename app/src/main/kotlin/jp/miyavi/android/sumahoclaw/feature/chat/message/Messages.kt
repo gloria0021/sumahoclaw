@@ -287,6 +287,10 @@ fun SystemNoticeDivider(
     parsed: com.mikepenz.markdown.model.State?,
     modifier: Modifier = Modifier,
 ) {
+    if (notice is SystemNotice.SkillsLearned) {
+        SkillLearnedNotice(notice, modifier)
+        return
+    }
     var expanded by rememberSaveable { mutableStateOf(false) }
     val label = when (notice) {
         is SystemNotice.Compaction -> {
@@ -305,12 +309,14 @@ fun SystemNoticeDivider(
                 ResetKind.RESET, ResetKind.UNKNOWN -> R.string.chat_notice_reset
             },
         )
+        is SystemNotice.SkillsLearned -> return
     }
     val icon = when (notice) {
         is SystemNotice.Compaction -> R.drawable.ic_huge_layers
         SystemNotice.InjectedContext -> R.drawable.ic_huge_info
         SystemNotice.TaskNotification -> R.drawable.ic_huge_notification
         is SystemNotice.Reset -> R.drawable.ic_huge_restart
+        is SystemNotice.SkillsLearned -> R.drawable.ic_huge_bulb
     }
     val color = MaterialTheme.colorScheme.onSurfaceVariant
     // リセットの中身は送ったコマンドか「Reset」だけなので、開けるようにしない

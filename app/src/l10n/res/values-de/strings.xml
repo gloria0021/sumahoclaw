@@ -295,6 +295,15 @@
     <string name="chat_setting_permissions">Ausführungsrechte</string>
     <string name="chat_settings_unavailable">Für diesen Agenten gibt es nichts zu ändern</string>
     <string name="chat_show_full">Ganze Nachricht anzeigen</string>
+    <string name="chat_skill_learned_archived">Archiviert</string>
+    <string name="chat_skill_learned_created">Erstellt</string>
+    <string name="chat_skill_learned_label">Gelernt</string>
+    <string name="chat_skill_learned_restored">Wiederhergestellt</string>
+    <string name="chat_skill_learned_undo">Rückgängig</string>
+    <string name="chat_skill_learned_undo_failed">Rückgängig machen fehlgeschlagen</string>
+    <string name="chat_skill_learned_undoing">Wird rückgängig gemacht…</string>
+    <string name="chat_skill_learned_undone">Rückgängig gemacht</string>
+    <string name="chat_skill_learned_updated">Aktualisiert</string>
     <string name="chat_stop_cd">Stopp</string>
     <string name="chat_text_chars">%1$d Zeichen</string>
     <string name="chat_text_expand">In Eingabefeld zurücksetzen</string>

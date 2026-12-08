@@ -259,6 +259,8 @@ internal fun ChatScreen(
         jp.miyavi.android.sumahoclaw.feature.chat.message.LocalReactions provides
             if (!viewModel.reactionsSupported()) null
             else jp.miyavi.android.sumahoclaw.feature.chat.message.MessageReactions(state.chat?.reactions.orEmpty(), viewModel::pickReaction),
+        // 会話の「学習済み」の行の「元に戻す」
+        jp.miyavi.android.sumahoclaw.feature.chat.message.LocalSkillUndo provides viewModel::undoLearnedSkills,
         LocalWorktreeNaming provides WorktreeNaming(
             takenNames = viewModel::takenWorktreeNames,
             archived = { agentId -> state.sessionsByAgent[agentId]?.archived.orEmpty() },

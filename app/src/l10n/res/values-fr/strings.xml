@@ -296,6 +296,15 @@
     <string name="chat_setting_permissions">Autorisations d\'exécution</string>
     <string name="chat_settings_unavailable">Aucun choix disponible pour cet agent</string>
     <string name="chat_show_full">Afficher le message complet</string>
+    <string name="chat_skill_learned_archived">Archivé</string>
+    <string name="chat_skill_learned_created">Créé</string>
+    <string name="chat_skill_learned_label">Appris</string>
+    <string name="chat_skill_learned_restored">Restauré</string>
+    <string name="chat_skill_learned_undo">Annuler</string>
+    <string name="chat_skill_learned_undo_failed">Impossible d\'annuler</string>
+    <string name="chat_skill_learned_undoing">Annulation…</string>
+    <string name="chat_skill_learned_undone">Annulé</string>
+    <string name="chat_skill_learned_updated">Mis à jour</string>
     <string name="chat_stop_cd">Arrêter</string>
     <string name="chat_text_chars">%1$d caractères</string>
     <string name="chat_text_expand">Remettre dans le champ</string>

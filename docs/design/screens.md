@@ -41,6 +41,10 @@
 - 画面は先に変え、失敗したら戻して Snackbar と触感の failure
 - Gateway の `session.reactions.set` / `session.reactions.list`、ほかの画面での付け外しは `session.reaction` で受ける。付けたことはエージェントの次の実行にも届く。対応していない Gateway と、記録の id が無い行では出さない
 
+**スキルの学習の知らせ**（2026-12-08。Control UI の「学習済み」の行に倣う。`SkillLearnedNotice.kt`）
+- Skill Workshop の「💾 Learned: …」は吹き出しにせず、リセット・圧縮と同じ線のあいだの 1 行にする。見分けるのは記録の印（`openclawDeliveryMirror` の `plugin-notice` / `skill-workshop` / `skills-changed`）だけで、本文は見ない
+- 電球のアイコン・「学習済み · 更新 スキル名」（`labelMedium`・`onSurfaceVariant`、2 行まで）・右に「元に戻す」（`skills.workshop.undo`。戻しているあいだは小さな輪、戻したらチェックと「元に戻しました」、失敗したら下に `error` の一言と触感の failure）。説明があれば、一言を押すと下に開く。スキルの名前は押せない（アプリに Skill Workshop の画面が無い）
+
 **作業中のエージェントの顔**
 - 右上のピルの顔にはアメーバを出さない（マスター指定 2026-12-07。作業中は考え中の表示で分かる）
 

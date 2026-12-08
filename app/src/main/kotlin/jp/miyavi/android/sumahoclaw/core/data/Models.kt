@@ -188,7 +188,18 @@ sealed interface SystemNotice {
     data object TaskNotification : SystemNotice
     /** セッションのリセット。送ったコマンドで分かるときは種類を持つ。 */
     data class Reset(val kind: ResetKind) : SystemNotice
+    /**
+     * Skill Workshop がスキルを学習した知らせ（Control UI の「学習済み」の行）。[agentId] と [runId] で `skills.workshop.undo` が元に戻す。
+     * 本文（「💾 Learned: …」）ではなく、記録に付く印（`openclawDeliveryMirror`）だけで見分ける（普通の返答を取り違えない）
+     */
+    data class SkillsLearned(val agentId: String, val runId: String, val skills: List<LearnedSkill>) : SystemNotice
 }
+
+/** 学習したスキル 1 つ（名前・変え方・ひとことの説明）。 */
+data class LearnedSkill(val name: String, val action: LearnedAction, val summary: String?)
+
+/** スキルの変え方（Gateway の値のまま）。 */
+enum class LearnedAction(val wire: String) { CREATED("created"), UPDATED("updated"), ARCHIVED("archived"), RESTORED("restored") }
 
 enum class ResetKind {
     /** `/reset`（履歴を空にして始め直す）。 */
@@ -433,6 +444,7 @@ internal object Parse {
      * リセットは、Gateway の区切り（`__openclaw.kind = reset`）と、利用者が送った `/reset`・`/reset soft`・`/new` だけの発言。
      */
     private fun notice(obj: JsonObject, meta: JsonObject?, role: ChatMessage.Role, parts: List<MessagePart>): SystemNotice? {
+        if (role == ChatMessage.Role.ASSISTANT) skillsLearned(obj.obj("openclawDeliveryMirror"))?.let { return it }
         when (meta?.string("kind")) {
             "compaction" -> return SystemNotice.Compaction(meta.long("tokensBefore"), meta.long("tokensAfter"))
             "reset" -> return SystemNotice.Reset(ResetKind.UNKNOWN)
@@ -475,6 +487,25 @@ internal object Parse {
             val count = o.long("count")?.toInt()?.takeIf { it > 0 } ?: return@mapNotNull null
             ReactionSummary(emoji, count)
         }
+    /**
+     * Skill Workshop の学習の知らせ（Control UI と同じ見分け方）。印が `plugin-notice` / `skill-workshop` / `skills-changed` で、
+     * 中身にエージェント・実行の番号・スキルが 1 つ以上そろっているときだけ。欠けていれば普通の返答のままにする
+     */
+    internal fun skillsLearned(mirror: JsonObject?): SystemNotice.SkillsLearned? {
+        if (mirror == null || mirror.string("kind") != "plugin-notice") return null
+        if (mirror.string("pluginId") != "skill-workshop" || mirror.string("type") != "skills-changed") return null
+        val data = mirror.obj("data") ?: return null
+        val agentId = data.string("agentId")?.takeIf(String::isNotEmpty) ?: return null
+        val runId = data.string("runId")?.takeIf(String::isNotEmpty) ?: return null
+        val skills = data.array("skills").map { el ->
+            val skill = el as? JsonObject ?: return null
+            val name = skill.string("name")?.takeIf(String::isNotEmpty) ?: return null
+            val action = LearnedAction.entries.firstOrNull { it.wire == skill.string("action") } ?: return null
+            LearnedSkill(name, action, skill.string("summary")?.trim()?.takeIf(String::isNotEmpty))
+        }
+        if (skills.isEmpty()) return null
+        return SystemNotice.SkillsLearned(agentId, runId, skills)
+    }
 
     /** `/reset`・`/reset soft`・`/new` だけの発言なら、その種類。続けて文を書いたもの（`/reset soft 〜`）はふつうの発言のまま。 */
     fun resetCommandKind(text: String?): ResetKind? {

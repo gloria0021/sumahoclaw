@@ -294,6 +294,15 @@
     <string name="chat_setting_permissions">실행 권한</string>
     <string name="chat_settings_unavailable">이 에이전트에서 변경할 수 있는 항목이 없습니다</string>
     <string name="chat_show_full">전체 보기</string>
+    <string name="chat_skill_learned_archived">보관됨</string>
+    <string name="chat_skill_learned_created">생성됨</string>
+    <string name="chat_skill_learned_label">학습 완료</string>
+    <string name="chat_skill_learned_restored">복원됨</string>
+    <string name="chat_skill_learned_undo">실행 취소</string>
+    <string name="chat_skill_learned_undo_failed">실행 취소하지 못했습니다</string>
+    <string name="chat_skill_learned_undoing">실행 취소하는 중…</string>
+    <string name="chat_skill_learned_undone">실행을 취소했습니다</string>
+    <string name="chat_skill_learned_updated">업데이트됨</string>
     <string name="chat_stop_cd">중지</string>
     <string name="chat_text_chars">%1$d자</string>
     <string name="chat_text_expand">입력란으로 되돌리기</string>

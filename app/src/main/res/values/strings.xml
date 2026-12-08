@@ -545,6 +545,9 @@
     <string name="automation_sort_order">並び順</string>
     <string name="automation_sort_order_run">実行順</string>
     <string name="automation_sort_order_custom">カスタム</string>
+    <string name="automation_reorder_title">並べ替え</string>
+    <string name="automation_reorder_done_cd">並べ替えを終える</string>
+    <string name="automation_reorder_start_label">並べ替える</string>
     <string name="automation_next_label">次回の実行</string>
     <string name="automation_last_label">前回の実行</string>
     <string name="automation_none">—</string>
@@ -643,6 +646,17 @@
     <string name="duration_seconds">%1$d秒</string>
     <string name="duration_minutes">%1$d分%2$d秒</string>
     <string name="duration_hours">%1$d時間%2$d分</string>
+    <string name="schedule_badge_daily">毎日</string>
+    <string name="schedule_badge_weekdays">平日</string>
+    <string name="schedule_badge_weekly">毎週 %1$s</string>
+    <string name="schedule_badge_monthly">毎月 %1$d日</string>
+    <string name="schedule_badge_hourly">毎時</string>
+    <string name="schedule_badge_every">ごと</string>
+    <string name="schedule_badge_minutes">%1$d分</string>
+    <string name="schedule_badge_hours">%1$d時間</string>
+    <string name="schedule_badge_days">%1$d日</string>
+    <string name="schedule_badge_cron">Cron</string>
+    <string name="schedule_badge_once">1 回だけ</string>
     <string-array name="schedule_day_names">
         <item>日</item><item>月</item><item>火</item><item>水</item><item>木</item><item>金</item><item>土</item>
     </string-array>

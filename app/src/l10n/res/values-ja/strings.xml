@@ -141,6 +141,9 @@
     <string name="automation_notify_label">結果を通知する</string>
     <string name="automation_open_cd">%1$s を開く</string>
     <string name="automation_payload_readonly">この種類（%1$s）の実行内容は、アプリでは変更できません</string>
+    <string name="automation_reorder_done_cd">並べ替えを終える</string>
+    <string name="automation_reorder_start_label">並べ替える</string>
+    <string name="automation_reorder_title">並べ替え</string>
     <string name="automation_revert">元に戻す</string>
     <string name="automation_run_expand_label">結果の全文を開く</string>
     <string name="automation_run_model">モデル: %1$s</string>
@@ -765,6 +768,17 @@
     <string name="restart_done">Gateway に再接続しました</string>
     <string name="restart_failed">再起動を指示できませんでした</string>
     <string name="restart_timeout">Gateway に再接続できませんでした</string>
+    <string name="schedule_badge_cron">Cron</string>
+    <string name="schedule_badge_daily">毎日</string>
+    <string name="schedule_badge_days">%1$d日</string>
+    <string name="schedule_badge_every">ごと</string>
+    <string name="schedule_badge_hourly">毎時</string>
+    <string name="schedule_badge_hours">%1$d時間</string>
+    <string name="schedule_badge_minutes">%1$d分</string>
+    <string name="schedule_badge_monthly">毎月 %1$d日</string>
+    <string name="schedule_badge_once">1 回だけ</string>
+    <string name="schedule_badge_weekdays">平日</string>
+    <string name="schedule_badge_weekly">毎週 %1$s</string>
     <string name="schedule_cron">Cron %1$s</string>
     <string name="schedule_daily">毎日 %1$s</string>
     <string-array name="schedule_day_names">

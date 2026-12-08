@@ -143,6 +143,9 @@
     <string name="automation_notify_label">Notificar el resultado</string>
     <string name="automation_open_cd">Abrir %1$s</string>
     <string name="automation_payload_readonly">Este tipo de contenido (%1$s) no se puede cambiar en la app</string>
+    <string name="automation_reorder_done_cd">Terminar de reordenar</string>
+    <string name="automation_reorder_start_label">Reordenar</string>
+    <string name="automation_reorder_title">Reordenar</string>
     <string name="automation_revert">Revertir</string>
     <string name="automation_run_expand_label">Mostrar el resultado completo</string>
     <string name="automation_run_model">Modelo: %1$s</string>
@@ -775,6 +778,17 @@
     <string name="restart_done">Reconectado al Gateway</string>
     <string name="restart_failed">No se pudo solicitar el reinicio</string>
     <string name="restart_timeout">No se pudo reconectar al Gateway</string>
+    <string name="schedule_badge_cron">Cron</string>
+    <string name="schedule_badge_daily">Diario</string>
+    <string name="schedule_badge_days">%1$d d</string>
+    <string name="schedule_badge_every">Cada</string>
+    <string name="schedule_badge_hourly">Cada hora</string>
+    <string name="schedule_badge_hours">%1$d h</string>
+    <string name="schedule_badge_minutes">%1$d min</string>
+    <string name="schedule_badge_monthly">Mensual, día %1$d</string>
+    <string name="schedule_badge_once">Una vez</string>
+    <string name="schedule_badge_weekdays">Días laborables</string>
+    <string name="schedule_badge_weekly">Semanal %1$s</string>
     <string name="schedule_cron">Cron %1$s</string>
     <string name="schedule_daily">Todos los días a las %1$s</string>
     <string-array name="schedule_day_names">

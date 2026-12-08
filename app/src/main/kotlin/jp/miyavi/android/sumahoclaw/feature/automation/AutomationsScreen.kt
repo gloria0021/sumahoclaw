@@ -1,7 +1,19 @@
 package jp.miyavi.android.sumahoclaw.feature.automation
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.text.appendInlineContent
+import androidx.compose.ui.unit.em
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -97,6 +109,14 @@ internal fun AutomationsContent(
     sortActions: AutomationSortActions = AutomationSortActions(),
 ) {
     val hazeState = rememberHazeState()
+    val custom = state.sort.order == AutomationOrder.CUSTOM
+    // 並べ替えのあいだだけ持ち手を出す（普段はカスタム順でも隠す。マスター指定 2026-12-08）。行の長押しか、並び順で「カスタム」を選ぶと入る
+    var reordering by rememberSaveable { mutableStateOf(false) }
+    val startReorder = {
+        if (!custom) sortActions.setOrder(AutomationOrder.CUSTOM)
+        reordering = true
+    }
+    BackHandler(enabled = reordering) { reordering = false }
     ProvideScreenHaze(hazeState) {
         Scaffold(
             containerColor = MaterialTheme.colorScheme.surface,
@@ -105,7 +125,7 @@ internal fun AutomationsContent(
                     hazeState = hazeState,
                     title = {
                         Column {
-                            Text(stringResource(R.string.automations_title), style = MaterialTheme.typography.titleMedium)
+                            Text(stringResource(if (reordering) R.string.automation_reorder_title else R.string.automations_title), style = MaterialTheme.typography.titleMedium)
                             Text(agentName, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     },
@@ -114,7 +134,15 @@ internal fun AutomationsContent(
                             modifier = Modifier.padding(start = Spacing.s))
                     },
                     // 並び替えは右上（サピエンスのタスクの並び替えと同じアイコンとメニュー。マスター指定 2026-12-08）
-                    actions = { AutomationSortMenu(hazeState, state.sort, sortActions) },
+                    // 並べ替えているあいだは、並び替えの代わりに完了
+                    actions = {
+                        if (reordering) {
+                            FloatingIconButton(hazeState, painterResource(R.drawable.ic_huge_check), stringResource(R.string.automation_reorder_done_cd), { reordering = false },
+                                modifier = Modifier.padding(end = Spacing.s))
+                        } else {
+                            AutomationSortMenu(hazeState, state.sort, sortActions, onCustom = startReorder)
+                        }
+                    },
                 )
             },
             snackbarHost = { GlassSnackbarHost(snackbar, Modifier.navigationBarsPadding()) },
@@ -133,7 +161,9 @@ internal fun AutomationsContent(
                     }
                     else -> AutomationList(
                         state, padding, onOpen, onToggle,
-                        custom = state.sort.order == AutomationOrder.CUSTOM,
+                        custom = custom,
+                        reordering = reordering,
+                        onStartReorder = startReorder,
                         onReorder = sortActions.reorder,
                     )
                 }
@@ -151,7 +181,7 @@ internal class AutomationSortActions(
 
 /** 右上の並び替えのボタンとメニュー（カテゴリ → 区切り → 並び順。選んでいるものにチェック）。 */
 @Composable
-private fun AutomationSortMenu(hazeState: HazeState, sort: AutomationSort, actions: AutomationSortActions) {
+private fun AutomationSortMenu(hazeState: HazeState, sort: AutomationSort, actions: AutomationSortActions, onCustom: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box(Modifier.padding(end = Spacing.s)) {
         FloatingIconButton(hazeState, painterResource(R.drawable.ic_huge_arrow_up_down), stringResource(R.string.automation_sort_cd), { open = true })
@@ -173,7 +203,15 @@ private fun AutomationSortMenu(hazeState: HazeState, sort: AutomationSort, actio
                     DropdownMenuItem(
                         text = { Text(stringResource(label)) },
                         trailingIcon = if (sort.order == order) check else null,
-                        onClick = { actions.setOrder(order) },
+                        onClick = {
+                            // カスタムを選んだら、そのまま並べ替えに入る
+                            if (order == AutomationOrder.CUSTOM) {
+                                open = false
+                                onCustom()
+                            } else {
+                                actions.setOrder(order)
+                            }
+                        },
                     )
                 }
         }
@@ -181,7 +219,7 @@ private fun AutomationSortMenu(hazeState: HazeState, sort: AutomationSort, actio
 }
 
 /**
- * 一覧。カテゴリが有効・無効なら見出しの下に分ける。カスタムの並びでは、右の持ち手を長押しして上下に動かすと並べ替わり、
+ * 一覧。カテゴリが有効・無効なら見出しの下に分ける。並べ替えているあいだは、スイッチの代わりに出る持ち手を上下に動かすと並べ替わり、
  * 離したときに覚える（見出しをまたいでは動かさない。設定のエージェントの並べ替えと同じ作り）。
  */
 @Composable
@@ -191,6 +229,8 @@ private fun AutomationList(
     onOpen: (Automation) -> Unit,
     onToggle: (Automation, Boolean) -> Unit,
     custom: Boolean,
+    reordering: Boolean,
+    onStartReorder: () -> Unit,
     onReorder: (List<String>) -> Unit,
 ) {
     // ドラッグのあいだは手元の並びで動かし、離したときに覚える
@@ -234,9 +274,12 @@ private fun AutomationList(
                 // 有効・無効を切り替えると並びが変わるので、行は今の位置から新しい位置へ動かす（ドラッグ中の行は指に付いていく）
                 AutomationRow(
                     job, onOpen = { onOpen(job) }, onToggle = { onToggle(job, it) },
+                    reordering = reordering,
+                    onStartReorder = onStartReorder,
                     dragging = dragging,
-                    dragHandle = if (!custom) null else Modifier.pointerInput(job.id, sectionIndex) {
-                        detectDragGesturesAfterLongPress(
+                    // 並べ替えているあいだは、持ち手を触ってすぐに動かせる
+                    dragHandle = Modifier.pointerInput(job.id, sectionIndex) {
+                        detectDragGestures(
                             onDragStart = { drag.start(job.id) },
                             onDragEnd = { drag.stop(); commit() },
                             onDragCancel = { drag.stop(); commit() },
@@ -265,56 +308,110 @@ private fun AutomationList(
     }
 }
 
-/** 一覧の 1 行。名前・スケジュール・次回と前回、右に有効・無効のスイッチ。押すと詳細。 */
+/**
+ * 一覧の 1 行（マスター指定 2026-12-08。時計のアラームの一覧に倣う）。左の列にいつ動くか（時刻か間隔を大きく、繰り返し方を小さく）、
+ * 右に名前と次回・前回、いちばん右に有効・無効のスイッチ。押すと詳細、長押しで並べ替え。並べ替えているあいだはスイッチが持ち手に入れ替わる
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun AutomationRow(
     job: Automation,
     onOpen: () -> Unit,
     onToggle: (Boolean) -> Unit,
+    reordering: Boolean,
+    onStartReorder: () -> Unit,
+    dragHandle: Modifier,
     modifier: Modifier = Modifier,
     dragging: Boolean = false,
-    /** カスタムの並びのときだけ、右に持ち手を出す（長押しして動かす）。 */
-    dragHandle: Modifier? = null,
 ) {
     val openLabel = stringResource(R.string.automation_open_cd, job.name)
+    val reorderLabel = stringResource(R.string.automation_reorder_start_label)
+    val haptics = jp.miyavi.android.sumahoclaw.core.designsystem.LocalAppHaptics.current
+    val colors = MaterialTheme.colorScheme
     ListItem(
-        modifier = modifier.clickable(onClickLabel = openLabel, onClick = onOpen),
-        colors = ListItemDefaults.colors(containerColor = if (dragging) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent),
-        headlineContent = { Text(job.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-        supportingContent = {
-            Column {
-                Text(scheduleText(job.schedule), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                RunLine(job)
+        modifier = modifier.combinedClickable(
+            enabled = !reordering,
+            onClickLabel = openLabel,
+            onClick = onOpen,
+            onLongClickLabel = reorderLabel,
+            onLongClick = { haptics.longPress(); onStartReorder() },
+            // 長押しの触覚は設定に従わせる（AGENTS.md 2.12）
+            hapticFeedbackEnabled = false,
+        ),
+        colors = ListItemDefaults.colors(containerColor = if (dragging) colors.surfaceContainerHigh else Color.Transparent),
+        leadingContent = {
+            val badge = scheduleBadge(job.schedule)
+            // 無効のものは時刻を引いた色にする
+            Column(Modifier.widthIn(min = Dimens.automationScheduleMinWidth, max = Dimens.automationScheduleMaxWidth)) {
+                Text(
+                    badge.main,
+                    style = MaterialTheme.typography.titleLargeEmphasized,
+                    color = if (job.enabled) colors.onSurface else colors.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (badge.sub.isNotEmpty()) {
+                    Text(badge.sub, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
             }
         },
+        headlineContent = { Text(job.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+        supportingContent = { RunLine(job) },
         trailingContent = {
-            val toggleLabel = stringResource(R.string.automation_toggle_cd, job.name)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Switch(checked = job.enabled, onCheckedChange = jp.miyavi.android.sumahoclaw.core.designsystem.withToggleHaptics(onToggle), modifier = Modifier.semantics { contentDescription = toggleLabel })
-                if (dragHandle != null) {
+            val motion = MaterialTheme.motionScheme
+            AnimatedContent(
+                targetState = reordering,
+                transitionSpec = {
+                    (fadeIn(motion.defaultEffectsSpec()) + scaleIn(motion.defaultSpatialSpec(), initialScale = TRAILING_SWAP_SCALE)) togetherWith
+                        (fadeOut(motion.fastEffectsSpec()) + scaleOut(motion.fastSpatialSpec(), targetScale = TRAILING_SWAP_SCALE))
+                },
+                contentAlignment = Alignment.CenterEnd,
+                label = "automationTrailing",
+            ) { moving ->
+                if (moving) {
                     Box(Modifier.size(Dimens.minTouchTarget).then(dragHandle), contentAlignment = Alignment.Center) {
-                        Icon(painterResource(R.drawable.ic_huge_drag), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Icon(painterResource(R.drawable.ic_huge_drag), contentDescription = null, tint = colors.onSurfaceVariant)
                     }
+                } else {
+                    val toggleLabel = stringResource(R.string.automation_toggle_cd, job.name)
+                    Switch(
+                        checked = job.enabled,
+                        onCheckedChange = jp.miyavi.android.sumahoclaw.core.designsystem.withToggleHaptics(onToggle),
+                        // オンのときは丸の中にチェック（Expressive の標準の見せ方）
+                        thumbContent = if (job.enabled) {
+                            { Icon(painterResource(R.drawable.ic_huge_check), contentDescription = null, modifier = Modifier.size(SwitchDefaults.IconSize)) }
+                        } else null,
+                        modifier = Modifier.semantics { contentDescription = toggleLabel },
+                    )
                 }
             }
         },
     )
 }
 
-/** 「次回 11 時間後 · 前回 13 時間前 成功」。失敗は error の色、実行中はそれだけを出す。 */
+/** スイッチと持ち手が入れ替わるときの大きさの割合。 */
+private const val TRAILING_SWAP_SCALE = 0.6f
+
+/**
+ * 「次回 11 時間後 · 前回 13 時間前 ✓」。成功は文字ではなく小さなチェック（マスター指定 2026-12-08）、失敗は error の色で文字も残す。
+ * 実行中は頭に「実行中」。読み上げは「成功」を文字で読む
+ */
 @Composable
 internal fun RunLine(job: Automation) {
     val colors = MaterialTheme.colorScheme
+    val ok = job.lastRunAtMs != null && job.lastRunStatus == CronRunStatus.OK
+    val okLabel = stringResource(R.string.automation_status_ok)
     val parts = buildList {
         if (job.runningAtMs != null) add(stringResource(R.string.automation_running) to colors.primary)
         if (job.enabled) job.nextRunAtMs?.let { add(stringResource(R.string.automation_next_run, relativeTime(it)) to colors.onSurfaceVariant) }
         job.lastRunAtMs?.let { last ->
-            val status = job.lastRunStatus?.let { statusLabel(it) }.orEmpty()
+            val status = if (ok) "" else job.lastRunStatus?.let { statusLabel(it) }.orEmpty()
             val color = if (job.lastRunStatus == CronRunStatus.ERROR) colors.error else colors.onSurfaceVariant
             add("${stringResource(R.string.automation_last_run, relativeTime(last))} $status".trim() to color)
         }
     }
     if (parts.isEmpty()) return
+    val spoken = parts.joinToString(" · ") { it.first } + if (ok) " $okLabel" else ""
     Text(
         androidx.compose.ui.text.buildAnnotatedString {
             parts.forEachIndexed { index, (text, color) ->
@@ -323,12 +420,27 @@ internal fun RunLine(job: Automation) {
                 append(text)
                 pop()
             }
+            if (ok) {
+                append(" ")
+                appendInlineContent(OK_ICON, okLabel)
+            }
         },
         style = MaterialTheme.typography.labelMedium,
+        color = colors.onSurfaceVariant,
         maxLines = 2,
         overflow = TextOverflow.Ellipsis,
+        inlineContent = if (!ok) emptyMap() else mapOf(
+            OK_ICON to androidx.compose.foundation.text.InlineTextContent(
+                androidx.compose.ui.text.Placeholder(1.em, 1.em, androidx.compose.ui.text.PlaceholderVerticalAlign.TextCenter),
+            ) {
+                Icon(painterResource(R.drawable.ic_huge_check), contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.fillMaxSize())
+            },
+        ),
+        modifier = Modifier.semantics { contentDescription = spoken },
     )
 }
+
+private const val OK_ICON = "ok"
 
 @Composable
 internal fun statusLabel(status: CronRunStatus): String = stringResource(

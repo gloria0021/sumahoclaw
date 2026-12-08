@@ -107,6 +107,48 @@ fun scheduleText(schedule: CronSchedule): String {
     }
 }
 
+/** 一覧の左の列に出す「いつ動くか」。[main] を大きく（時刻か間隔）、[sub] を小さく（繰り返し方）出す。 */
+data class ScheduleBadge(val main: String, val sub: String)
+
+@Composable
+fun scheduleBadge(schedule: CronSchedule): ScheduleBadge {
+    val summary = androidx.compose.runtime.remember(schedule) { summarizeSchedule(schedule) }
+    val time = { h: Int, m: Int -> "%d:%02d".format(h, m) }
+    val every = stringResource(R.string.schedule_badge_every)
+    return when (val s = summary) {
+        is ScheduleSummary.Daily -> ScheduleBadge(time(s.hour, s.minute), stringResource(R.string.schedule_badge_daily))
+        is ScheduleSummary.Weekdays -> ScheduleBadge(time(s.hour, s.minute), stringResource(R.string.schedule_badge_weekdays))
+        is ScheduleSummary.Weekly -> {
+            val names = stringArrayResourceCompat()
+            val days = s.days.joinToString(stringResource(R.string.schedule_day_separator)) { names[it] }
+            ScheduleBadge(time(s.hour, s.minute), stringResource(R.string.schedule_badge_weekly, days))
+        }
+        is ScheduleSummary.Monthly -> ScheduleBadge(time(s.hour, s.minute), stringResource(R.string.schedule_badge_monthly, s.day))
+        is ScheduleSummary.Hourly -> ScheduleBadge(stringResource(R.string.schedule_badge_minutes, s.minute), stringResource(R.string.schedule_badge_hourly))
+        is ScheduleSummary.EveryMinutes -> ScheduleBadge(stringResource(R.string.schedule_badge_minutes, s.minutes), every)
+        is ScheduleSummary.EveryHours -> ScheduleBadge(stringResource(R.string.schedule_badge_hours, s.hours), every)
+        is ScheduleSummary.Raw -> ScheduleBadge(stringResource(R.string.schedule_badge_cron), s.expr)
+        is ScheduleSummary.Interval -> ScheduleBadge(
+            when {
+                s.everyMs % DAY_MS == 0L -> stringResource(R.string.schedule_badge_days, (s.everyMs / DAY_MS).toInt())
+                s.everyMs % HOUR_MS == 0L -> stringResource(R.string.schedule_badge_hours, (s.everyMs / HOUR_MS).toInt())
+                else -> stringResource(R.string.schedule_badge_minutes, (s.everyMs / MINUTE_MS).toInt().coerceAtLeast(1))
+            },
+            every,
+        )
+        is ScheduleSummary.Once -> {
+            val context = androidx.compose.ui.platform.LocalContext.current
+            val at = s.atMs
+            if (at == null) ScheduleBadge(s.raw, stringResource(R.string.schedule_badge_once))
+            else {
+                val local = java.time.Instant.ofEpochMilli(at).atZone(java.time.ZoneId.systemDefault())
+                ScheduleBadge(time(local.hour, local.minute), DateUtils.formatDateTime(context, at, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_ALL))
+            }
+        }
+        is ScheduleSummary.Other -> ScheduleBadge(s.kind, "")
+    }
+}
+
 @Composable
 private fun intervalText(everyMs: Long): String = when {
     everyMs % DAY_MS == 0L -> stringResource(R.string.schedule_every_days, (everyMs / DAY_MS).toInt())

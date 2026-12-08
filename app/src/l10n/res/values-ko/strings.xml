@@ -141,6 +141,9 @@
     <string name="automation_notify_label">결과 알림</string>
     <string name="automation_open_cd">%1$s 열기</string>
     <string name="automation_payload_readonly">이 유형(%1$s)의 실행 내용은 앱에서 변경할 수 없습니다</string>
+    <string name="automation_reorder_done_cd">순서 변경 완료</string>
+    <string name="automation_reorder_start_label">순서 변경</string>
+    <string name="automation_reorder_title">순서 변경</string>
     <string name="automation_revert">되돌리기</string>
     <string name="automation_run_expand_label">결과 전문 보기</string>
     <string name="automation_run_model">모델: %1$s</string>
@@ -765,6 +768,17 @@
     <string name="restart_done">Gateway에 다시 연결했습니다</string>
     <string name="restart_failed">다시 시작을 요청하지 못했습니다</string>
     <string name="restart_timeout">Gateway에 다시 연결하지 못했습니다</string>
+    <string name="schedule_badge_cron">Cron</string>
+    <string name="schedule_badge_daily">매일</string>
+    <string name="schedule_badge_days">%1$d일</string>
+    <string name="schedule_badge_every">마다</string>
+    <string name="schedule_badge_hourly">매시간</string>
+    <string name="schedule_badge_hours">%1$d시간</string>
+    <string name="schedule_badge_minutes">%1$d분</string>
+    <string name="schedule_badge_monthly">매월 %1$d일</string>
+    <string name="schedule_badge_once">1회</string>
+    <string name="schedule_badge_weekdays">평일</string>
+    <string name="schedule_badge_weekly">매주 %1$s</string>
     <string name="schedule_cron">Cron %1$s</string>
     <string name="schedule_daily">매일 %1$s</string>
     <string-array name="schedule_day_names">

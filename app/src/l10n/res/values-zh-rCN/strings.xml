@@ -141,6 +141,9 @@
     <string name="automation_notify_label">通知结果</string>
     <string name="automation_open_cd">打开 %1$s</string>
     <string name="automation_payload_readonly">此类型（%1$s）的运行内容无法在应用中修改</string>
+    <string name="automation_reorder_done_cd">完成排序</string>
+    <string name="automation_reorder_start_label">调整顺序</string>
+    <string name="automation_reorder_title">调整顺序</string>
     <string name="automation_revert">还原</string>
     <string name="automation_run_expand_label">展开完整结果</string>
     <string name="automation_run_model">模型：%1$s</string>
@@ -765,6 +768,17 @@
     <string name="restart_done">已重新连接 Gateway</string>
     <string name="restart_failed">无法发出重启指令</string>
     <string name="restart_timeout">无法重新连接 Gateway</string>
+    <string name="schedule_badge_cron">Cron</string>
+    <string name="schedule_badge_daily">每天</string>
+    <string name="schedule_badge_days">%1$d 天</string>
+    <string name="schedule_badge_every">每隔</string>
+    <string name="schedule_badge_hourly">每小时</string>
+    <string name="schedule_badge_hours">%1$d 小时</string>
+    <string name="schedule_badge_minutes">%1$d 分钟</string>
+    <string name="schedule_badge_monthly">每月 %1$d 日</string>
+    <string name="schedule_badge_once">仅一次</string>
+    <string name="schedule_badge_weekdays">工作日</string>
+    <string name="schedule_badge_weekly">每周%1$s</string>
     <string name="schedule_cron">Cron %1$s</string>
     <string name="schedule_daily">每天 %1$s</string>
     <string-array name="schedule_day_names">

@@ -142,6 +142,9 @@
     <string name="automation_notify_label">Mit Ergebnis benachrichtigen</string>
     <string name="automation_open_cd">%1$s öffnen</string>
     <string name="automation_payload_readonly">Dieser Inhaltstyp (%1$s) kann in der App nicht geändert werden</string>
+    <string name="automation_reorder_done_cd">Sortieren beenden</string>
+    <string name="automation_reorder_start_label">Sortieren</string>
+    <string name="automation_reorder_title">Sortieren</string>
     <string name="automation_revert">Zurücksetzen</string>
     <string name="automation_run_expand_label">Vollständiges Ergebnis anzeigen</string>
     <string name="automation_run_model">Modell: %1$s</string>
@@ -770,6 +773,17 @@
     <string name="restart_done">Erneut mit Gateway verbunden</string>
     <string name="restart_failed">Neustart konnte nicht angefordert werden</string>
     <string name="restart_timeout">Verbindung zu Gateway konnte nicht wiederhergestellt werden</string>
+    <string name="schedule_badge_cron">Cron</string>
+    <string name="schedule_badge_daily">Täglich</string>
+    <string name="schedule_badge_days">%1$d T.</string>
+    <string name="schedule_badge_every">Alle</string>
+    <string name="schedule_badge_hourly">Stündlich</string>
+    <string name="schedule_badge_hours">%1$d Std.</string>
+    <string name="schedule_badge_minutes">%1$d Min.</string>
+    <string name="schedule_badge_monthly">Monatlich am %1$d.</string>
+    <string name="schedule_badge_once">Einmalig</string>
+    <string name="schedule_badge_weekdays">Werktags</string>
+    <string name="schedule_badge_weekly">Wöchentlich %1$s</string>
     <string name="schedule_cron">Cron %1$s</string>
     <string name="schedule_daily">Täglich um %1$s</string>
     <string-array name="schedule_day_names">

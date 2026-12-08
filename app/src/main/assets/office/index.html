@@ -1882,7 +1882,8 @@ function update(dt, t) {
     const b = deskBubble(d);
     b.visible = !!state;
     if (!state) return;
-    b.position.set(d.top.x, d.top.y + (reduced ? 0 : Math.sin(t * 2.2 + i) * 0.03), d.top.z);
+    // 揺らさずに止めて出す（マスター指定 2026-12-08。以前はゆっくり上下に揺らしていた）
+    b.position.copy(d.top);
     snapToPixel(b);
   });
 }

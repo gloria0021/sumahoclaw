@@ -1006,31 +1006,33 @@ function glyphMaterial(ch) {
   return glyphTextures[ch];
 }
 // 頭の上のアイコン（マスター指定 2026-12-08）。吹き出しは付けず、Zzz・作業中の記号と同じ「白い面に薄い縁取り」で描く
-//   ジョブ稼働中: 時計（針が回る）。未読あり: 白い縁の赤い丸の付いた封筒（ときどきぴょこっと跳ねる）
-//   （以前は白い角丸の吹き出しに黒い線の絵だった）
-//   絵は画面に出る大きさの 2 倍で描いて 1 回だけ縮め、位置を画面の px にそろえる（細い線が灰色に薄まらず、太さも変わらない）。
-//   部屋の寄りが変わったら描き直す
-const ICON_DESIGN = { w: 256, h: 256 };    // 形を決める座標（描くときに画面の大きさへ縮める）
-const ICON_SIZE = 0.74;                    // 部屋の中での幅（絵の縦横の比のまま。マスター指定 2026-12-08: 気持ち大きめに。以前は 0.62）
-const ICON_OVERSAMPLE = 2;                 // 押して寄ったときにもぼけないよう、画面の 2 倍で描く
+//   ジョブ稼働中: 時計（長針が回る）。未読あり: 白い縁の赤い丸の付いた封筒（ときどきぴょこっと跳ねる）
+//   絵は 512 px の大きな絵を 1 度だけ描き、段階の縮小（mipmap）を付けて使う。押して寄ったときも粗くならない
+//   （マスター指摘 2026-12-08: 全体の大きさに合わせて描いていたので、寄ると引き伸ばされて粗かった。縁取りの線は太いので、
+//   縮めても灰色に薄まらない）。時計の長針は別の絵にして回す（コマを何枚も持たない）
+const ICON_PX = 512;                       // 絵の大きさ（px）
+const ICON_DESIGN = { w: 256, h: 256 };    // 形を決める座標
+const ICON_SIZE = 0.74;                    // 部屋の中での幅（マスター指定 2026-12-08: 気持ち大きめに。以前は 0.62）
 const ICON_EDGE = 'rgba(30,32,40,.55)';    // Zzz・記号と同じ縁取り
-const CLOCK_FRAMES = 12;                   // 時計の長針の 1 周のコマ数
-const CLOCK_FPS = 4;                       // 1 秒に進めるコマ（3 秒で 1 周）
-const ICON_KINDS = ['mail', ...Array.from({ length: CLOCK_FRAMES }, (_, k) => `clock${k}`)];
-function drawHeadIcon(g, scale, kind) {
-  g.scale(scale, scale);
+const CLOCK_TURN_SECONDS = 3;              // 長針が 1 周する秒数
+const CLOCK_R = 84;                        // 文字盤の半径（形の座標）
+function drawHeadIcon(g, kind) {
+  g.scale(ICON_PX / ICON_DESIGN.w, ICON_PX / ICON_DESIGN.h);
   const cx = ICON_DESIGN.w / 2, cy = ICON_DESIGN.h / 2;
   g.lineJoin = 'round'; g.lineCap = 'round';
   // 白い面に薄い縁取り（外側に太い縁を引いてから、内側を白で塗る。Zzz と同じ作り）
   const outlined = (path, edge) => { g.strokeStyle = ICON_EDGE; g.lineWidth = edge; path(); g.stroke(); g.fillStyle = '#ffffff'; path(); g.fill(); };
-  if (kind.startsWith('clock')) {
-    const r = 84, k = Number(kind.slice(5));
-    outlined(() => { g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); }, 30);
+  if (kind === 'clockFace') {   // 文字盤と短針（10 時すぎ）と真ん中の点
+    outlined(() => { g.beginPath(); g.arc(cx, cy, CLOCK_R, 0, Math.PI * 2); }, 30);
     g.strokeStyle = ICON_EDGE; g.lineWidth = 15;
-    const a1 = -Math.PI / 2 + (k / CLOCK_FRAMES) * Math.PI * 2, a2 = -Math.PI / 2 + 2.1;
-    g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(a1) * r * 0.62, cy + Math.sin(a1) * r * 0.62); g.stroke();
-    g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(a2) * r * 0.42, cy + Math.sin(a2) * r * 0.42); g.stroke();
+    const a = -Math.PI / 2 + 2.1;
+    g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(a) * CLOCK_R * 0.42, cy + Math.sin(a) * CLOCK_R * 0.42); g.stroke();
     g.fillStyle = ICON_EDGE; g.beginPath(); g.arc(cx, cy, 11, 0, Math.PI * 2); g.fill();
+    return;
+  }
+  if (kind === 'clockHand') {   // 長針だけ（真ん中から真上へ）。回して使う
+    g.strokeStyle = ICON_EDGE; g.lineWidth = 15;
+    g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx, cy - CLOCK_R * 0.62); g.stroke();
     return;
   }
   // 封筒
@@ -1043,54 +1045,32 @@ function drawHeadIcon(g, scale, kind) {
   g.fillStyle = '#ffffff'; g.beginPath(); g.arc(bx, by, 36, 0, Math.PI * 2); g.fill();
   g.fillStyle = '#e2342b'; g.beginPath(); g.arc(bx, by, 28, 0, Math.PI * 2); g.fill();
 }
-let iconTextures = null, iconScale = 0, iconWorld = null;
-function fitMailBubble(b, key = b.userData.key ?? 'mail') {
-  b.userData.key = key;
-  b.material.map = iconTextures[key]; b.material.needsUpdate = true;
-  b.scale.set(iconWorld.w, iconWorld.h, 1);
-  b.center.set(0.5, 0);   // 下端の真ん中を頭の上に置く
+let iconTextures = null;
+const iconWorld = { w: ICON_SIZE, h: ICON_SIZE * ICON_DESIGN.h / ICON_DESIGN.w };
+function iconTexture(kind) {
+  const c = document.createElement('canvas'); c.width = ICON_PX; c.height = ICON_PX;
+  drawHeadIcon(c.getContext('2d'), kind);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;   // mipmap は既定のまま（縮めてもなめらか）
+  return t;
 }
-// アイコンの左下の角を、画面の px の格子にそろえる（px の途中に来ると線が 2 つの px にまたがって太さが変わって見える）
-const snapTmp = new THREE.Vector3();
-function snapToPixel(b) {
-  if (!iconWorld) return;
-  const unit = (camera.right - camera.left) / renderer.domElement.width;   // 画面の 1 px の長さ
-  snapTmp.copy(b.position).applyMatrix4(camera.matrixWorldInverse);
-  const left = snapTmp.x - iconWorld.w * b.center.x - camera.left;
-  const bottom = snapTmp.y - iconWorld.h * b.center.y - camera.bottom;
-  snapTmp.x += Math.round(left / unit) * unit - left;
-  snapTmp.y += Math.round(bottom / unit) * unit - bottom;
-  b.position.copy(snapTmp.applyMatrix4(camera.matrixWorld));
+function ensureIcons() {
+  iconTextures ??= { mail: iconTexture('mail'), clockFace: iconTexture('clockFace'), clockHand: iconTexture('clockHand') };
 }
-// 今の寄りで、アイコンが画面（描く面の px）に何 px で出るかに合わせて描き直す
-function refreshMailBubble() {
-  const pxPerUnit = renderer.domElement.width / Math.max(1e-6, camera.right - camera.left);
-  const scale = (ICON_SIZE * pxPerUnit * ICON_OVERSAMPLE) / ICON_DESIGN.w;
-  if (!isFinite(scale) || scale <= 0) return;
-  if (iconTextures && scale === iconScale) return;   // 大きさが少しでも変われば描き直す（絵と画面の px を 2:1 に保つ）
-  const side = 2 * Math.ceil(ICON_DESIGN.w * scale / 2);   // 偶数（画面の 1 px = 絵の 2 px）
-  const next = {};
-  for (const kind of ICON_KINDS) {
-    const c = document.createElement('canvas'); c.width = side; c.height = side;
-    drawHeadIcon(c.getContext('2d'), scale, kind);
-    const t = new THREE.CanvasTexture(c);
-    t.colorSpace = THREE.SRGBColorSpace;
-    t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.magFilter = THREE.LinearFilter;
-    next[kind] = t;
-  }
-  if (iconTextures) Object.values(iconTextures).forEach((t) => t.dispose());
-  iconTextures = next; iconScale = scale;
-  iconWorld = { w: side / (pxPerUnit * ICON_OVERSAMPLE), h: side / (pxPerUnit * ICON_OVERSAMPLE) };
-  desks.forEach((d) => { if (d.bubble) fitMailBubble(d.bubble); });
-  invalidate();
+// 部屋の寄りが変わったときに呼ばれる（以前は描き直していた。今は大きな絵を使い回すので、作るだけ）
+function refreshMailBubble() { ensureIcons(); }
+function iconSprite(map, cx, cy) {
+  const b = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthTest: false }));
+  b.scale.set(iconWorld.w, iconWorld.h, 1); b.center.set(cx, cy);
+  b.renderOrder = 10; b.visible = false; scene.add(b);
+  return b;
 }
 function deskBubble(d) {
   if (!d.bubble) {
-    if (!iconTextures) refreshMailBubble();
-    const b = new THREE.Sprite(new THREE.SpriteMaterial({ map: iconTextures.mail, transparent: true, depthTest: false }));
-    fitMailBubble(b, 'mail');
-    b.renderOrder = 10; b.visible = false; scene.add(b);
-    d.bubble = b;
+    ensureIcons();
+    d.bubble = iconSprite(iconTextures.mail, 0.5, 0);          // 下端の真ん中を頭の上に置く
+    d.hand = iconSprite(iconTextures.clockHand, 0.5, 0.5);     // 長針（文字盤の真ん中を軸に回す）
+    d.hand.renderOrder = 11;
   }
   return d.bubble;
 }
@@ -1893,13 +1873,19 @@ function update(dt, t) {
     if (!state && !d.bubble) return;
     const b = deskBubble(d);
     b.visible = !!state;
-    if (!state) return;
-    // 時計は針を回す（コマを替える）、封筒はときどき跳ねる。「アニメーションを削除」では止める
-    const key = state === 'clock' ? `clock${reduced ? 2 : Math.floor(t * CLOCK_FPS) % CLOCK_FRAMES}` : 'mail';
-    if (b.userData.key !== key) fitMailBubble(b, key);
+    if (!state) { d.hand.visible = false; return; }
+    // 時計は長針を回す、封筒はときどき跳ねる。「アニメーションを削除」では止める
+    const map = state === 'clock' ? iconTextures.clockFace : iconTextures.mail;
+    if (b.material.map !== map) { b.material.map = map; b.material.needsUpdate = true; }
     b.position.copy(d.bubbleAt ?? d.top);
     if (state === 'mail' && !reduced) b.position.y += mailHop(t, i);
-    snapToPixel(b);
+    const hand = d.hand;
+    hand.visible = state === 'clock';
+    if (hand.visible) {
+      screenUp.set(0, 1, 0).applyQuaternion(camera.quaternion);
+      hand.position.copy(b.position).addScaledVector(screenUp, iconWorld.h / 2);   // 文字盤の真ん中
+      hand.material.rotation = reduced ? -1.2 : -(t / CLOCK_TURN_SECONDS) * Math.PI * 2;
+    }
   });
 }
 // 頭の上から z を 1 文字ずつ、画面の真上へ立ちのぼらせる。昇るほど左右の揺れが大きく、文字は大きく、薄くなる（煙のように）。

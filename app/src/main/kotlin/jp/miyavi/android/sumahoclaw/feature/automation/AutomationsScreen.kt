@@ -8,6 +8,9 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -371,7 +374,8 @@ private fun AutomationRow(
             // 色は自分の吹き出しと同じ（マスター指定 2026-12-08）。無効のものは面も文字も引いた色にする
             val accent = jp.miyavi.android.sumahoclaw.core.designsystem.accentContainer()
             // 次回・前回はピルの右に、名前は 2 段目に（マスター指定 2026-12-08）。ピルは長い式でも幅を取りすぎないよう上限を付ける
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
+            // ピルは右の次回・前回（2 行）と同じ高さまで伸ばす（マスター指定 2026-12-08）
+            Row(Modifier.height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
                 // 数字（時刻・間隔）だけを大きく（名前の 1.25 倍 = 既定で 20sp）、「毎時」「毎日」などの言葉は名前と同じ大きさ（マスター指定 2026-12-08）。
                 // 式のまま出す Cron は数字を大きくしない
                 val text = scheduleText(job.schedule)
@@ -385,19 +389,24 @@ private fun AutomationRow(
                         }
                     }
                 }
-                Text(
-                    styled,
-                    style = base,
-                    color = if (job.enabled) accent.content else colors.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
+                Box(
+                    Modifier
                         .widthIn(max = Dimens.automationSchedulePillMaxWidth)
+                        .fillMaxHeight()
                         .clip(CircleShape)
                         .background(if (job.enabled) accent.container else colors.surfaceContainerHighest)
                         .padding(horizontal = Spacing.m, vertical = Spacing.xs),
-                )
-                RunLine(job, Modifier.weight(1f))
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        styled,
+                        style = base,
+                        color = if (job.enabled) accent.content else colors.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                RunLine(job, Modifier.weight(1f), stacked = true)
             }
             Text(job.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
@@ -445,7 +454,7 @@ private const val TRAILING_SWAP_SCALE = 0.6f
  * 実行中は頭に「実行中」。読み上げは「成功」を文字で読む
  */
 @Composable
-internal fun RunLine(job: Automation, modifier: Modifier = Modifier) {
+internal fun RunLine(job: Automation, modifier: Modifier = Modifier, stacked: Boolean = false) {
     val colors = MaterialTheme.colorScheme
     val ok = job.lastRunAtMs != null && job.lastRunStatus == CronRunStatus.OK
     val okLabel = stringResource(R.string.automation_status_ok)
@@ -463,7 +472,8 @@ internal fun RunLine(job: Automation, modifier: Modifier = Modifier) {
     Text(
         androidx.compose.ui.text.buildAnnotatedString {
             parts.forEachIndexed { index, (text, color) ->
-                if (index > 0) append(" · ")
+                // stacked では 1 つずつ行を分ける（次回・前回を 2 行に）
+                if (index > 0) append(if (stacked) "\n" else " · ")
                 pushStyle(androidx.compose.ui.text.SpanStyle(color = color))
                 append(text)
                 pop()
@@ -475,7 +485,7 @@ internal fun RunLine(job: Automation, modifier: Modifier = Modifier) {
         },
         style = MaterialTheme.typography.labelMedium,
         color = colors.onSurfaceVariant,
-        maxLines = 2,
+        maxLines = if (stacked) parts.size else 2,
         overflow = TextOverflow.Ellipsis,
         inlineContent = if (!ok) emptyMap() else mapOf(
             OK_ICON to androidx.compose.foundation.text.InlineTextContent(

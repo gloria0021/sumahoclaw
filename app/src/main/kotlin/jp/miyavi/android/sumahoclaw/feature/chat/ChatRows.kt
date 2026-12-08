@@ -15,6 +15,8 @@ data class ChatRow(
     val items: List<MessageUi>,
     /** ツールだけの行ならその全部、応答の行なら応答の前に続いたツールの呼び出し。 */
     val tools: List<MessagePart.ToolCall>,
+    /** 同じ実行の応答が続くときのつながり（連結して見せる。マスター指定 2026-12-08）。 */
+    val chain: ReplyChain = ReplyChain.NONE,
 ) {
     val last: MessageUi get() = items.last()
 
@@ -33,12 +35,26 @@ data class ChatRow(
         }
     }
 
-    private companion object {
+    internal companion object {
         const val CONTENT_NOTICE = 0
         const val CONTENT_MODEL_CHANGE = 1
         const val CONTENT_TOOLS = 2
         const val CONTENT_USER = 3
         const val CONTENT_REPLY = 4
+    }
+}
+
+/**
+ * 同じ実行のエージェントの応答が続くときのつながり（マスター指定 2026-12-08）。
+ * [before] は前（古い方）に同じ実行の応答の行がある、[after] は後ろに続く。続いた応答は吹き出しを分けたまま並べ、
+ * 下の 1 行（時刻・回答時間・コピー・リアクション）は最後の吹き出しの下に 1 回だけ出す。[copyText] は最後の行で、続いた応答の全文
+ */
+@Immutable
+data class ReplyChain(val before: Boolean, val after: Boolean, val copyText: String? = null) {
+    val linked: Boolean get() = before || after
+
+    companion object {
+        val NONE = ReplyChain(before = false, after = false)
     }
 }
 
@@ -64,10 +80,43 @@ internal fun buildChatRows(
     val groups = groupChatRows(items)
     val rowKeys = chatRowKeys(groups.map { it.first().message.id })
     val oldRows = previous.associateBy { it.key }
+    val chains = replyChains(groups)
     return groups.mapIndexed { i, group ->
         val old = oldRows[rowKeys[i]]
-        if (old != null && old.items.size == group.size && old.items.indices.all { old.items[it] === group[it] }) old
-        else ChatRow(rowKeys[i], group, rowTools(group))
+        if (old != null && old.chain == chains[i] && old.items.size == group.size && old.items.indices.all { old.items[it] === group[it] }) old
+        else ChatRow(rowKeys[i], group, rowTools(group), chains[i])
+    }
+}
+
+/** 応答の行か（お知らせ・ツールだけ・利用者の発言ではない、エージェントの本文の行）。 */
+private fun List<MessageUi>.isReply(): Boolean {
+    val message = last().message
+    return message.role == ChatMessage.Role.ASSISTANT && message.notice == null && message.parts.isNotEmpty() &&
+        !message.parts.all { it is MessagePart.ToolCall }
+}
+
+/**
+ * 隣り合う応答の行が同じ実行（runId が同じ。どちらかに無ければ、あいだに利用者の発言が無いのでつなぐ）なら、つながりを付ける。
+ * 行は古い順に並んでいる
+ */
+internal fun replyChains(groups: List<List<MessageUi>>): List<ReplyChain> {
+    fun linked(a: List<MessageUi>, b: List<MessageUi>): Boolean {
+        if (!a.isReply() || !b.isReply()) return false
+        val ra = a.last().message.runId
+        val rb = b.last().message.runId
+        return ra == null || rb == null || ra == rb
+    }
+    val before = BooleanArray(groups.size) { i -> i > 0 && linked(groups[i - 1], groups[i]) }
+    val after = BooleanArray(groups.size) { i -> i + 1 < groups.size && before[i + 1] }
+    return groups.indices.map { i ->
+        if (!before[i] && !after[i]) return@map ReplyChain.NONE
+        // 最後の行に、続いた応答の全文（コピー用）
+        val copy = if (!after[i]) {
+            var start = i
+            while (start > 0 && before[start]) start--
+            (start..i).map { groups[it].last().message.text.trim() }.filter(String::isNotEmpty).joinToString("\n\n")
+        } else null
+        ReplyChain(before[i], after[i], copy)
     }
 }
 

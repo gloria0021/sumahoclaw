@@ -64,4 +64,25 @@ class ChatRowsTest {
         assertEquals(1, second[1].tools.size)
         assertSame(first[1].items[0], second[1].items[0])
     }
+
+    // ---- 続いた応答のつながり（2026-12-08）----
+
+    private fun runReply(id: String, text: String, run: String) =
+        message("""{"role":"assistant","content":"$text","runId":"$run","__openclaw":{"id":"$id"}}""")
+
+    @Test fun consecutiveRepliesOfOneRun_areLinked_footerOnlyOnLast() {
+        val rows = build(listOf(user("u1", "go"), runReply("a1", "first", "r1"), tool("t1"), runReply("a2", "second", "r1"), runReply("a3", "third", "r1")))
+        assertEquals(ReplyChain.NONE, rows[0].chain)
+        assertEquals(ReplyChain(before = false, after = true), rows[1].chain)
+        // ツールの後の応答もつながる（ツールはその応答の行に入る）
+        assertEquals(ReplyChain(before = true, after = true), rows[2].chain)
+        assertEquals(1, rows[2].tools.size)
+        // 最後の行だけが、全文のコピーを持つ
+        assertEquals(ReplyChain(before = true, after = false, copyText = "first\n\nsecond\n\nthird"), rows[3].chain)
+    }
+
+    @Test fun differentRunsOrUserBetween_areNotLinked() {
+        val rows = build(listOf(runReply("a1", "one", "r1"), runReply("a2", "two", "r2"), user("u1", "hi"), runReply("a3", "three", "r2")))
+        rows.forEach { assertEquals(ReplyChain.NONE, it.chain) }
+    }
 }

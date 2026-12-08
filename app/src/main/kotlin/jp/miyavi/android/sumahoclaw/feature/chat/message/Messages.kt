@@ -172,18 +172,25 @@ fun AssistantMessage(
     onOpenVideo: (String) -> Unit,
     onShowFull: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    /** 同じ実行の応答が前後に続くときのつながり（マスター指定 2026-12-08）。 */
+    chain: jp.miyavi.android.sumahoclaw.feature.chat.ReplyChain = jp.miyavi.android.sumahoclaw.feature.chat.ReplyChain.NONE,
 ) {
     val tools = remember(precedingTools, message.parts) { precedingTools + message.parts.filterIsInstance<MessagePart.ToolCall>() }
     var toolsOpen by rememberSaveable(message.id) { mutableStateOf(false) }
     androidx.compose.runtime.CompositionLocalProvider(jp.miyavi.android.sumahoclaw.core.data.LocalMessageScope provides message.id) {
     ReplyLayout(modifier) {
+        // 続いた応答では、ツールの実行は動いた所（吹き出しの上、前の応答とのあいだ）に出す（マスター指定 2026-12-08）
+        if (chain.linked && tools.isNotEmpty()) {
+            ToolToggle(tools, toolsOpen, compact = true) { toolsOpen = !toolsOpen }
+            ToolDetails(tools, toolsOpen)
+        }
         var textIndex = 0
         // 続いて並ぶ画像は 1 行にまとめる（複数なら横にスクロール）。全画面ではメッセージの画像すべてを横にめくれる
         val allImages = remember(message.parts) { message.parts.filterIsInstance<MessagePart.Image>() }
         val blocks = remember(message.parts) { groupImageRuns(message.parts) }
         // ツールの実行だけのメッセージでは、空の吹き出しを出さない
         val hasBody = remember(blocks) { blocks.any { !(it is PartBlock.Single && it.part is MessagePart.ToolCall) } }
-        if (hasBody || message.truncated && onShowFull != null) ReplyBubble {
+        if (hasBody || message.truncated && onShowFull != null) ReplyBubble(continued = chain.before) {
         blocks.forEach { block ->
             when (block) {
                 is PartBlock.Images -> MessageImages(block.images, { gallery ->
@@ -212,7 +219,9 @@ fun AssistantMessage(
         // 吹き出しの下の 1 行に 時刻・回答時間・ツールの開閉・コピーをまとめる（マスター指定 2026-12-07）。
         // 文字を大きくして入りきらないときだけ折り返す
         val text = message.text
-        if (timeLabel != null || elapsedMs != null || tools.isNotEmpty() || text.isNotBlank()) {
+        val copyText = chain.copyText ?: text
+        val footerTools = !chain.linked && tools.isNotEmpty()
+        if (!chain.after && (timeLabel != null || elapsedMs != null || footerTools || text.isNotBlank())) {
             val metadataColor = MaterialTheme.colorScheme.onSurfaceVariant
             androidx.compose.foundation.layout.FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(Spacing.m),
@@ -227,10 +236,10 @@ fun AssistantMessage(
                     )
                 }
                 elapsedMs?.let { ElapsedLabel(it) }
-                if (tools.isNotEmpty()) ToolToggle(tools, toolsOpen, compact = true) { toolsOpen = !toolsOpen }
+                if (footerTools) ToolToggle(tools, toolsOpen, compact = true) { toolsOpen = !toolsOpen }
                 // 返信（入力欄へ引用）は外した。文字を選んで「プロンプトに入力」で足す（マスター指定 2026-11-25）
                 if (text.isNotBlank()) {
-                    IconButton(onClick = { onCopy(text) }, modifier = Modifier.offset(x = -Spacing.s)) {
+                    IconButton(onClick = { onCopy(copyText) }, modifier = Modifier.offset(x = -Spacing.s)) {
                         Icon(painterResource(R.drawable.ic_huge_copy), contentDescription = stringResource(R.string.action_copy), tint = metadataColor, modifier = Modifier.size(Dimens.smallIcon))
                     }
                     // リアクション（マスター指定 2026-12-08。Control UI のリアクションに倣う）
@@ -238,8 +247,8 @@ fun AssistantMessage(
                 }
             }
         }
-        // 開いたツールの実行は、その行の下に出す
-        if (tools.isNotEmpty()) ToolDetails(tools, toolsOpen)
+        // 開いたツールの実行は、その行の下に出す（続いた応答では吹き出しの上に出している）
+        if (footerTools) ToolDetails(tools, toolsOpen)
     }
     }
 }
@@ -365,6 +374,8 @@ fun LiveAssistantMessage(
     compacting: Boolean = false,
     /** この実行で続いているツールの実行。考え中の下の段にアイコンと件数で出し、押すとその下に開く（マスター指定 2026-12-07）。 */
     tools: List<MessagePart.ToolCall> = emptyList(),
+    /** 同じ実行の応答の続き（吹き出しの右上を小さい角にする。マスター指定 2026-12-08）。 */
+    continued: Boolean = false,
 ) {
     var toolsOpen by rememberSaveable { mutableStateOf(false) }
     // 考え中は 2 段（マスター指定 2026-12-07）。言い回しは吹き出しの上、経過時間 ｜ ツールの開閉 ｜ トークン数は吹き出しの下の 1 行と同じ所。
@@ -413,7 +424,7 @@ fun LiveAssistantMessage(
                     }
                 }
         }
-        if (!blank) ReplyBubble {
+        if (!blank) ReplyBubble(continued = continued) {
             committed.parsed?.let { MarkdownText(committed.prefix, it) }
             val tail = remember(text, committed.end) { if (committed.end <= text.length) text.substring(committed.end) else text }
             if (tail.isNotBlank()) {
@@ -450,10 +461,11 @@ private fun ReplyLayout(
  * 左に寄せ、右に [ASSISTANT_BUBBLE_END_INSET] だけ余分に空ける（`Spacing.xl`。マスター指定 2026-12-07。0・8dp・16dp を試して戻した）。角は [AssistantBubbleShape]。
  */
 @Composable
-private fun ReplyBubble(content: @Composable ColumnScope.() -> Unit) {
+private fun ReplyBubble(continued: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     Surface(
         color = jp.miyavi.android.sumahoclaw.core.designsystem.assistantBubbleColor(),
-        shape = AssistantBubbleShape,
+        // 続いた応答の吹き出しは、右上も左上と同じ角（shapes.large）にする（マスター指定 2026-12-08）
+        shape = if (continued) MaterialTheme.shapes.large else AssistantBubbleShape,
         modifier = Modifier.fillMaxWidth().padding(end = ASSISTANT_BUBBLE_END_INSET),
     ) {
         Column(

@@ -1451,6 +1451,11 @@ private fun MessageList(
         // 応答が届いて行が応答の行になれば、今までどおり吹き出しの下の 1 行に移る
         val liveShown = !chat.detached && (chat.running || liveText.isNotBlank())
         val liveToolsRow = latestFirst.firstOrNull()?.takeIf { liveShown && it.toolsOnly }
+        // 生成中の応答が、いちばん新しい応答と同じ実行の続きか（つないで見せる。マスター指定 2026-12-08）
+        val liveRunId = chat.live?.runId ?: chat.activeRunId
+        val liveContinues = liveShown && liveText.isNotBlank() && liveRunId != null &&
+            latestFirst.firstOrNull { !it.toolsOnly }?.let { it.contentType == ChatRow.CONTENT_REPLY && it.last.message.runId == liveRunId } == true
+        val liveContinuedRow = if (liveContinues) latestFirst.firstOrNull { !it.toolsOnly } else null
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize().hazeSource(hazeState),
@@ -1480,7 +1485,8 @@ private fun MessageList(
                             startedAt = chat.runStartedAt,
                             reportedOutputTokens = chat.reportedOutputTokens,
                             compacting = chat.activity == jp.miyavi.android.sumahoclaw.core.data.RunActivity.Compacting,
-                            modifier = Modifier.fillMaxWidth().padding(top = if (rows.isEmpty()) 0.dp else Spacing.l),
+                            continued = liveContinues,
+                            modifier = Modifier.fillMaxWidth().padding(top = if (rows.isEmpty()) 0.dp else if (liveContinues) Spacing.s else Spacing.l),
                         )
                     }
                     // 送信済みで、まだ読まれていない送信。流れてくる応答より常に下に置き、読まれたらその位置で会話に入る
@@ -1495,8 +1501,9 @@ private fun MessageList(
                 CompositionLocalProvider(jp.miyavi.android.sumahoclaw.feature.chat.message.LocalSearchHighlight provides highlight) {
                 val item = row.last
                 val message = item.message
+                // 続いた応答は、前の吹き出しとの間を詰める（マスター指定 2026-12-08）
                 val itemModifier = Modifier.widthIn(max = Dimens.maxReadingWidth).fillMaxWidth()
-                    .padding(top = if (row.key == oldestKey) 0.dp else Spacing.l)
+                    .padding(top = if (row.key == oldestKey) 0.dp else if (row.chain.before) Spacing.s else Spacing.l)
                 val modelChange = item.modelChange
                 val notice = message.notice
                 if (notice != null) {
@@ -1527,6 +1534,8 @@ private fun MessageList(
                         onOpenVideo = onOpenVideo,
                         onShowFull = null,
                         modifier = itemModifier,
+                        // 生成中の応答が続くなら、下の 1 行はその後ろに回す
+                        chain = if (row === liveContinuedRow) row.chain.copy(after = true, copyText = null) else row.chain,
                     )
                     ChatMessage.Role.TOOL_RESULT -> Unit
                 }

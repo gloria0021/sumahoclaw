@@ -8,6 +8,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.ui.draw.clip
@@ -368,14 +369,17 @@ private fun AutomationRow(
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             val badge = scheduleBadge(job.schedule)
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
-                // 無効のものは時刻を引いた色にする
+                // 時刻か間隔はピルの面で囲んで目立たせる（マスター指定 2026-12-08）。無効のものは面も文字も引いた色にする
                 Text(
                     badge.main,
                     style = MaterialTheme.typography.titleLargeEmphasized,
-                    color = if (job.enabled) colors.onSurface else colors.onSurfaceVariant,
+                    color = if (job.enabled) colors.onSecondaryContainer else colors.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.alignByBaseline().weight(1f, fill = false),
+                    modifier = Modifier.alignByBaseline().weight(1f, fill = false)
+                        .clip(CircleShape)
+                        .background(if (job.enabled) colors.secondaryContainer else colors.surfaceContainerHighest)
+                        .padding(horizontal = Spacing.m, vertical = Spacing.xs),
                 )
                 if (badge.sub.isNotEmpty()) {
                     Text(

@@ -269,6 +269,7 @@
     <string name="chat_reaction_add_cd">리액션 추가</string>
     <string name="chat_reaction_change_cd">리액션 %1$s. 탭하면 변경할 수 있습니다</string>
     <string name="chat_reaction_failed">리액션을 추가하지 못했어요</string>
+    <string name="chat_reaction_menu_label">반응</string>
     <string name="chat_reaction_pick_cd">%1$s 리액션 추가</string>
     <string name="chat_reaction_remove_cd">%1$s 리액션 제거</string>
     <string name="chat_remove_attachment_cd">첨부 제거</string>

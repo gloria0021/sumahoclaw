@@ -189,7 +189,8 @@ fun AssistantMessage(
         val blocks = remember(message.parts) { groupImageRuns(message.parts) }
         // ツールの実行だけのメッセージでは、空の吹き出しを出さない
         val hasBody = remember(blocks) { blocks.any { !(it is PartBlock.Single && it.part is MessagePart.ToolCall) } }
-        if (hasBody || message.truncated && onShowFull != null) ReplyBubble(continued = chain.before) {
+        // 文字を選んだメニューの「リアクション」と、下の 1 行が無い吹き出しの右下の絵文字（つながった途中の応答に付けるため）
+        if (hasBody || message.truncated && onShowFull != null) BubbleReactions(message.id, badge = chain.after) { ReplyBubble(continued = chain.before, continues = chain.after) {
         blocks.forEach { block ->
             when (block) {
                 is PartBlock.Images -> MessageImages(block.images, { gallery ->
@@ -214,7 +215,7 @@ fun AssistantMessage(
                 modifier = Modifier.heightIn(min = Dimens.compactTouchTarget).clickable(onClick = onShowFull).padding(vertical = Spacing.xs),
             )
         }
-        }
+        } }
         // 吹き出しの下の 1 行に 時刻・回答時間・ツールの開閉・コピーをまとめる（マスター指定 2026-12-07）。
         // 文字を大きくして入りきらないときだけ折り返す
         val text = message.text
@@ -457,14 +458,13 @@ private fun ReplyLayout(
 
 /**
  * 応答の本文の吹き出し。[assistantBubbleColor]（`surfaceContainerHigh`）の面（影なし）。
- * 左に寄せ、右に [ASSISTANT_BUBBLE_END_INSET] だけ余分に空ける（`Spacing.xl`。マスター指定 2026-12-07。0・8dp・16dp を試して戻した）。角は [AssistantBubbleShape]。
+ * 左に寄せ、右に [ASSISTANT_BUBBLE_END_INSET] だけ余分に空ける（`Spacing.xl`。マスター指定 2026-12-07。0・8dp・16dp を試して戻した）。角は [assistantBubbleShape]。
  */
 @Composable
-private fun ReplyBubble(continued: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+private fun ReplyBubble(continued: Boolean = false, continues: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     Surface(
         color = jp.miyavi.android.sumahoclaw.core.designsystem.assistantBubbleColor(),
-        // 続いた応答の吹き出しは、右上も左上と同じ角（shapes.large）にする（マスター指定 2026-12-08）
-        shape = if (continued) MaterialTheme.shapes.large else AssistantBubbleShape,
+        shape = assistantBubbleShape(continued, continues),
         modifier = Modifier.fillMaxWidth().padding(end = ASSISTANT_BUBBLE_END_INSET),
     ) {
         Column(
@@ -479,16 +479,26 @@ private fun ReplyBubble(continued: Boolean = false, content: @Composable ColumnS
 private val ASSISTANT_BUBBLE_END_INSET = Spacing.xl
 
 /**
- * 応答の吹き出しの角。右上だけ [Dimens.assistantBubbleTopEndCorner]（40dp）、ほかの 3 つは `shapes.large`（16dp）
+ * 応答の吹き出しの角。つながらなければ右上だけ [Dimens.assistantBubbleTopEndCorner]（40dp）、ほかの 3 つは `shapes.large`（16dp）
  * （マスター指定 2026-12-07。ほかの 3 つを 12dp・20dp にした形と、4 つそろえた形を経て）。
  */
-private val AssistantBubbleShape: androidx.compose.ui.graphics.Shape
-    @Composable get() {
-        val shapes = MaterialTheme.shapes
-        return remember(shapes) {
-            shapes.large.copy(topEnd = androidx.compose.foundation.shape.CornerSize(Dimens.assistantBubbleTopEndCorner))
-        }
+@Composable
+private fun assistantBubbleShape(continued: Boolean, continues: Boolean): androidx.compose.ui.graphics.Shape {
+    val shapes = MaterialTheme.shapes
+    return remember(shapes, continued, continues) {
+        // 同じ実行でつながる吹き出しは、つながる側の角（前の下 2 つ・次の上 2 つ）を `shapes.extraSmall`（4dp）まで尖らせてつながりを見せる
+        // （マスター指定 2026-12-08。前は続く側の右上を左上と同じ 16dp にしていた）
+        val joint = shapes.extraSmall.topStart
+        val top = if (continued) joint else shapes.large.topStart
+        val bottom = if (continues) joint else shapes.large.bottomStart
+        shapes.large.copy(
+            topStart = top,
+            topEnd = if (continued) joint else androidx.compose.foundation.shape.CornerSize(Dimens.assistantBubbleTopEndCorner),
+            bottomEnd = bottom,
+            bottomStart = bottom,
+        )
     }
+}
 
 /** 利用者の吹き出しの角（4 つとも `shapes.largeIncreased` = 20dp）。 */
 internal val MessageBubbleShape: androidx.compose.ui.graphics.Shape

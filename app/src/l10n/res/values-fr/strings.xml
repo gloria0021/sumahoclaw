@@ -271,6 +271,7 @@
     <string name="chat_reaction_add_cd">Ajouter une réaction</string>
     <string name="chat_reaction_change_cd">Réaction %1$s. Touchez pour la changer</string>
     <string name="chat_reaction_failed">Impossible d\'ajouter la réaction</string>
+    <string name="chat_reaction_menu_label">Réagir</string>
     <string name="chat_reaction_pick_cd">Réagir avec %1$s</string>
     <string name="chat_reaction_remove_cd">Retirer la réaction %1$s</string>
     <string name="chat_remove_attachment_cd">Retirer la pièce jointe</string>

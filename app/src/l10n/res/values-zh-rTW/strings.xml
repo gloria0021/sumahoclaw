@@ -269,6 +269,7 @@
     <string name="chat_reaction_add_cd">新增表情回應</string>
     <string name="chat_reaction_change_cd">回應 %1$s。點按即可變更</string>
     <string name="chat_reaction_failed">無法新增回應</string>
+    <string name="chat_reaction_menu_label">回應</string>
     <string name="chat_reaction_pick_cd">使用 %1$s 回應</string>
     <string name="chat_reaction_remove_cd">移除 %1$s 回應</string>
     <string name="chat_remove_attachment_cd">移除附件</string>

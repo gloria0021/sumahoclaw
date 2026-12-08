@@ -1,6 +1,10 @@
 package jp.miyavi.android.sumahoclaw.feature.chat.message
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.text.contextmenu.builder.item
+import androidx.compose.foundation.text.contextmenu.modifier.appendTextContextMenuComponents
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -75,24 +79,73 @@ fun MessageReactionControls(messageId: String, tint: Color, modifier: Modifier =
                 Text(current, style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { contentDescription = label })
             }
         }
-        GlassDropdownMenu(expanded = picking, onDismissRequest = { picking = false }) {
-            Row(
-                Modifier.padding(horizontal = Spacing.s),
-                horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                REACTION_CHOICES.forEach { emoji ->
-                    val on = current != null && sameReaction(current, emoji)
-                    val label = stringResource(if (on) R.string.chat_reaction_remove_cd else R.string.chat_reaction_pick_cd, emoji)
-                    ReactionChoice(emoji, selected = on, label = label) {
-                        picking = false
-                        reactions.pick(messageId, emoji)
-                    }
+        ReactionMenu(reactions, messageId, current, expanded = picking) { picking = false }
+    }
+}
+
+/** 選べる絵文字を横に並べたガラスのメニュー。選ぶと付け替え、付いているものを選ぶと外す。 */
+@Composable
+private fun ReactionMenu(reactions: MessageReactions, messageId: String, current: String?, expanded: Boolean, onDismiss: () -> Unit) {
+    GlassDropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        Row(
+            Modifier.padding(horizontal = Spacing.s),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            REACTION_CHOICES.forEach { emoji ->
+                val on = current != null && sameReaction(current, emoji)
+                val label = stringResource(if (on) R.string.chat_reaction_remove_cd else R.string.chat_reaction_pick_cd, emoji)
+                ReactionChoice(emoji, selected = on, label = label) {
+                    onDismiss()
+                    reactions.pick(messageId, emoji)
                 }
             }
         }
     }
 }
+
+/**
+ * 応答の吹き出し 1 つ分のリアクション（マスター指定 2026-12-08）。つながった応答では下の 1 行が最後にしかないので、途中の吹き出しにも付けられるようにする。
+ * - 吹き出しの文字を長押しして出るメニュー（コピー・プロンプトに入力）に「リアクション」を足し、選ぶと吹き出しの所に絵文字のメニューを出す
+ *   （長押しは文字の選択が受けるので、吹き出しに別の長押しを付けない）
+ * - [badge] のとき（下の 1 行を出さない吹き出し）、付いているリアクションを吹き出しの右下の角に絵文字で出す。押すと同じメニュー
+ */
+@Composable
+internal fun BubbleReactions(messageId: String, badge: Boolean, content: @Composable () -> Unit) {
+    val reactions = LocalReactions.current
+    if (reactions == null || FALLBACK_MESSAGE_ID.matches(messageId)) return content()
+    val current = reactions.byMessage[messageId].orEmpty().firstOrNull()?.emoji
+    var picking by remember(messageId) { mutableStateOf(false) }
+    val label = stringResource(R.string.chat_reaction_menu_label)
+    Box(
+        Modifier.appendTextContextMenuComponents {
+            item(key = ReactionKey, label = label) {
+                close()
+                picking = true
+            }
+        },
+    ) {
+        content()
+        if (badge && current != null) {
+            val cd = stringResource(R.string.chat_reaction_change_cd, current)
+            Box(
+                Modifier
+                    .align(Alignment.BottomEnd)
+                    .size(Dimens.compactTouchTarget)
+                    .clip(CircleShape)
+                    .clickable { picking = true }
+                    .semantics { contentDescription = cd },
+                contentAlignment = Alignment.Center,
+            ) { Text(current, style = MaterialTheme.typography.titleSmall) }
+        }
+        // 吹き出しの右下から開く
+        Box(Modifier.align(Alignment.BottomEnd)) {
+            ReactionMenu(reactions, messageId, current, expanded = picking) { picking = false }
+        }
+    }
+}
+
+private object ReactionKey
 
 /** メニューの中の絵文字 1 つ（48dp の丸。付いているものは、押したときと同じ薄い面を敷く）。 */
 @Composable

@@ -173,6 +173,7 @@
     <string name="chat_reaction_change_cd">リアクション %1$s。押すと変えられます</string>
     <string name="chat_reaction_pick_cd">%1$s を付ける</string>
     <string name="chat_reaction_remove_cd">%1$s を外す</string>
+    <string name="chat_reaction_menu_label">リアクション</string>
     <string name="chat_reaction_failed">リアクションを付けられませんでした</string>
     <string name="chat_skill_learned_label">学習済み</string>
     <string name="chat_skill_learned_created">作成</string>

@@ -18,6 +18,8 @@ object Dimens {
     val userBubbleStartInset = 26.dp
     /** 応答の吹き出しの右上の角の丸み（ほかの角は shapes.large。マスター指定 2026-12-07）。 */
     val assistantBubbleTopEndCorner = 40.dp
+    /** 同じ実行でつながる応答の吹き出しのあいだ（4dp の格子の例外。マスター指定 2026-12-08。8dp・4dp を経て）。 */
+    val chainedBubbleGap = 3.dp
     val minTouchTarget = 48.dp
     /** M3 の 2 行の一覧の最低の高さ。 */
     val listItemTwoLine = 64.dp

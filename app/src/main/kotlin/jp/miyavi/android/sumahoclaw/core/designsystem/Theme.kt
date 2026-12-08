@@ -133,6 +133,22 @@ private fun appTypography(font: AppFont, fontSizeSp: Float): Typography {
         labelLarge = t.labelLarge.adjust(),
         labelMedium = t.labelMedium.adjust(),
         labelSmall = t.labelSmall.adjust(),
+        // Expressive の強調した文字（`*Emphasized`）も同じ書体と大きさにする（抜けていて、自動化の一覧のピルだけ端末の書体だった。2026-12-08）
+        displayLargeEmphasized = t.displayLargeEmphasized.adjust(),
+        displayMediumEmphasized = t.displayMediumEmphasized.adjust(),
+        displaySmallEmphasized = t.displaySmallEmphasized.adjust(),
+        headlineLargeEmphasized = t.headlineLargeEmphasized.adjust(),
+        headlineMediumEmphasized = t.headlineMediumEmphasized.adjust(),
+        headlineSmallEmphasized = t.headlineSmallEmphasized.adjust(),
+        titleLargeEmphasized = t.titleLargeEmphasized.adjust(),
+        titleMediumEmphasized = t.titleMediumEmphasized.adjust(),
+        titleSmallEmphasized = t.titleSmallEmphasized.adjust(),
+        bodyLargeEmphasized = t.bodyLargeEmphasized.adjust(),
+        bodyMediumEmphasized = t.bodyMediumEmphasized.adjust(),
+        bodySmallEmphasized = t.bodySmallEmphasized.adjust(),
+        labelLargeEmphasized = t.labelLargeEmphasized.adjust(),
+        labelMediumEmphasized = t.labelMediumEmphasized.adjust(),
+        labelSmallEmphasized = t.labelSmallEmphasized.adjust(),
     )
 }
 

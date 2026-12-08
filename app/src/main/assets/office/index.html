@@ -1011,7 +1011,7 @@ function glyphMaterial(ch) {
 //   絵は画面に出る大きさの 2 倍で描いて 1 回だけ縮め、位置を画面の px にそろえる（細い線が灰色に薄まらず、太さも変わらない）。
 //   部屋の寄りが変わったら描き直す
 const ICON_DESIGN = { w: 256, h: 256 };    // 形を決める座標（描くときに画面の大きさへ縮める）
-const ICON_SIZE = 0.62;                    // 部屋の中での幅（絵の縦横の比のまま。記号や Zzz と並んで読める大きさ）
+const ICON_SIZE = 0.74;                    // 部屋の中での幅（絵の縦横の比のまま。マスター指定 2026-12-08: 気持ち大きめに。以前は 0.62）
 const ICON_OVERSAMPLE = 2;                 // 押して寄ったときにもぼけないよう、画面の 2 倍で描く
 const ICON_EDGE = 'rgba(30,32,40,.55)';    // Zzz・記号と同じ縁取り
 const CLOCK_FRAMES = 12;                   // 時計の長針の 1 周のコマ数
@@ -1810,7 +1810,7 @@ function setTheme({ dark = false, accent } = {}) {
 // ============================================================
 const tmp = new THREE.Vector3();
 const headBox = new THREE.Box3(), zzzAt = new THREE.Vector3(), screenRight = new THREE.Vector3(), screenUp = new THREE.Vector3();
-const HEAD_BUBBLE_GAP = 0.08;   // 頭のてっぺんからアイコンの下端まで
+const HEAD_BUBBLE_GAP = 0.2;    // 頭のてっぺんからアイコンの下端まで（マスター指定 2026-12-08: もう少し離す。以前は 0.08）
 function update(dt, t) {
   simT += dt;
   screenClock = t;

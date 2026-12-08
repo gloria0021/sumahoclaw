@@ -1007,9 +1007,10 @@ function glyphMaterial(ch) {
 }
 // PC の上の未読メールの吹き出し（マスター指定 2026-12-08: 2D で高精細に。立体は部屋の中で重たく見えた）。
 //   大きな絵（512 × 448）に、尾まで 1 本の線でつないだ角丸の吹き出し・やわらかい影・上から下への白のグラデーションを描き、
-//   中に青い封筒（ふたの V と下の折り目）と、白い縁の赤い丸。尾の先が PC の上に来るよう、絵の下端の近くを基準に置く
+//   中に白黒の封筒（墨色の本体・ふたの V と下の折り目）と、白い縁の黒い丸（マスター指定 2026-12-08: 白黒で、大きく。以前は青い封筒と赤い丸）。
+//   尾の先が PC の上に来るよう、絵の下端の近くを基準に置く
 const MAIL_BUBBLE_PX = { w: 512, h: 448 };
-const MAIL_BUBBLE_SIZE = { w: 0.6, h: 0.525 };   // 部屋の中での大きさ（絵の縦横の比のまま）
+const MAIL_BUBBLE_SIZE = { w: 0.78, h: 0.6825 };   // 部屋の中での大きさ（絵の縦横の比のまま。以前は 0.6 × 0.525）
 const mailBubbleTexture = (() => {
   const { w, h } = MAIL_BUBBLE_PX;
   const t = canvasTexture(w, h, (g) => {
@@ -1035,32 +1036,32 @@ const mailBubbleTexture = (() => {
     g.fillStyle = fill; g.fill();
     g.restore();
     outline(); g.lineWidth = 3; g.strokeStyle = 'rgba(40, 52, 72, 0.16)'; g.stroke();
-    // 封筒
-    const ex = 136, ey = 98, ew = 240, eh = 164, er = 20, cx = ex + ew / 2;
+    // 封筒（吹き出しの中いっぱいに近く、白黒）
+    const ex = 102, ey = 74, ew = 308, eh = 212, er = 24, cx = ex + ew / 2;
     g.save();
     g.beginPath(); g.roundRect(ex, ey, ew, eh, er); g.clip();
     const body = g.createLinearGradient(0, ey, 0, ey + eh);
-    body.addColorStop(0, '#5f95f2'); body.addColorStop(1, '#3a6fd8');
+    body.addColorStop(0, '#4a4e57'); body.addColorStop(1, '#25282e');
     g.fillStyle = body; g.fillRect(ex, ey, ew, eh);
-    // 下の折り目（左右から真ん中へ、少し濃く）
-    g.fillStyle = 'rgba(20, 50, 120, 0.16)';
+    // 下の折り目（左右から真ん中へ、少し明るく）
+    g.fillStyle = 'rgba(255, 255, 255, 0.07)';
     g.beginPath(); g.moveTo(ex, ey + eh); g.lineTo(cx, ey + eh * 0.5); g.lineTo(ex + ew, ey + eh); g.closePath(); g.fill();
-    // ふた（明るい三角）
+    // ふた（本体より明るい灰）
     const flap = g.createLinearGradient(0, ey, 0, ey + eh * 0.62);
-    flap.addColorStop(0, '#8db6fb'); flap.addColorStop(1, '#6d9cf3');
+    flap.addColorStop(0, '#6c717b'); flap.addColorStop(1, '#555a63');
     g.fillStyle = flap;
     g.beginPath(); g.moveTo(ex, ey); g.lineTo(cx, ey + eh * 0.6); g.lineTo(ex + ew, ey); g.closePath(); g.fill();
     g.restore();
     // ふたの縁の白い線
-    g.lineJoin = 'round'; g.lineCap = 'round'; g.lineWidth = 9; g.strokeStyle = '#ffffff';
-    g.beginPath(); g.moveTo(ex + 14, ey + 12); g.lineTo(cx, ey + eh * 0.6); g.lineTo(ex + ew - 14, ey + 12); g.stroke();
-    // 赤い丸（白い縁）
-    const bx = ex + ew - 6, by = ey + 6, br = 40;
-    g.save(); g.shadowColor = 'rgba(120, 20, 20, 0.3)'; g.shadowBlur = 10; g.shadowOffsetY = 3;
-    g.fillStyle = '#ffffff'; g.beginPath(); g.arc(bx, by, br + 9, 0, Math.PI * 2); g.fill(); g.restore();
-    const red = g.createLinearGradient(0, by - br, 0, by + br);
-    red.addColorStop(0, '#ff6a5c'); red.addColorStop(1, '#e2342b');
-    g.fillStyle = red; g.beginPath(); g.arc(bx, by, br, 0, Math.PI * 2); g.fill();
+    g.lineJoin = 'round'; g.lineCap = 'round'; g.lineWidth = 11; g.strokeStyle = '#ffffff';
+    g.beginPath(); g.moveTo(ex + 16, ey + 14); g.lineTo(cx, ey + eh * 0.6); g.lineTo(ex + ew - 16, ey + 14); g.stroke();
+    // 黒い丸（白い縁）
+    const bx = ex + ew - 8, by = ey + 8, br = 38;
+    g.save(); g.shadowColor = 'rgba(0, 0, 0, 0.3)'; g.shadowBlur = 10; g.shadowOffsetY = 3;
+    g.fillStyle = '#ffffff'; g.beginPath(); g.arc(bx, by, br + 10, 0, Math.PI * 2); g.fill(); g.restore();
+    const dot = g.createLinearGradient(0, by - br, 0, by + br);
+    dot.addColorStop(0, '#3a3d44'); dot.addColorStop(1, '#111214');
+    g.fillStyle = dot; g.beginPath(); g.arc(bx, by, br, 0, Math.PI * 2); g.fill();
   });
   t.anisotropy = 8;
   return t;

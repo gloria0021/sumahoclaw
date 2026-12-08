@@ -976,7 +976,7 @@ function spriteFromCanvas(w, h, draw) {
 // 上へ昇りながらゆらゆら左右に揺れ、少しずつ大きく・薄くなって消える。白文字に薄い縁取り（どちらのテーマでも読める）
 const ZZZ_COUNT = 3;        // 同時に昇っている z の数（マスター指定 2026-12-08: 4 から 1 つ減らした）
 const ZZZ_LIFE = 3.6;       // 1 文字が出てから消えるまで（秒）
-const ZZZ_RISE = 1.05;      // 消えるまでに昇る高さ
+const ZZZ_RISE = 0.75;      // 消えるまでに昇る高さ（z どうしの間隔 = 高さ ÷ 数。マスター指定 2026-12-08: 間隔を狭めた。以前は 1.05）
 const zzzTexture = canvasTexture(128, 128, (g) => {
   g.font = '900 104px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.lineJoin = 'round'; g.lineWidth = 12; g.strokeStyle = 'rgba(30,32,40,.5)'; g.fillStyle = '#ffffff';

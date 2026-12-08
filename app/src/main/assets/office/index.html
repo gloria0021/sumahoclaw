@@ -1040,27 +1040,24 @@ const mailBubbleTexture = (() => {
     const ex = 102, ey = 74, ew = 308, eh = 212, er = 24, cx = ex + ew / 2;
     g.save();
     g.beginPath(); g.roundRect(ex, ey, ew, eh, er); g.clip();
+    // 白い封筒（マスター指定 2026-12-08）。白い吹き出しの上で形が分かるよう、下へわずかに灰をのせ、墨色の縁取りと V で描く
     const body = g.createLinearGradient(0, ey, 0, ey + eh);
-    body.addColorStop(0, '#4a4e57'); body.addColorStop(1, '#25282e');
+    body.addColorStop(0, '#ffffff'); body.addColorStop(1, '#e9ecf1');
     g.fillStyle = body; g.fillRect(ex, ey, ew, eh);
-    // 下の折り目（左右から真ん中へ、少し明るく）
-    g.fillStyle = 'rgba(255, 255, 255, 0.07)';
+    // 下の折り目（左右から真ん中へ、わずかに濃く）
+    g.fillStyle = 'rgba(40, 48, 64, 0.06)';
     g.beginPath(); g.moveTo(ex, ey + eh); g.lineTo(cx, ey + eh * 0.5); g.lineTo(ex + ew, ey + eh); g.closePath(); g.fill();
-    // ふた（本体より明るい灰）
-    const flap = g.createLinearGradient(0, ey, 0, ey + eh * 0.62);
-    flap.addColorStop(0, '#6c717b'); flap.addColorStop(1, '#555a63');
-    g.fillStyle = flap;
-    g.beginPath(); g.moveTo(ex, ey); g.lineTo(cx, ey + eh * 0.6); g.lineTo(ex + ew, ey); g.closePath(); g.fill();
     g.restore();
-    // ふたの縁の白い線
-    g.lineJoin = 'round'; g.lineCap = 'round'; g.lineWidth = 11; g.strokeStyle = '#ffffff';
-    g.beginPath(); g.moveTo(ex + 16, ey + 14); g.lineTo(cx, ey + eh * 0.6); g.lineTo(ex + ew - 16, ey + 14); g.stroke();
-    // 黒い丸（白い縁）
+    g.lineJoin = 'round'; g.lineCap = 'round'; g.lineWidth = 11; g.strokeStyle = '#33363d';
+    g.beginPath(); g.roundRect(ex, ey, ew, eh, er); g.stroke();
+    // ふたの V
+    g.beginPath(); g.moveTo(ex + 10, ey + 12); g.lineTo(cx, ey + eh * 0.58); g.lineTo(ex + ew - 10, ey + 12); g.stroke();
+    // 赤い丸（白い縁）
     const bx = ex + ew - 8, by = ey + 8, br = 38;
-    g.save(); g.shadowColor = 'rgba(0, 0, 0, 0.3)'; g.shadowBlur = 10; g.shadowOffsetY = 3;
+    g.save(); g.shadowColor = 'rgba(120, 20, 20, 0.3)'; g.shadowBlur = 10; g.shadowOffsetY = 3;
     g.fillStyle = '#ffffff'; g.beginPath(); g.arc(bx, by, br + 10, 0, Math.PI * 2); g.fill(); g.restore();
     const dot = g.createLinearGradient(0, by - br, 0, by + br);
-    dot.addColorStop(0, '#3a3d44'); dot.addColorStop(1, '#111214');
+    dot.addColorStop(0, '#ff6a5c'); dot.addColorStop(1, '#e2342b');
     g.fillStyle = dot; g.beginPath(); g.arc(bx, by, br, 0, Math.PI * 2); g.fill();
   });
   t.anisotropy = 8;

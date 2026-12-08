@@ -745,6 +745,11 @@ private fun EditSheet(
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.padding(horizontal = Spacing.xl).semantics { heading() },
             )
+            // 中身が長いとき（毎月の日の選択など）は、見出しと下の操作を残してこの間だけをスクロールさせる
+            Column(
+                Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(Spacing.s),
+            ) {
             when (target) {
                 EditTarget.SCHEDULE -> ScheduleEditor(schedule) { schedule = it }
                 EditTarget.PROMPT -> SheetInput(value, { value = it }, minLines = PROMPT_MIN_LINES, maxLines = PROMPT_MAX_LINES, isError = value.isBlank(), autoFocus = true)
@@ -757,6 +762,7 @@ private fun EditSheet(
                     supporting = stringResource(R.string.automation_timeout_hint),
                     autoFocus = true,
                 )
+            }
             }
             // 操作は下に右寄せ（M3 のダイアログ・シートと同じ並び: 取り消し → 確定。キーボードのすぐ上に来る）
             Row(

@@ -67,6 +67,8 @@ data class ChatState(
     /** 新しい方を読み進められなかった（窓と目印は残し、自動では読み直さず、押して再試行。CJ レビュー 2026-12-05）。 */
     val newerFailed: Boolean = false,
     internal val newerCursor: String? = null,
+    /** メッセージごとのリアクション（記録の id → 絵文字ごとの数。`session.reactions.list` と `session.reaction`）。 */
+    val reactions: Map<String, List<ReactionSummary>> = emptyMap(),
 ) {
     val reportedOutputTokens: Long? get() = usageByRun[activeRunId ?: live?.runId]?.tokens
 
@@ -75,6 +77,22 @@ data class ChatState(
 
     /** 送信済みで、まだ会話に取り込まれていない送信（会話の末尾に「未読」の吹き出しで出す）。 */
     val sentInputs: List<PendingInput> get() = pending.filterNot { it.cancellable }
+}
+
+/** 絵文字ごとの数（Gateway の MessageReactionSummary。誰が付けたかは使わない）。 */
+data class ReactionSummary(val emoji: String, val count: Int)
+
+/** [messageId] のリアクションを差し替える（空なら消す）。 */
+internal fun Map<String, List<ReactionSummary>>.withReactions(messageId: String, list: List<ReactionSummary>) =
+    if (list.isEmpty()) this - messageId else this + (messageId to list)
+
+/** 送る前に画面だけ先に変える（付けるなら 1 つ足し、外すならその絵文字を消す）。 */
+internal fun Map<String, List<ReactionSummary>>.withLocalReaction(messageId: String, emoji: String, remove: Boolean): Map<String, List<ReactionSummary>> {
+    val current = this[messageId].orEmpty()
+    val next = if (remove) current.filterNot { it.emoji == emoji }
+    else if (current.any { it.emoji == emoji }) current
+    else current + ReactionSummary(emoji, 1)
+    return withReactions(messageId, next)
 }
 
 /** 考え中の表示に出す、今していること。 */
@@ -203,9 +221,53 @@ class ChatSession(
             // 頼んだあとに始まった取り直しが済んでいれば、その結果に含まれている
             if (refreshCovered >= request) return
             val covers = refreshRequests.get()
-            withContext(Dispatchers.Default) { fetchHistory() }
+            withContext(Dispatchers.Default) {
+                fetchHistory()
+                fetchReactions()
+            }
             refreshCovered = covers
         }
+    }
+
+    /** リアクションを取り直す（使えない Gateway や失敗なら今のまま）。 */
+    private suspend fun fetchReactions() {
+        if (!gateway.supports("session.reactions.list")) return
+        val root = runCatching { gateway.request("session.reactions.list", reactionParams()).asObject() }.getOrNull() ?: return
+        val byMessage = root.obj("reactions")?.mapNotNull { (id, el) ->
+            (el as? kotlinx.serialization.json.JsonArray)?.let { id to Parse.reactions(it) }
+        }?.toMap() ?: return
+        _state.update { it.copy(reactions = byMessage.filterValues { list -> list.isNotEmpty() }) }
+    }
+
+    /** リアクションを付ける・外せるか（Gateway が対応しているか）。 */
+    val reactionsSupported: Boolean get() = gateway.supports("session.reactions.set")
+
+    /**
+     * メッセージにリアクションを付ける（[remove] なら外す）。画面は先に変え、失敗したら戻して false。
+     * Gateway は付けたことをエージェントの次の実行へ知らせる（Control UI のリアクションと同じ `session.reactions.set`）
+     */
+    suspend fun setReaction(messageId: String, emoji: String, remove: Boolean): Boolean {
+        val before = _state.value.reactions
+        _state.update { it.copy(reactions = it.reactions.withLocalReaction(messageId, emoji, remove)) }
+        return runCatching {
+            gateway.request("session.reactions.set", buildJsonObject {
+                put("sessionKey", sessionKey)
+                put("agentId", agentId)
+                put("messageId", messageId)
+                put("emoji", emoji)
+                if (remove) put("remove", true)
+            }).asObject()
+        }.onSuccess { root ->
+            val list = root?.array("reactions")?.let { Parse.reactions(kotlinx.serialization.json.JsonArray(it)) } ?: return@onSuccess
+            _state.update { it.copy(reactions = it.reactions.withReactions(messageId, list)) }
+        }.onFailure {
+            _state.update { it.copy(reactions = before) }
+        }.isSuccess
+    }
+
+    private fun reactionParams() = buildJsonObject {
+        put("sessionKey", sessionKey)
+        put("agentId", agentId)
     }
 
     private suspend fun fetchHistory() {
@@ -547,6 +609,12 @@ class ChatSession(
         when (event.name) {
             "chat" -> onChatEvent(payload)
             "session.message" -> scheduleRefresh()
+            // ほかの画面（Control UI・別の端末）で付けた・外したリアクション
+            "session.reaction" -> {
+                val messageId = payload.string("messageId") ?: return
+                val list = Parse.reactions(kotlinx.serialization.json.JsonArray(payload.array("reactions")))
+                _state.update { it.copy(reactions = it.reactions.withReactions(messageId, list)) }
+            }
             // ツールの実行の途中経過。今のツール名を出し、確定した行は履歴から取り直す
             "session.tool" -> {
                 val data = payload.obj("data")

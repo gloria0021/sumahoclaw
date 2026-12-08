@@ -268,6 +268,9 @@
     <string name="chat_permission_readonly_description">Permite apenas leitura. As regras de aprovação de cada ferramenta continuam valendo.</string>
     <string name="chat_permission_workspace">Workspace</string>
     <string name="chat_permission_workspace_description">A IA analisa acessos adicionais e, se necessário, encaminha para revisão humana.</string>
+    <string name="chat_reaction_failed">Não foi possível adicionar a reação</string>
+    <string name="chat_reaction_seen_add_cd">Marcar como visto</string>
+    <string name="chat_reaction_seen_remove_cd">Remover marca de visto</string>
     <string name="chat_remove_attachment_cd">Remover anexo</string>
     <string name="chat_resources_title">Recursos</string>
     <string name="chat_reuse_cd">Copiar para o campo de texto</string>

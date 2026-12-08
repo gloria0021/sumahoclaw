@@ -268,6 +268,9 @@
     <string name="chat_permission_readonly_description">Autorise uniquement la lecture. Les règles d\'approbation propres à chaque outil s\'appliquent aussi.</string>
     <string name="chat_permission_workspace">Espace de travail</string>
     <string name="chat_permission_workspace_description">Une IA examine les accès supplémentaires et passe la main à une personne si nécessaire.</string>
+    <string name="chat_reaction_failed">Impossible d\'ajouter la réaction</string>
+    <string name="chat_reaction_seen_add_cd">Marquer comme vu</string>
+    <string name="chat_reaction_seen_remove_cd">Retirer la marque « vu »</string>
     <string name="chat_remove_attachment_cd">Retirer la pièce jointe</string>
     <string name="chat_resources_title">Ressources</string>
     <string name="chat_reuse_cd">Copier dans la saisie</string>

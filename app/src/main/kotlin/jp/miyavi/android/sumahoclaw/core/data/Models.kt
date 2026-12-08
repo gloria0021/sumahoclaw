@@ -467,6 +467,15 @@ internal object Parse {
         }
     }
 
+    /** リアクションの一覧（`session.reactions.*` の MessageReactionSummary の配列）。絵文字が無い・数が 1 未満のものは除く。 */
+    fun reactions(array: kotlinx.serialization.json.JsonArray?): List<ReactionSummary> =
+        array.orEmpty().mapNotNull { el ->
+            val o = el as? JsonObject ?: return@mapNotNull null
+            val emoji = o.string("emoji")?.takeIf(String::isNotEmpty) ?: return@mapNotNull null
+            val count = o.long("count")?.toInt()?.takeIf { it > 0 } ?: return@mapNotNull null
+            ReactionSummary(emoji, count)
+        }
+
     /** `/reset`・`/reset soft`・`/new` だけの発言なら、その種類。続けて文を書いたもの（`/reset soft 〜`）はふつうの発言のまま。 */
     fun resetCommandKind(text: String?): ResetKind? {
         val words = text?.trim()?.lowercase()?.split(Regex("\\s+")) ?: return null

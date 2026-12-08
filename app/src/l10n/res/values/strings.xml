@@ -267,6 +267,9 @@
     <string name="chat_permission_readonly_description">Allow read access. Tool-specific approval rules still apply.</string>
     <string name="chat_permission_workspace">Workspace</string>
     <string name="chat_permission_workspace_description">AI reviews additional access and falls back to human review.</string>
+    <string name="chat_reaction_failed">Couldn\'t add the reaction</string>
+    <string name="chat_reaction_seen_add_cd">Mark as seen</string>
+    <string name="chat_reaction_seen_remove_cd">Remove seen mark</string>
     <string name="chat_remove_attachment_cd">Remove attachment</string>
     <string name="chat_resources_title">Resources</string>
     <string name="chat_reuse_cd">Copy to input</string>

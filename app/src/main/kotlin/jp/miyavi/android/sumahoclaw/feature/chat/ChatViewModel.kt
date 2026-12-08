@@ -226,6 +226,8 @@ sealed interface ChatEvent {
     data object WorktreeMergeUnverified : ChatEvent
     /** マージは済んだが、会話をアーカイブできなかった（会話は残す。Snackbar の「再試行」でアーカイブだけやり直す）。 */
     data class WorktreeArchiveFailed(val session: SessionSummary) : ChatEvent
+    /** リアクションを付けられなかった（画面は元に戻した）。 */
+    data object ReactionFailed : ChatEvent
 }
 
 /**
@@ -642,6 +644,21 @@ class ChatViewModel(
             val row = root?.array("sessions")?.mapNotNull { it.asObject() }?.firstOrNull { it.string("key") == session.key }
             row?.obj("contextWeight")?.let { ContextBreakdownParser.parse(it, used) }
         }.getOrNull()
+    }
+
+    /** 今の会話でリアクションを付けられるか。 */
+    fun reactionsSupported(): Boolean = currentChat.value?.reactionsSupported == true
+
+    /**
+     * メッセージのリアクションを付け外しする（今は「見た」の ✅ だけ。マスター指定 2026-12-08）。
+     * 付いていれば外し、無ければ付ける。失敗したら戻して知らせる
+     */
+    fun toggleReaction(messageId: String, emoji: String) {
+        val chat = currentChat.value ?: return
+        val remove = chat.state.value.reactions[messageId].orEmpty().any { it.emoji == emoji }
+        viewModelScope.launch {
+            if (!chat.setReaction(messageId, emoji, remove)) _events.tryEmit(ChatEvent.ReactionFailed)
+        }
     }
 
     /** Gateway のホストのメモリとディスク（`system.info`）。使えない Gateway や失敗なら null。 */

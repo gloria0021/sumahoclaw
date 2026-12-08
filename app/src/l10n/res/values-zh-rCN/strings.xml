@@ -266,6 +266,9 @@
     <string name="chat_permission_readonly_description">仅允许读取。工具自身的审批规则仍然适用。</string>
     <string name="chat_permission_workspace">工作区</string>
     <string name="chat_permission_workspace_description">额外的访问由 AI 审核，必要时转交人工处理。</string>
+    <string name="chat_reaction_failed">无法添加回应</string>
+    <string name="chat_reaction_seen_add_cd">标记为已查看</string>
+    <string name="chat_reaction_seen_remove_cd">取消已查看标记</string>
     <string name="chat_remove_attachment_cd">移除附件</string>
     <string name="chat_resources_title">资源</string>
     <string name="chat_reuse_cd">复制到输入框</string>

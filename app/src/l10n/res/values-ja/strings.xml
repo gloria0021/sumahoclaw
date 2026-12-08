@@ -266,6 +266,9 @@
     <string name="chat_permission_readonly_description">読み取りのみ許可します。ツール固有の承認ルールも適用されます。</string>
     <string name="chat_permission_workspace">ワークスペース</string>
     <string name="chat_permission_workspace_description">追加のアクセスは AI が確認し、必要に応じて人に引き継ぎます。</string>
+    <string name="chat_reaction_failed">リアクションを付けられませんでした</string>
+    <string name="chat_reaction_seen_add_cd">見た印を付ける</string>
+    <string name="chat_reaction_seen_remove_cd">見た印を外す</string>
     <string name="chat_remove_attachment_cd">添付を外す</string>
     <string name="chat_resources_title">リソース</string>
     <string name="chat_reuse_cd">入力欄に写す</string>

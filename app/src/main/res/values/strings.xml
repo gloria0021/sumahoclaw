@@ -169,6 +169,9 @@
     <string name="chat_notice_new_session">新しいセッションを始めました</string>
     <string name="chat_notice_show">中身を開く</string>
     <string name="chat_notice_hide">中身を閉じる</string>
+    <string name="chat_reaction_seen_add_cd">見た印を付ける</string>
+    <string name="chat_reaction_seen_remove_cd">見た印を外す</string>
+    <string name="chat_reaction_failed">リアクションを付けられませんでした</string>
     <string name="worktree_title">並行開発を開始</string>
     <string name="worktree_create">作成</string>
     <string name="worktree_name">ブランチ名</string>

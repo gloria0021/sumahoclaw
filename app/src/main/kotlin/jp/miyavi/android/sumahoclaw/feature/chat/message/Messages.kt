@@ -151,6 +151,8 @@ fun UserMessage(
                         Icon(painterResource(R.drawable.ic_huge_copy), contentDescription = stringResource(R.string.action_copy), tint = metadataColor, modifier = Modifier.offset(x = if (onReuse != null) -Spacing.xs else 0.dp).size(Dimens.smallIcon))
                     }
                 }
+                // 「見た」のリアクション（マスター指定 2026-12-08）
+                SeenReaction(message.id, metadataColor, Modifier.offset(x = -Spacing.s))
             }
         }
     }
@@ -233,6 +235,8 @@ fun AssistantMessage(
                     IconButton(onClick = { onCopy(text) }, modifier = Modifier.offset(x = -Spacing.s)) {
                         Icon(painterResource(R.drawable.ic_huge_copy), contentDescription = stringResource(R.string.action_copy), tint = metadataColor, modifier = Modifier.size(Dimens.smallIcon))
                     }
+                    // 「見た」のリアクション（マスター指定 2026-12-08。Control UI のリアクションに倣う。種類は ✅ だけ）
+                    SeenReaction(message.id, metadataColor, Modifier.offset(x = -Spacing.l))
                 }
             }
         }

@@ -190,6 +190,7 @@ internal fun ChatScreen(
     val snackbar = remember { SnackbarHostState() }
     val sendFailed = stringResource(R.string.chat_send_failed)
     val pendingAlreadyTaken = stringResource(R.string.chat_pending_already_taken)
+    val reactionFailed = stringResource(R.string.chat_reaction_failed)
     val attachmentTooLarge = stringResource(R.string.chat_attach_too_large)
     val retry = stringResource(R.string.action_retry)
     val pastedAsAttachment = stringResource(R.string.chat_text_pasted)
@@ -211,7 +212,7 @@ internal fun ChatScreen(
         viewModel.events.collect { event ->
             // 自分の操作が失敗したら、知らせと同時に指へも返す（AGENTS.md 2.12）
             when (event) {
-                ChatEvent.SendFailed, is ChatEvent.SettingFailed, is ChatEvent.Error, ChatEvent.AttachmentTooLarge -> haptics.failure()
+                ChatEvent.SendFailed, is ChatEvent.SettingFailed, is ChatEvent.Error, ChatEvent.AttachmentTooLarge, ChatEvent.ReactionFailed -> haptics.failure()
                 else -> Unit
             }
             when (event) {
@@ -221,6 +222,7 @@ internal fun ChatScreen(
                     snackbar.showSnackbar(pastedAsAttachment, expandLabel, duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed
                 ) viewModel.expandText(event.id)
                 ChatEvent.PendingAlreadyTaken -> snackbar.showSnackbar(pendingAlreadyTaken)
+                ChatEvent.ReactionFailed -> snackbar.showSnackbar(reactionFailed)
                 ChatEvent.SearchRevealFailed -> snackbar.showSnackbar(searchRevealFailed)
                 ChatEvent.AttachmentTooLarge -> snackbar.showSnackbar(attachmentTooLarge)
                 ChatEvent.WorktreeCreating -> snackbar.showSnackbar(worktreeCreating)
@@ -253,6 +255,10 @@ internal fun ChatScreen(
         jp.miyavi.android.sumahoclaw.feature.chat.sidebar.LocalHeadBranches provides headBranches,
         jp.miyavi.android.sumahoclaw.feature.chat.sidebar.LocalFolderDiffs provides folderDiffs,
         jp.miyavi.android.sumahoclaw.feature.chat.sidebar.LocalDiffLoader provides viewModel::diffSummary,
+        // メッセージの下の「見た」のリアクション（マスター指定 2026-12-08）
+        jp.miyavi.android.sumahoclaw.feature.chat.message.LocalReactions provides
+            if (!viewModel.reactionsSupported()) null
+            else jp.miyavi.android.sumahoclaw.feature.chat.message.MessageReactions(state.chat?.reactions.orEmpty(), viewModel::toggleReaction),
         LocalWorktreeNaming provides WorktreeNaming(
             takenNames = viewModel::takenWorktreeNames,
             archived = { agentId -> state.sessionsByAgent[agentId]?.archived.orEmpty() },

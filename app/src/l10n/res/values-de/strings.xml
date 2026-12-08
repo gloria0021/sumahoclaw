@@ -267,6 +267,9 @@
     <string name="chat_permission_readonly_description">Erlaubt nur Lesezugriff. Tool-spezifische Genehmigungsregeln gelten weiterhin.</string>
     <string name="chat_permission_workspace">Arbeitsbereich</string>
     <string name="chat_permission_workspace_description">Zusätzlicher Zugriff wird von der KI geprüft und bei Bedarf an eine Person übergeben.</string>
+    <string name="chat_reaction_failed">Reaktion konnte nicht hinzugefügt werden</string>
+    <string name="chat_reaction_seen_add_cd">Als gesehen markieren</string>
+    <string name="chat_reaction_seen_remove_cd">Gesehen-Markierung entfernen</string>
     <string name="chat_remove_attachment_cd">Anhang entfernen</string>
     <string name="chat_resources_title">Ressourcen</string>
     <string name="chat_reuse_cd">Ins Eingabefeld übernehmen</string>

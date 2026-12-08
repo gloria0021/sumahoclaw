@@ -248,6 +248,7 @@ internal fun ChatScreen(
     val folderDiffs by viewModel.folderDiffs.collectAsStateWithLifecycle()
     val automationCounts by viewModel.automationCounts.collectAsStateWithLifecycle()
     val automationBusy by viewModel.automationBusy.collectAsStateWithLifecycle()
+    val reactionsSupported by viewModel.reactionsSupported.collectAsStateWithLifecycle()
     CompositionLocalProvider(
         jp.miyavi.android.sumahoclaw.feature.chat.sidebar.LocalAutomationBusy provides automationBusy,
         jp.miyavi.android.sumahoclaw.feature.chat.sidebar.LocalAutomationCounts provides automationCounts,
@@ -257,7 +258,7 @@ internal fun ChatScreen(
         jp.miyavi.android.sumahoclaw.feature.chat.sidebar.LocalDiffLoader provides viewModel::diffSummary,
         // メッセージの下の「見た」のリアクション（マスター指定 2026-12-08）
         jp.miyavi.android.sumahoclaw.feature.chat.message.LocalReactions provides
-            if (!viewModel.reactionsSupported()) null
+            if (!reactionsSupported) null
             else jp.miyavi.android.sumahoclaw.feature.chat.message.MessageReactions(state.chat?.reactions.orEmpty(), viewModel::pickReaction),
         // 会話の「学習済み」の行の「元に戻す」
         jp.miyavi.android.sumahoclaw.feature.chat.message.LocalSkillUndo provides viewModel::undoLearnedSkills,

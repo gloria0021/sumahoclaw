@@ -646,8 +646,13 @@ class ChatViewModel(
         }.getOrNull()
     }
 
-    /** 今の会話でリアクションを付けられるか。 */
-    fun reactionsSupported(): Boolean = currentChat.value?.reactionsSupported == true
+    /**
+     * 今の会話でリアクションを付けられるか。つながった・会話を開いたときに画面へ届くよう、流れで持つ
+     * （マスター指摘 2026-12-08: 関数で読んでいたので、開いた直後の未接続の判断が残り、別の会話を開いて戻るまでボタンが出なかった）
+     */
+    val reactionsSupported: StateFlow<Boolean> = combine(currentChat, gateway.state) { chat, connection ->
+        chat != null && (connection as? ConnectionState.Connected)?.methods?.contains("session.reactions.set") == true
+    }.distinctUntilChanged().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     /**
      * メッセージのリアクションを付け外しする（選べるのは ✅・⏳。マスター指定 2026-12-08）。

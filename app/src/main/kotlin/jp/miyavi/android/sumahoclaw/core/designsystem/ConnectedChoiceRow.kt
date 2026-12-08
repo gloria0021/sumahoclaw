@@ -85,3 +85,39 @@ private fun <T> ConnectedChoiceRowOf(
         }
     }
 }
+
+/**
+ * 複数を選べる切り替え（[ConnectedChoiceRow] と同じ連結したボタングループで、ボタンごとに独立してオン・オフ）。
+ * 触感はスイッチと同じ（AGENTS.md 2.12）。読み上げはチェックボックス
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun <T> ConnectedToggleRow(
+    options: List<T>,
+    checked: (T) -> Boolean,
+    onToggle: (T, Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    label: @Composable (T) -> String,
+) {
+    val haptics = LocalAppHaptics.current
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
+        options.forEachIndexed { index, option ->
+            ToggleButton(
+                checked = checked(option),
+                onCheckedChange = { on ->
+                    haptics.toggle(on)
+                    onToggle(option, on)
+                },
+                shapes = when (index) {
+                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                    options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                },
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = Dimens.minTouchTarget)
+                    .semantics { role = Role.Checkbox },
+            ) { Text(label(option), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        }
+    }
+}

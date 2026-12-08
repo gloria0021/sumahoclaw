@@ -207,13 +207,13 @@ internal class Notifier(
     }
 
     /**
-     * この会話の応答を通知するか。自動化（ジョブ）の会話は「自動化の応答」がオンのときだけ（マスター指定 2026-12-09。見回りのたびに鳴っていた）。
+     * この会話の応答を通知するか。普段の会話は「応答の完了」、自動化（ジョブ）の会話は「自動化」の「応答」で決める（互いに独立。
+     * マスター指定 2026-12-09。見回りのたびに鳴っていた）。
      * 自動化の会話は、記録の印（`createdVia: cron`）か会話のキー（`agent:<id>:cron:…`）で見分ける（即時通知はキーしか届かない）
      */
     fun wantsReply(sessionKey: String, automation: Boolean = false): Boolean {
-        if (!config.notifyReplies) return false
         val job = automation || jp.miyavi.android.sumahoclaw.core.data.isAutomationSessionKey(sessionKey)
-        return !job || config.notifyAutomationReplies
+        return if (job) config.notifyAutomationReplies else config.notifyReplies
     }
 
     /** 種類ごとの通知がオンか（受け取ったときに、つなぐ前に確かめる。spec 011）。 */
@@ -221,7 +221,8 @@ internal class Notifier(
         val config = currentConfig()
         if (!config.enabled) return false
         return when (kind) {
-            jp.miyavi.android.sumahoclaw.core.push.PushKind.REPLY -> config.notifyReplies
+            // どちらの応答かは会話のキーで [wantsReply] が決める
+            jp.miyavi.android.sumahoclaw.core.push.PushKind.REPLY -> config.notifyReplies || config.notifyAutomationReplies
             jp.miyavi.android.sumahoclaw.core.push.PushKind.APPROVAL -> config.notifyApprovals
             jp.miyavi.android.sumahoclaw.core.push.PushKind.AUTOMATION_FAILURE -> config.notifyAutomationFailures
             else -> true

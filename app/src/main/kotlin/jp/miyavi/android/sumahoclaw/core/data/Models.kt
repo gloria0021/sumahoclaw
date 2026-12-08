@@ -150,6 +150,11 @@ data class ChatMessage(
      * 記録の上は assistant だが、モデルの返信ではなく、受け取った側が答える元（依頼）になる。
      */
     val interSession: Boolean = false,
+    /**
+     * 自動化の実行結果が会話に直接届いたもの（`openclawAutomation.kind = cron`。announce の配信）。
+     * 利用者の発言への返信ではないので、回答までの時間を出さない（マスター指摘 2026-12-09）。
+     */
+    val automationResult: Boolean = false,
 ) {
     enum class Role { USER, ASSISTANT, TOOL_RESULT, SYSTEM }
 
@@ -441,6 +446,7 @@ internal object Parse {
             modelChange = modelChange,
             notice = notice,
             interSession = (obj.obj("provenance") ?: meta?.obj("provenance"))?.string("kind") == "inter_session",
+            automationResult = obj.obj("openclawAutomation")?.string("kind") == "cron",
         )
     }
 

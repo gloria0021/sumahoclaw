@@ -25,4 +25,14 @@ class ElapsedTest {
         // 依頼そのものには時間を出さない（前は前の利用者の発言から測って 1 日と出ていた）。返信は依頼から測る
         assertEquals(listOf(null, 5_000L, null, 76_000L), formatMessages(messages) { "" }.map { it.elapsedMs })
     }
+
+    @Test fun automationResult_hasNoElapsed() {
+        val result = message(
+            """{"role":"assistant","content":"today","timestamp":90000,"openclawAutomation":{"kind":"cron","jobId":"j","runId":"cron:j:1"}}""",
+            2,
+        )
+        assertTrue(result.automationResult)
+        val messages = listOf(user(0, 0), reply(5_000, "u0", 1), result)
+        assertEquals(listOf(null, 5_000L, null), formatMessages(messages) { "" }.map { it.elapsedMs })
+    }
 }

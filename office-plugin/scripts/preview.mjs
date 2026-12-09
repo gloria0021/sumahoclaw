@@ -13,8 +13,11 @@ const built = path.dirname(path.join(root, manifest.controlUi.entry));
 
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
-fs.cpSync(built, path.join(out, 'plugin'), { recursive: true });
-for (const f of ['index.html', 'harness.js']) fs.copyFileSync(path.join(root, 'preview', f), path.join(out, f));
+// ビルドごとに別のフォルダ名にして、ブラウザの古い控えを使わせない
+const rev = path.basename(built).slice(0, 12);
+fs.cpSync(built, path.join(out, `plugin-${rev}`), { recursive: true });
+fs.writeFileSync(path.join(out, 'index.html'), fs.readFileSync(path.join(root, 'preview', 'index.html'), 'utf8').replaceAll('./plugin/', `./plugin-${rev}/`).replace('./harness.js', `./harness.js?${rev}`));
+fs.writeFileSync(path.join(out, 'harness.js'), fs.readFileSync(path.join(root, 'preview', 'harness.js'), 'utf8').replace("'./plugin/index.js'", `'./plugin-${rev}/index.js'`).replace("'./data.js'", `'./data.js?${rev}'`));
 
 const list = JSON.parse(execFileSync('openclaw', ['gateway', 'call', 'agents.list', '--json'], { encoding: 'utf8', maxBuffer: 64 << 20 }));
 const agents = list.agents.map((a) => ({ id: a.id, name: a.name, description: a.description, identity: { avatarUrl: a.identity?.avatarUrl } }));

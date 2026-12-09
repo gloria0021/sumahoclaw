@@ -386,16 +386,23 @@
   position: absolute;
   inset: 0;
   z-index: 1;
-  background:
-    linear-gradient(to right, transparent 30%, #000 92%),
-    linear-gradient(to bottom, rgb(0 0 0 / 0.55), transparent 38%);
+  /* 名前を読みやすくするため、上の端だけ少し暗くする（右と下のフェードはアバターの絵そのものにかける） */
+  background: linear-gradient(to bottom, rgb(0 0 0 / 0.55), transparent 38%);
   pointer-events: none;
 }
+/* 2D のアバターは左上を基準に 0.9 倍で、右と下の 2 方向へ黒に溶かす。溶けた右下にキャラクターが乗り、顔に重ならない（マスター指定 2026-12-09） */
 .claws-office__person-photo {
   position: absolute;
-  inset: 0;
+  top: 0;
+  left: 0;
+  width: 90%;
+  height: 90%;
   display: block;
   overflow: hidden;
+  -webkit-mask-image: linear-gradient(to right, #000 40%, transparent 100%), linear-gradient(to bottom, #000 55%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to right, #000 40%, transparent 100%), linear-gradient(to bottom, #000 55%, transparent 100%);
+  mask-composite: intersect;
 }
 .claws-office__person-photo *,
 .claws-office__person-photo img {
@@ -416,11 +423,20 @@
   width: 50%;
   aspect-ratio: 1;
 }
+/* キャラクターの後ろに白い光を置き、黒の中に白く浮かび上がらせる（マスター指定 2026-12-09） */
+.claws-office__person-face-box::before {
+  content: "";
+  position: absolute;
+  inset: -12%;
+  background: radial-gradient(closest-side, rgb(255 255 255 / 0.55) 25%, rgb(255 255 255 / 0.25) 55%, transparent 100%);
+  pointer-events: none;
+}
 .claws-office__person-face {
+  position: relative;
   width: 100%;
   height: 100%;
   object-fit: contain;
-  filter: drop-shadow(0 2px 4px rgb(0 0 0 / 0.5));
+  filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.35));
 }
 /* 動いている人はキャラクターの右上に印 */
 .claws-office__person.is-running .claws-office__person-face-box::after {

@@ -109,6 +109,9 @@ private fun List<MessageUi>.isReply(): Boolean {
 internal fun replyChains(groups: List<List<MessageUi>>): List<ReplyChain> {
     fun linked(a: List<MessageUi>, b: List<MessageUi>): Boolean {
         if (!a.isReply() || !b.isReply()) return false
+        // ほかの会話から届いたメッセージを挟めば別のやりとり。自動化の結果も単独（マスター指摘 2026-12-09）
+        if (b.first().message.notice is SystemNotice.Forwarded) return false
+        if (a.last().message.automationResult || b.last().message.automationResult) return false
         val ra = a.last().message.runId
         val rb = b.last().message.runId
         return ra == null || rb == null || ra == rb
@@ -150,8 +153,11 @@ private fun groupChatRows(items: List<MessageUi>): List<List<MessageUi>> = build
                 forwarded = item
             }
             toolOnly -> tools += item
-            isReply && (tools.isNotEmpty() || forwarded != null) -> {
-                add(listOfNotNull(forwarded) + tools + item)
+            isReply && (tools.isNotEmpty() || forwarded?.answeredBy(item) == true) -> {
+                // 届いたメッセージへの返事でなければ（別の実行・自動化の結果）、届いたものは単独の行にする
+                val answers = forwarded?.answeredBy(item) == true
+                if (!answers) forwarded?.let { add(listOf(it)) }
+                add(listOfNotNull(forwarded.takeIf { answers }) + tools + item)
                 forwarded = null
                 tools = mutableListOf()
             }
@@ -162,6 +168,17 @@ private fun groupChatRows(items: List<MessageUi>): List<List<MessageUi>> = build
         }
     }
     flush()
+}
+
+/**
+ * [reply] がこの届いたメッセージへの返事か。run が分かれば一致で、分からなければ自動化の結果でないことで決める
+ * （届いたメッセージに返事をせず、次に自動化の結果が来たときにつなげない。マスター指摘 2026-12-09）。
+ */
+private fun MessageUi.answeredBy(reply: MessageUi): Boolean {
+    if (reply.message.automationResult) return false
+    val asked = message.runId
+    val answered = reply.message.runId
+    return asked == null || answered == null || asked == answered
 }
 
 private fun rowTools(group: List<MessageUi>): List<MessagePart.ToolCall> {

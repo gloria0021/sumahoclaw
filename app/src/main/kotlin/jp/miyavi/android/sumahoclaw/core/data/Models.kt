@@ -434,6 +434,7 @@ internal object Parse {
             val to = details.string("to")?.takeIf(String::isNotBlank) ?: return@let null
             ModelChange(from, to)
         }
+        val interSession = (obj.obj("provenance") ?: meta?.obj("provenance"))?.string("kind") == "inter_session"
         return ChatMessage(
             id = entryId ?: "i$index-${obj.long("timestamp") ?: 0}",
             // 利用者の発言の形で届くお知らせは、利用者のメッセージとして扱わない（実行の始まりや返信の突き合わせに混ぜない）
@@ -443,14 +444,15 @@ internal object Parse {
             // 利用者のメッセージは送信の idempotencyKey が run の識別（受け付け待ちとの突き合わせに使う）
             runId = (
                 meta?.string("runId")
-                    ?: if (role == ChatMessage.Role.USER) meta?.string("idempotencyKey") ?: obj.string("idempotencyKey") else obj.string("runId")
+                    // ほかの会話から届いたメッセージも、利用者の発言と同じく idempotencyKey が返事の run の識別
+                    ?: if (role == ChatMessage.Role.USER || interSession) meta?.string("idempotencyKey") ?: obj.string("idempotencyKey") else obj.string("runId")
                 )?.removeSuffix(":user"),
             isError = obj.bool("isError") == true || obj.string("stopReason") in setOf("error", "aborted"),
             truncated = meta?.bool("truncated") == true,
             modelSelection = selectedModel(selection)?.let { ModelSelection(it, selectedModel(selection?.obj("previous"))) },
             modelChange = modelChange,
             notice = notice,
-            interSession = (obj.obj("provenance") ?: meta?.obj("provenance"))?.string("kind") == "inter_session",
+            interSession = interSession,
             automationResult = obj.obj("openclawAutomation")?.string("kind") == "cron",
             automationStartedAt = obj.obj("openclawAutomation")?.takeIf { it.string("kind") == "cron" }
                 ?.string("runId")?.substringAfterLast(':')?.toLongOrNull(),

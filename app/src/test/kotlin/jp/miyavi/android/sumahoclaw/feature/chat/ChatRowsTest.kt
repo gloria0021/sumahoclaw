@@ -105,4 +105,24 @@ class ChatRowsTest {
         val rows = build(listOf(forwarded("f1"), tool("t1")))
         assertEquals(listOf(listOf("f1"), listOf("t1")), rows.map { r -> r.items.map { it.message.id } })
     }
+
+    private fun forwardedRun(id: String, run: String) = message(
+        """{"role":"assistant","content":"report","idempotencyKey":"$run:user","provenance":{"kind":"inter_session","sourceSessionKey":"agent:blue:main","sourceTool":"sessions_send"},"__openclaw":{"id":"$id","idempotencyKey":"$run:user"}}""",
+    )
+    private fun replyRun(id: String, run: String) = message("""{"role":"assistant","content":"ok","__openclaw":{"id":"$id","runId":"$run"}}""")
+    private fun automation(id: String) = message(
+        """{"role":"assistant","content":"today","openclawAutomation":{"kind":"cron","jobId":"j","runId":"cron:j:1"},"__openclaw":{"id":"$id"}}""",
+    )
+
+    @Test fun unansweredForwarded_staysAlone_andIsNotChained() {
+        // ブルーからの 1 通目にキノが返し、2 通目には返さず、次に朝の自動化の結果が来た
+        val rows = build(listOf(forwardedRun("f1", "r1"), replyRun("a1", "r1"), forwardedRun("f2", "r2"), automation("c1")))
+        assertEquals(listOf(listOf("f1", "a1"), listOf("f2"), listOf("c1")), rows.map { r -> r.items.map { it.message.id } })
+        rows.forEach { assertEquals(ReplyChain.NONE, it.chain) }
+    }
+
+    @Test fun replyOfAnotherRun_isNotAttachedToForwarded() {
+        val rows = build(listOf(forwardedRun("f1", "r1"), replyRun("a1", "other")))
+        assertEquals(listOf(listOf("f1"), listOf("a1")), rows.map { r -> r.items.map { it.message.id } })
+    }
 }

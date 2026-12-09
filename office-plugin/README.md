@@ -16,6 +16,16 @@ openclaw plugins install "$PWD" --force   # Gateway に写して入れる（入�
 
 入れたら Control UI のサイドバーの「…」から「オフィス」を開く（住所は `/plugin?plugin=claws-office&id=office`）。画面だけを直したときは、設定 → プラグイン → 詳細 →「プラグイン UI を再読み込み」。
 
+## 見た目の確認（プレビュー）
+
+見た目だけの直しは Gateway に入れる前にプレビューで見る（入れ直しに 1〜2 分かかるため）。
+
+```bash
+npm run preview   # ビルドして、tailnet のプレビューに書き出す
+```
+
+`http://server.tail705122.ts.net:8765/architect/claws-office/` で、ビルドした画面を仮の Control UI（`preview/harness.js`）に載せて見られる。オフィスとキャラクターの見本は本物、セッションは仮のデータ、エージェントの名前・説明・アバターは Gateway の agents.list から取る（アバターを含むのでリポジトリには入れない）。左の ◐ でライト／ダーク、▶ で誰かを動かす。
+
 ## OpenClaw を更新したら
 
 プラグインの API は実験的な扱い（`docs/plugins/sdk-overview.md` の API stability）。OpenClaw に触れるのは `src/control-ui.ts` だけ。

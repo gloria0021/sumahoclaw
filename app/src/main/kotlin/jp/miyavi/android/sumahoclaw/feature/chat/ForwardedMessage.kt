@@ -1,14 +1,17 @@
 package jp.miyavi.android.sumahoclaw.feature.chat
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -35,6 +38,7 @@ import jp.miyavi.android.sumahoclaw.core.data.Agent
 import jp.miyavi.android.sumahoclaw.core.data.SystemNotice
 import jp.miyavi.android.sumahoclaw.core.designsystem.Dimens
 import jp.miyavi.android.sumahoclaw.core.designsystem.Spacing
+import jp.miyavi.android.sumahoclaw.core.designsystem.chatBackgroundColor
 import jp.miyavi.android.sumahoclaw.core.designsystem.forwardedBubbleColor
 
 /**
@@ -65,21 +69,7 @@ internal fun ForwardedMessage(
             horizontalArrangement = Arrangement.spacedBy(Spacing.s),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (notice.automation || agent == null) {
-                Box(
-                    Modifier.size(Dimens.avatar).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        painterResource(if (notice.automation) R.drawable.ic_huge_automation else R.drawable.ic_huge_redo),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(Spacing.l),
-                    )
-                }
-            } else {
-                AgentAvatar(agent, size = Dimens.avatar)
-            }
+            SenderFace(notice, agents)
             Text(name, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (timeLabel != null) {
                 Text(timeLabel, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
@@ -89,6 +79,35 @@ internal fun ForwardedMessage(
             ForwardedBubble(text, messageId)
             reply?.invoke(FORWARDED_OVERLAP)
         }
+    }
+}
+
+/**
+ * 送り元の顔。エージェントならその顔、自動化なら持ち主のエージェントの顔とジョブのアイコンを半分ずつ重ねて並べる
+ * （顔が前。ジョブのアイコンは右に半分見せ、間は会話の背景の色の縁で切る。マスター指定 2026-12-09）。持ち主が一覧にいなければジョブのアイコンだけ。
+ */
+@Composable
+private fun SenderFace(notice: SystemNotice.Forwarded, agents: Map<String, Agent>) {
+    val owner = notice.agentId?.let(agents::get)
+    when {
+        notice.automation && owner != null -> Box(Modifier.width(Dimens.avatar * 1.5f).height(Dimens.avatar)) {
+            SenderIcon(R.drawable.ic_huge_automation, Modifier.align(Alignment.CenterEnd))
+            Box(Modifier.border(Dimens.avatarStackGap, chatBackgroundColor(), CircleShape)) { AgentAvatar(owner, size = Dimens.avatar) }
+        }
+        notice.automation -> SenderIcon(R.drawable.ic_huge_automation)
+        owner != null -> AgentAvatar(owner, size = Dimens.avatar)
+        else -> SenderIcon(R.drawable.ic_huge_redo)
+    }
+}
+
+/** 顔の代わりの丸いアイコン（自動化・分からない送り元）。 */
+@Composable
+private fun SenderIcon(icon: Int, modifier: Modifier = Modifier) {
+    Box(
+        modifier.size(Dimens.avatar).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(painterResource(icon), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(Spacing.l))
     }
 }
 

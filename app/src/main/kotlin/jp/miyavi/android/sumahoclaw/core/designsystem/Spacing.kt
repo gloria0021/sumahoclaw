@@ -47,6 +47,8 @@ object Dimens {
     /** 接続の画面のマスコットの丸。 */
     val onboardingMascot = 96.dp
     val avatar = 24.dp
+    /** 重ねた顔どうしの間を切る縁（会話の背景の色。自動化の持ち主の顔とジョブのアイコン）。 */
+    val avatarStackGap = 2.dp
     /** キャラクターの大きいアイコン（avatar の 2 倍）。サイドパネルのタブと会話の応答で使う。 */
     val avatarLarge = 48.dp
     /** 細い線（作業中の顔を囲むアメーバの外周の枠）。 */

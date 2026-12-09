@@ -189,7 +189,7 @@ const mount: ControlUiView = (container, context) => {
       b.type = "button";
       b.dataset.personKey = m.id;
       b.setAttribute("aria-label", t(host, "focusAgent", { name: m.name }));
-      // 2D のアバターを枠いっぱいに敷いて右へ溶かし、溶けた所にオフィスのキャラクターを置く。どれだけ似せられているかが見える（マスター指定 2026-12-09）
+      // 2D のアバターを顔全体が入る正方形で敷いて右へ黒く溶かし、溶けた所にオフィスのキャラクターを置く。どれだけ似せられているかが見える（マスター指定 2026-12-09）
       const faces = el("span", "claws-office__person-visual");
       const photo = el("span", "claws-office__person-photo");
       photo.setAttribute("aria-hidden", "true");
@@ -206,8 +206,9 @@ const mount: ControlUiView = (container, context) => {
         face.alt = "";
         faceBox.append(face);
       }
-      faces.append(faceBox);
-      b.append(faces, el("span", "claws-office__person-name", m.name));
+      // 名前は絵の上に大きく重ねる（マスター指定 2026-12-09）
+      faces.append(faceBox, el("span", "claws-office__person-name", m.name));
+      b.append(faces);
       if (m.description) b.append(el("span", "claws-office__person-description", m.description));
       b.onclick = () => office?.focus(m.id);
       item.append(b);

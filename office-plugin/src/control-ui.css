@@ -1,15 +1,29 @@
-/* オフィスはコンテンツ領域いっぱいに広げる。比率は固定せず、部屋の寄りは office.js が枠の大きさに合わせる */
+/* 枠を 4 つに分ける（マスター指定 2026-12-09）: 左下にオフィス（幅・高さとも約 0.9）、上の帯にアクティビティ、右の列にメンバー、右上の角に設定。
+   帯と列は狭い窓でも読めるよう、0.9 からはみ出す分だけ下限を付ける */
 .claws-office {
+  --claws-band: clamp(84px, 10%, 128px);
+  --claws-side: clamp(120px, 10%, 176px);
   position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--claws-side);
+  grid-template-rows: var(--claws-band) minmax(0, 1fr);
+  grid-template-areas: "activity corner" "stage people";
+  gap: 8px;
+  box-sizing: border-box;
   width: 100%;
   height: 100%;
-  min-height: 320px;
+  min-height: 360px;
+  padding: 8px;
   overflow: hidden;
   color: var(--text);
 }
 .claws-office__stage {
-  position: absolute;
-  inset: 0;
+  grid-area: stage;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  border-radius: 16px;
+  overflow: hidden;
   cursor: pointer;
 }
 .claws-office__stage canvas {
@@ -18,7 +32,6 @@
   height: 100%;
 }
 
-/* キャラクターを選ぶ入口とパネル。色は Control UI の変数に合わせる */
 .claws-office__icon {
   display: inline-flex;
   flex: none;
@@ -29,10 +42,13 @@
   width: 100%;
   height: 100%;
 }
+.claws-office__corner {
+  grid-area: corner;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+}
 .claws-office__open {
-  position: absolute;
-  top: 16px;
-  right: 16px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -42,52 +58,50 @@
   border: 1px solid var(--border);
   border-radius: 999px;
   color: var(--text);
-  background: color-mix(in srgb, var(--bg) 85%, transparent);
-  backdrop-filter: blur(12px);
+  background: transparent;
   cursor: pointer;
+}
+.claws-office__open:hover {
+  background: color-mix(in srgb, var(--text) 6%, transparent);
 }
 .claws-office__open:disabled {
   opacity: 0.6;
   cursor: default;
 }
 
-/* アクティビティの窓（右上、設定のボタンの下）。オフィスを隠しすぎないよう、幅と高さを抑えて中だけをスクロールする */
+/* 上の帯: アクティビティを新しい順に左から横へ並べる */
 .claws-office__activity {
-  position: absolute;
-  top: 64px;
-  right: 16px;
-  width: min(320px, calc(100% - 32px));
-  max-height: min(45%, 420px);
+  grid-area: activity;
+  min-width: 0;
   display: flex;
-  flex-direction: column;
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  background: color-mix(in srgb, var(--bg) 85%, transparent);
-  backdrop-filter: blur(12px) saturate(1.2);
-  overflow: hidden;
-}
-.claws-office__activity-title {
-  margin: 0;
-  padding: 10px 14px 6px;
-  font-size: 0.75rem;
-  font-weight: 600;
-  opacity: 0.75;
+  align-items: stretch;
 }
 .claws-office__activity-list {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
   margin: 0;
-  padding: 0 4px 6px;
+  padding: 0 0 4px;
   list-style: none;
-  overflow-y: auto;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
 }
 .claws-office__activity-empty {
-  padding: 8px 10px 10px;
+  align-self: center;
+  padding: 0 8px;
   font-size: 0.8rem;
   opacity: 0.7;
 }
 .claws-office__activity-item {
+  flex: none;
+  width: 248px;
   display: flex;
   align-items: stretch;
-  border-radius: 10px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
 }
 .claws-office__activity-item.is-focused {
   background: color-mix(in srgb, var(--accent) 14%, transparent);
@@ -329,4 +343,65 @@
   width: 100%;
   height: 100%;
   object-fit: contain;
+}
+
+/* 右の列: オフィスにいる人の顔と今の様子 */
+.claws-office__people {
+  grid-area: people;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+}
+.claws-office__person-button {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 10px 6px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+.claws-office__person-button:hover {
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+}
+.claws-office__person.is-focused .claws-office__person-button {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.claws-office__person-face {
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+}
+.claws-office__person-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.claws-office__person-state {
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+}
+.claws-office__person[data-state="stateSession"] .claws-office__person-state,
+.claws-office__person[data-state="stateJob"] .claws-office__person-state {
+  color: var(--accent-foreground, #fff);
+  background: var(--accent);
+}
+.claws-office__person[data-state="stateSleep"] .claws-office__person-face {
+  opacity: 0.6;
 }

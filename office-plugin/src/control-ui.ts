@@ -36,6 +36,7 @@ type Messages = {
   show: string; up: string; down: string; chooseCharacter: string; full: string;
   activity: string; running: string; done: string; failed: string; recent: string; session: string; job: string;
   openSession: string; focusAgent: string; activityEmpty: string;
+  stateSession: string; stateJob: string; stateDesk: string; stateUnread: string; stateSleep: string;
 };
 const MESSAGES: Record<string, Messages> = {
   ja: {
@@ -60,6 +61,11 @@ const MESSAGES: Record<string, Messages> = {
     openSession: "{title} を開く",
     focusAgent: "{name} に寄る",
     activityEmpty: "まだ動きはありません。",
+    stateSession: "会話中",
+    stateJob: "ジョブ中",
+    stateDesk: "デスク",
+    stateUnread: "未読あり",
+    stateSleep: "睡眠中",
   },
   en: {
     label: "Office",
@@ -83,6 +89,11 @@ const MESSAGES: Record<string, Messages> = {
     openSession: "Open {title}",
     focusAgent: "Zoom to {name}",
     activityEmpty: "No activity yet.",
+    stateSession: "Chatting",
+    stateJob: "Running a job",
+    stateDesk: "At desk",
+    stateUnread: "Unread",
+    stateSleep: "Sleeping",
   },
 };
 const t = (host: ControlUiHost, key: keyof Messages, params?: Record<string, string>) =>
@@ -129,7 +140,7 @@ const mount: ControlUiView = (container, context) => {
   const feature = createFeatureClient<typeof contract>(browserContract, host);
   const root = el("div", "claws-office");
   const stage = el("div", "claws-office__stage");
-  // 右上: 設定（メンバー）のボタンと、その下にアクティビティの窓
+  // 枠を 4 つに分ける: 左下にオフィス（幅・高さとも約 0.9）、上の帯にアクティビティ、右の列にメンバーの顔、右上の角に設定（マスター指定 2026-12-09）
   const open = el("button", "claws-office__open");
   open.type = "button";
   open.setAttribute("aria-haspopup", "dialog");
@@ -137,11 +148,20 @@ const mount: ControlUiView = (container, context) => {
   open.append(icon("settings"));
   const activity = el("section", "claws-office__activity");
   activity.setAttribute("aria-label", t(host, "activity"));
-  const activityTitle = el("h2", "claws-office__activity-title", t(host, "activity"));
   const activityList = el("ol", "claws-office__activity-list");
   activityList.setAttribute("aria-live", "polite");
-  activity.append(activityTitle, activityList);
-  root.append(stage, activity, open);
+  activity.append(activityList);
+  // 上の帯は横に流れるので、縦のホイールも横のスクロールにする
+  activityList.addEventListener("wheel", (event) => {
+    if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+    activityList.scrollLeft += event.deltaY;
+    event.preventDefault();
+  }, { passive: false });
+  const corner = el("div", "claws-office__corner");
+  corner.append(open);
+  const people = el("ul", "claws-office__people");
+  people.setAttribute("aria-label", t(host, "members"));
+  root.append(activity, corner, stage, people);
   container.append(root);
 
   let module: OfficeModule | null = null;
@@ -155,6 +175,39 @@ const mount: ControlUiView = (container, context) => {
   let entries: readonly ActivityEntry[] = [];
   let activityPortraits: string[] | null = null;
   let activitySignature = "";
+  let peopleSignature = "";
+  let members: readonly { id: string; name: string; running: boolean; sessionRunning: boolean; jobRunning: boolean; unread: boolean; desk: boolean }[] = [];
+
+  // 右の列: オフィスにいる人の顔と今の様子。押すとその人へカメラが寄る。寄っている人は強調する
+  const renderPeople = () => {
+    const focused = stage.dataset.focus;
+    const signature = JSON.stringify([members, focused, avatars, !!activityPortraits]);
+    if (signature === peopleSignature) return;
+    peopleSignature = signature;
+    const focusKey = (document.activeElement as HTMLElement | null)?.dataset?.personKey;
+    people.replaceChildren();
+    for (const m of members) {
+      const state: keyof Messages = m.sessionRunning ? "stateSession" : m.jobRunning ? "stateJob" : m.desk ? "stateDesk" : m.unread ? "stateUnread" : "stateSleep";
+      const item = el("li", "claws-office__person");
+      item.dataset.state = state;
+      item.classList.toggle("is-focused", focused === m.id);
+      const b = el("button", "claws-office__person-button");
+      b.type = "button";
+      b.dataset.personKey = m.id;
+      b.setAttribute("aria-label", `${t(host, "focusAgent", { name: m.name })}（${t(host, state)}）`);
+      if (activityPortraits && module) {
+        const face = el("img", "claws-office__person-face");
+        face.src = activityPortraits[avatars[m.id] ?? module.preview.defaultPreset(m.id)] ?? "";
+        face.alt = "";
+        b.append(face);
+      }
+      b.append(el("span", "claws-office__person-name", m.name), el("span", "claws-office__person-state", t(host, state)));
+      b.onclick = () => office?.focus(m.id);
+      item.append(b);
+      people.append(item);
+    }
+    if (focusKey) people.querySelector<HTMLElement>(`[data-person-key="${CSS.escape(focusKey)}"]`)?.focus();
+  };
   const timeFormat = new Intl.DateTimeFormat(host.locale, { hour: "2-digit", minute: "2-digit" });
 
   // アクティビティの行: 押すとその人へカメラが寄り、右の矢印でそのセッションを開く。オフィスで寄っている人の行は強調する
@@ -208,7 +261,7 @@ const mount: ControlUiView = (container, context) => {
     if (focusKey) activityList.querySelector<HTMLElement>(`[data-activity-key="${CSS.escape(focusKey)}"]`)?.focus();
   };
   // オフィスで人を押して寄ったら（office.js が枠に data-focus を付ける）、その人の行を強調する
-  const focusObserver = new MutationObserver(renderActivity);
+  const focusObserver = new MutationObserver(() => { renderActivity(); renderPeople(); });
   focusObserver.observe(stage, { attributes: true, attributeFilter: ["data-focus"] });
 
   // 状態を作って流し込む。デスクに残る時間が切れる人がいれば、その時刻に数え直す
@@ -221,7 +274,12 @@ const mount: ControlUiView = (container, context) => {
     tracker.observe(agents, now);
     office.setAgents(officePayload(agents, tracker, now, avatars));
     entries = activityLog.observe(sessions, new Set(agents.map((a) => a.id)), Date.now());
+    members = agents.map((a) => ({
+      id: a.id, name: a.name, running: a.running, sessionRunning: a.sessionRunning, jobRunning: a.jobRunning, unread: a.unread,
+      desk: tracker.atDesk(a, now),
+    }));
     renderActivity();
+    renderPeople();
     clearTimeout(expiry);
     const next = tracker.nextExpiry(now);
     if (next !== null) expiry = setTimeout(push, next - now + 1);

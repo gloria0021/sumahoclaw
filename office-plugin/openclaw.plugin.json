@@ -1,0 +1,27 @@
+{
+  "id": "claws-office",
+  "name": "Claws Office",
+  "description": "SumahoClaw のバーチャルオフィスを Control UI のページに出す。",
+  "version": "0.1.0",
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {}
+  },
+  "activation": {
+    "onStartup": true
+  },
+  "uiCapabilities": [
+    "page",
+    "navigation"
+  ],
+  "controlUi": {
+    "entry": "dist/control-ui/52a4f3f48dbe45d9f58b7e16a3d759c1dc72b6c57369078f4a2f5f42f919f571/index.js",
+    "styles": [
+      "dist/control-ui/52a4f3f48dbe45d9f58b7e16a3d759c1dc72b6c57369078f4a2f5f42f919f571/index.css"
+    ]
+  },
+  "contracts": {
+    "tools": []
+  }
+}

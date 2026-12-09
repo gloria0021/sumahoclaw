@@ -443,7 +443,7 @@ private fun MainNavigation(container: AppContainer) {
                     settings = officeSettings,
                     agents = shown,
                     onTheme = { scope.launch { container.settings.setOfficeTheme(it) } },
-                    onAvatar = { id, preset -> scope.launch { container.settings.setOfficeAvatar(id, preset) } },
+                    onAvatar = { id, preset -> scope.launch { container.clawsOffice.chooseAvatar(id, preset) } },
                     onBack = { gate.run { backStack.pop() } },
                 )
             }
@@ -490,7 +490,7 @@ private fun MainNavigation(container: AppContainer) {
                 jp.miyavi.android.sumahoclaw.feature.settings.AgentLayoutScreen(
                     agents = agentsState.agents,
                     layout = agentLayout,
-                    onChange = { scope.launch { container.settings.setAgentLayout(it) } },
+                    onChange = { scope.launch { container.clawsOffice.changeLayout(it) } },
                     onBack = { gate.run { backStack.pop() } },
                 )
             }

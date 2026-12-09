@@ -1,0 +1,478 @@
+/* 枠を 4 つに分ける（マスター指定 2026-12-09）: 左下にオフィス（幅・高さとも約 0.9）、上の帯にアクティビティ、右の列にメンバー、右上の角に設定。
+   帯と列は狭い窓でも読めるよう、0.9 からはみ出す分だけ下限を付ける */
+.claws-office {
+  /* ログは 3 行ぶんの高さ（マスター指定 2026-12-09: 4 行だと文字が小さい） */
+  --claws-log-line: 26px;
+  --claws-band: calc(3 * var(--claws-log-line) + 10px);
+  --claws-side: clamp(120px, 10%, 176px);
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--claws-side);
+  grid-template-rows: var(--claws-band) minmax(0, 1fr);
+  grid-template-areas: "activity corner" "stage people";
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  min-height: 360px;
+  padding: 8px;
+  overflow: hidden;
+  color: var(--text);
+}
+.claws-office__stage {
+  grid-area: stage;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  border-radius: 16px;
+  overflow: hidden;
+  cursor: pointer;
+}
+.claws-office__stage canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.claws-office__icon {
+  display: inline-flex;
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+.claws-office__icon svg {
+  width: 100%;
+  height: 100%;
+}
+.claws-office__corner {
+  grid-area: corner;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+}
+.claws-office__open {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text);
+  background: transparent;
+  cursor: pointer;
+}
+.claws-office__open:hover {
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+}
+.claws-office__open:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* 上の帯: コンソールのログ。1 行ずつ、下が新しい。等幅の時刻・小さなキャラクター・印・セッション名・中身（省略記号で 1 行に収める） */
+.claws-office__activity {
+  grid-area: activity;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--text) 3%, transparent);
+  overflow: hidden;
+}
+.claws-office__activity-list {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 4px 0;
+  list-style: none;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  font-size: 0.9rem;
+  line-height: 1.3;
+}
+.claws-office__log-empty {
+  padding: 2px 10px;
+  opacity: 0.7;
+}
+.claws-office__log-line {
+  display: flex;
+  align-items: center;
+  height: var(--claws-log-line);
+}
+.claws-office__log-line.is-focused {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.claws-office__log-focus {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 1px 4px 1px 10px;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.claws-office__log-focus:hover {
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+}
+.claws-office__log-time {
+  flex: none;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  opacity: 0.6;
+}
+.claws-office__log-face {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+}
+.claws-office__log-mark {
+  flex: none;
+  width: 1em;
+  text-align: center;
+  opacity: 0.7;
+}
+.claws-office__log-line[data-level="start"] .claws-office__log-mark,
+.claws-office__log-line[data-level="done"] .claws-office__log-mark {
+  color: var(--accent);
+  opacity: 1;
+}
+.claws-office__log-line[data-level="failed"] .claws-office__log-mark,
+.claws-office__log-line[data-level="failed"] .claws-office__log-text {
+  color: var(--danger, #c0392b);
+  opacity: 1;
+}
+.claws-office__log-title {
+  flex: none;
+  max-width: 28%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.claws-office__log-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.85;
+}
+.claws-office__log-open {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+  opacity: 0;
+}
+.claws-office__log-line:hover .claws-office__log-open,
+.claws-office__log-open:focus-visible {
+  opacity: 0.7;
+}
+.claws-office__log-open .claws-office__icon {
+  width: 16px;
+  height: 16px;
+}
+
+.claws-office__picker {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  bottom: 16px;
+  width: min(420px, calc(100% - 32px));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--bg) 94%, transparent);
+  backdrop-filter: blur(16px);
+  overflow: hidden;
+}
+.claws-office__picker-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.claws-office__picker h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+.claws-office__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+.claws-office__note {
+  margin: 0;
+  font-size: 0.8rem;
+  opacity: 0.75;
+}
+.claws-office__error {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--danger, #c0392b);
+}
+.claws-office__error:empty {
+  display: none;
+}
+.claws-office__agents {
+  flex: 1;
+  overflow-y: auto;
+}
+.claws-office__agent {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+.claws-office__agent-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.claws-office__agent.is-hidden .claws-office__face,
+.claws-office__agent.is-hidden .claws-office__name {
+  opacity: 0.6;
+}
+.claws-office__face {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+  cursor: pointer;
+}
+.claws-office__face[aria-expanded="true"] {
+  border-color: var(--accent);
+}
+.claws-office__face img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.claws-office__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.claws-office__move {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+.claws-office__move:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.claws-office__toggle {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.claws-office__agent .claws-office__grid {
+  margin-top: 8px;
+}
+.claws-office__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+  gap: 8px;
+}
+.claws-office__choice {
+  aspect-ratio: 1;
+  padding: 4px;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+  cursor: pointer;
+}
+.claws-office__choice[aria-checked="true"] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+}
+.claws-office__choice img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* 右の列: オフィスにいる人のキャラクターと、エージェントの説明 */
+.claws-office__people {
+  grid-area: people;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+}
+.claws-office__person-button {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  padding: 0 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.claws-office__person-button:hover {
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+}
+.claws-office__person.is-focused .claws-office__person-button {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+/* 上: 2D のアバターを顔全体が入る正方形で敷き、右へいくほど黒に溶かす（マスター指定 2026-12-09）。溶けた右下にオフィスのキャラクター、上に名前を大きく重ねる */
+.claws-office__person-visual {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  overflow: hidden;
+  background: #000;
+}
+.claws-office__person-visual::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  /* 名前を読みやすくするため、上の端だけ少し暗くする（右と下のフェードはアバターの絵そのものにかける） */
+  background: linear-gradient(to bottom, rgb(0 0 0 / 0.55), transparent 38%);
+  pointer-events: none;
+}
+/* 2D のアバターは左上を基準に 0.9 倍で、右と下の 2 方向へ黒に溶かす。溶けた右下にキャラクターが乗り、顔に重ならない（マスター指定 2026-12-09） */
+.claws-office__person-photo {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 90%;
+  height: 90%;
+  display: block;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to right, #000 40%, transparent 100%), linear-gradient(to bottom, #000 55%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to right, #000 40%, transparent 100%), linear-gradient(to bottom, #000 55%, transparent 100%);
+  mask-composite: intersect;
+}
+.claws-office__person-photo *,
+.claws-office__person-photo img {
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none !important;
+  border-radius: 0 !important;
+}
+.claws-office__person-photo img {
+  object-fit: cover;
+  object-position: center;
+}
+.claws-office__person-face-box {
+  position: absolute;
+  z-index: 2;
+  right: 0;
+  bottom: 0;
+  width: 50%;
+  aspect-ratio: 1;
+}
+/* キャラクターの後ろに白い光を置き、黒の中に白く浮かび上がらせる（マスター指定 2026-12-09） */
+.claws-office__person-face-box::before {
+  content: "";
+  position: absolute;
+  inset: -12%;
+  background: radial-gradient(closest-side, rgb(255 255 255 / 0.55) 25%, rgb(255 255 255 / 0.25) 55%, transparent 100%);
+  pointer-events: none;
+}
+.claws-office__person-face {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.35));
+}
+/* 動いている人はキャラクターの右上に印 */
+.claws-office__person.is-running .claws-office__person-face-box::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--bg);
+  border-radius: 999px;
+  background: var(--accent);
+}
+.claws-office__person-name {
+  position: absolute;
+  z-index: 2;
+  top: 6px;
+  left: 10px;
+  right: 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #fff;
+  font-size: 1.35rem;
+  font-weight: 800;
+  line-height: 1.1;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.8);
+}
+.claws-office__person-description {
+  margin-top: 6px;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+  padding: 0 10px;
+  font-size: 0.72rem;
+  line-height: 1.35;
+  opacity: 0.75;
+}

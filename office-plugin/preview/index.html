@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Claws Office プレビュー</title>
+<link rel="stylesheet" href="./plugin/index.css">
+<style>
+  /* Control UI の色の変数の代わり（見た目の確認用） */
+  :root { color-scheme: light; --bg: #f6f5f3; --text: #1f1f22; --border: #dedbd6; --accent: #c4372d; --accent-foreground: #fff; --danger: #c0392b; }
+  :root.dark { color-scheme: dark; --bg: #1b1a1f; --text: #ececf1; --border: #34333a; }
+  html, body { height: 100%; margin: 0; background: var(--bg); color: var(--text); font-family: system-ui, sans-serif; }
+  body { display: grid; grid-template-columns: 56px 1fr; }
+  #rail { border-right: 1px solid var(--border); display: flex; flex-direction: column; align-items: center; gap: 8px; padding-top: 12px; }
+  #rail button { width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--border); background: transparent; color: inherit; font: inherit; cursor: pointer; }
+  #page { position: relative; min-width: 0; height: 100vh; }
+</style>
+</head>
+<body>
+<nav id="rail">
+  <button id="theme" title="ライト／ダーク">◐</button>
+  <button id="run" title="誰かを動かす">▶</button>
+</nav>
+<main id="page"></main>
+<script type="module" src="./harness.js"></script>
+</body>
+</html>

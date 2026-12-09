@@ -135,8 +135,12 @@ class ChatSession(
     private val scope: CoroutineScope,
     val sessionKey: String,
     val agentId: String,
+    /** 日次リセットをまたいで遡る目印の置き場所（[HistoryBridges]）。 */
+    private val bridgeStore: HistoryBridgeStore = NoHistoryBridges,
 ) {
     private val _state = MutableStateFlow(ChatState(sessionKey, agentId))
+    /** 日次リセットの向こう側を読む目印（端末から読み、末尾を読み直すたびに更新する）。 */
+    @Volatile private var bridges: HistoryBridges? = bridgeStore.load(sessionKey)
     val state: StateFlow<ChatState> = _state.asStateFlow()
 
     private var jobs = mutableListOf<Job>()
@@ -302,6 +306,9 @@ class ChatSession(
                 } ?: listOfNotNull(text?.takeIf(String::isNotBlank)?.let { MessagePart.Text(it) })
                 PendingInput(runId, text.orEmpty(), local = false, hasAttachments = hasAttachments, cancellable = item.bool("queued") == true, parts = parts)
             }
+            val sessionId = root?.string("sessionId") ?: requestedState.sessionId
+            bridges = updateHistoryBridges(bridges, sessionId, messages, tailHasOlder).also { bridgeStore.save(sessionKey, it) }
+            val bridgeBeyondTail = bridges?.next(messages.firstOrNull { it.timestamp != null }?.timestamp) != null
             _state.update { current ->
                 val reportedRunEnded = reportedRunId != null && reportedRunId in current.completedRunIds
                 val inFlight = reportedRun.takeUnless { reportedRunEnded }
@@ -344,7 +351,8 @@ class ChatSession(
                     messages = if (current.detached) current.messages else withoutTranscriptEchoes(withoutDuplicateResets(merged ?: messages)),
                     extended = current.detached || merged != null,
                     olderCursor = if (current.detached || merged != null) current.olderCursor else tailCursor,
-                    hasOlder = if (current.detached || merged != null) current.hasOlder else tailHasOlder,
+                    // 日次リセットで行き止まりでも、その向こう側の目印があれば遡れる
+                    hasOlder = if (current.detached || merged != null) current.hasOlder else tailHasOlder || bridgeBeyondTail,
                     pending = localPending + queued.map { item ->
                         val mine = current.pending.firstOrNull { it.runId == item.runId }
                         item.copy(
@@ -381,7 +389,14 @@ class ChatSession(
                     var cursor = _state.value.olderCursor
                     val older = mutableListOf<ChatMessage>()
                     var page = 0
-                    while (true) {
+                    // 記録の先頭で行き止まり: 日次リセットの向こう側（前の記録）を目印から読む
+                    val bridge = if (cursor == null && !_state.value.detached) bridges?.next(oldestTimestamp()) else null
+                    if (bridge != null) {
+                        val read = bridgePage(bridge, indexBase = -(++olderPages) * OLDER_INDEX_STRIDE)
+                        older.addAll(read.messages)
+                        cursor = read.cursor
+                    }
+                    while (bridge == null || (older.isEmpty() && cursor != null)) {
                         val read = olderPage(cursor, indexBase = -(++olderPages) * OLDER_INDEX_STRIDE)
                         older.addAll(0, read.messages)
                         cursor = read.cursor
@@ -393,10 +408,12 @@ class ChatSession(
                     result.fold(
                         onSuccess = { (older, cursor) ->
                             val known = current.messages.mapTo(HashSet()) { it.id }
+                            val combined = withoutTranscriptEchoes(withoutDuplicateResets(older.filterNot { it.id in known } + current.messages))
+                            val beyond = !current.detached && bridges?.next(combined.firstOrNull { it.timestamp != null }?.timestamp) != null
                             current.copy(
-                                messages = withoutTranscriptEchoes(withoutDuplicateResets(older.filterNot { it.id in known } + current.messages)),
+                                messages = combined,
                                 olderCursor = cursor,
-                                hasOlder = cursor != null,
+                                hasOlder = cursor != null || beyond,
                                 extended = true,
                                 loadingOlder = false,
                             )
@@ -522,6 +539,49 @@ class ChatSession(
     }
 
     private class OlderPage(val messages: List<ChatMessage>, val cursor: String?)
+
+    private fun oldestTimestamp(): Long? = _state.value.messages.firstOrNull { it.timestamp != null }?.timestamp
+
+    /**
+     * 日次リセットの向こう側を、目印のメッセージから読む。目印の前後と、そこから前の記録の終わりまで（今の一覧と重なる所まで）を返し、
+     * 続きは目印の `olderCursor` で遡る。目印が読めない（消えた・別の記録に移った・窓が切れた）ときは目印を捨てて空を返す。
+     */
+    private suspend fun bridgePage(anchor: BridgeAnchor, indexBase: Int): OlderPage {
+        val stored = bridges
+        val root = runCatching {
+            gateway.request("chat.history", buildJsonObject {
+                put("sessionKey", sessionKey)
+                put("agentId", agentId)
+                put("messageId", anchor.messageId)
+                stored?.sessionId?.let { put("sessionId", it) }
+                put("limit", OLDER_PAGE_LIMIT)
+            }).asObject()
+        }.getOrNull()
+        val parsed = if (root == null || root.bool("windowReset") == true) emptyList() else parseMessages(root, indexBase)
+        if (parsed.none { it.id == anchor.messageId }) {
+            bridges = stored?.without(anchor).also { bridgeStore.save(sessionKey, it) }
+            return OlderPage(emptyList(), null)
+        }
+        val known = _state.value.messages.mapTo(HashSet()) { it.id }
+        val collected = parsed.toMutableList()
+        var newer = root?.string("newerCursor")
+        var pages = 0
+        // 目印より後ろ（前の記録の終わりまで）を読む。今の一覧と重なったら（引き継がれた行）そこで止める
+        while (newer != null && pages++ < BRIDGE_NEWER_PAGES && collected.none { it.id in known }) {
+            val next = runCatching {
+                gateway.request("chat.history", buildJsonObject {
+                    put("sessionKey", sessionKey)
+                    put("agentId", agentId)
+                    put("cursor", newer)
+                    put("limit", OLDER_PAGE_LIMIT)
+                }).asObject()
+            }.getOrNull() ?: break
+            if (next.bool("windowReset") == true) break
+            collected += parseMessages(next, indexBase - pages * OLDER_PAGE_LIMIT)
+            newer = next.string("newerCursor")
+        }
+        return OlderPage(collected.distinctBy { it.id }.filterNot { it.id in known }, root?.string("olderCursor"))
+    }
 
     private suspend fun olderPage(cursor: String?, indexBase: Int): OlderPage {
         if (cursor != null) {
@@ -816,6 +876,8 @@ class ChatSession(
 
     private companion object {
         const val HISTORY_LIMIT = 200
+        /** 日次リセットの向こう側で、目印から前の記録の終わりまで読み進めるページ数の上限。 */
+        const val BRIDGE_NEWER_PAGES = 5
         /** 古い方へ 1 回に読む件数。 */
         const val OLDER_PAGE_LIMIT = 100
         /** 検索で飛ぶとき、窓に切り替える前に古い方へ読み足してみるページ数。 */
@@ -832,12 +894,16 @@ class ChatSession(
 }
 
 /** 会話を key ごとに 1 つだけ持つ（画面の再生成で作り直さない）。 */
-class ChatRepository(private val gateway: GatewayClient, private val scope: CoroutineScope) {
+class ChatRepository(
+    private val gateway: GatewayClient,
+    private val scope: CoroutineScope,
+    private val bridgeStore: HistoryBridgeStore = NoHistoryBridges,
+) {
     private val sessions = mutableMapOf<String, ChatSession>()
 
     @Synchronized
     fun session(sessionKey: String, agentId: String): ChatSession =
-        sessions.getOrPut(sessionKey) { ChatSession(gateway, scope, sessionKey, agentId) }.also { if (background) it.pause() }
+        sessions.getOrPut(sessionKey) { ChatSession(gateway, scope, sessionKey, agentId, bridgeStore) }.also { if (background) it.pause() }
 
     private var background = false
 

@@ -65,7 +65,13 @@ class AppContainer(app: Application) {
             else (gitHistory.merged(session.agentId, root, branch) as? jp.miyavi.android.sumahoclaw.core.data.GitResult.Ok)?.value?.merged
         },
     )
-    val chats = ChatRepository(gateway, appScope)
+    val chats = ChatRepository(
+        gateway,
+        appScope,
+        jp.miyavi.android.sumahoclaw.core.data.SharedPreferencesHistoryBridgeStore(
+            app.getSharedPreferences("history_bridges", Application.MODE_PRIVATE),
+        ),
+    )
     val claudeUsage = jp.miyavi.android.sumahoclaw.core.data.ClaudeCliUsageRepository(
         jp.miyavi.android.sumahoclaw.core.data.TerminalRepository(
             gateway,

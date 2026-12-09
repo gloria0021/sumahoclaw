@@ -265,3 +265,14 @@
 - US2（FR-015〜019）: FR-015・015a（押して寄る）と FR-019 は済み。FR-016（長押しの札）・FR-017（TalkBack）・FR-018（選んでいる人の強調）はまだ。TalkBack からはオフィスを隠したまま（エージェントを選ぶのは下部のタブ）
 - US4（何をしているかで動きが変わる）: まだ
 - US5（家具と部屋をいじる。FR-026〜028）: まだ
+
+## Web 版（OpenClaw の Control UI のプラグイン。2026-12-09 追加）
+
+マスター指定（2026-12-09）: Web 版は見ることが目的なので、Control UI のサイドバーの右のコンテンツ領域いっぱいに大きく出す。スマホを正にして写すのではなく、共通の部品にする。
+
+- **共通の本体**: 部屋・人・動きは `app/src/main/assets/office/office.js` の 1 つだけ。アプリの `index.html` は枠を渡して `window.office` を出すだけにし、プラグイン（`office-plugin/`）は同じファイルをビルドで取り込む。どちらも状態を `office.setAgents` で流し込む
+- **プラグインの形**: 裏側の仕事を持たない feature プラグイン（id `claws-office`）。`host.ui.registerPage` と `registerNavigation` で「オフィス」のページを足す。ページの住所は `/plugin?plugin=claws-office&id=office`
+- **状態**: `host.agents` の並びの先頭 4 人と、`host.sessions.observe` のセッション一覧から、アプリと同じ決まり（会話・ジョブの稼働、未読、動き終わって 20 秒デスクに残る）で作る（`office-plugin/src/office-state.ts`。`AgentOffice.kt` と同じ決まりなので、変えるときは両方を直す）。キャラクターは `office.js` の既定（エージェントの id から決まる）
+- **見え方**: 比率は固定せず枠いっぱい（部屋の寄りは `office.js` が枠に合わせる）。昼・夜は Control UI の外観（`color-scheme`）に合わせ、OS の「アニメーションを減らす」設定（prefers-reduced-motion）で動きを止める。別のページに移って隠れているあいだは描かない
+- **OpenClaw の版**: プラグインの API は実験的な扱い。OpenClaw に触れるのは `office-plugin/src/control-ui.ts` だけにして、更新のたびにページが開くかを確かめる（`office-plugin/README.md`）
+- **まだ**: キャラクターの選択（アプリの設定は端末にだけある）、押して寄る以外の操作、アプリ側の状態の作り方を共通の JS に寄せること

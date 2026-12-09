@@ -19,7 +19,7 @@
 | アイコン | Hugeicons Stroke Rounded（必要なものだけ VectorDrawable にして `res/drawable/ic_huge_*.xml`） |
 | エディター | Sora Editor（spec 008。独立した Activity の中だけで使う） |
 | 即時通知（自分用ビルドだけ） | Firebase Cloud Messaging（spec 011。flavor `push` だけに入れ、`store` には入れない）。送り手は `push-sender/`（Node、依存なし） |
-| バーチャルオフィス（実験機能） | three.js（spec 009。`assets/office` に同梱し、WebView で見る専用に描く） |
+| バーチャルオフィス（実験機能） | three.js（spec 009。本体は `assets/office/office.js` の 1 つ。アプリは同梱して WebView で見る専用に描き、Web 版は `office-plugin/`（OpenClaw の Control UI のプラグイン）が同じファイルを取り込む） |
 
 数行で書ける処理のために依存を足さない。
 

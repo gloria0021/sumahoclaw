@@ -1,0 +1,30 @@
+# Claws Office（OpenClaw の Control UI のプラグイン）
+
+SumahoClaw のバーチャルオフィス（spec 009）を、OpenClaw の Control UI に「オフィス」のページとして出す。部屋・人・動きはアプリと同じ `../app/src/main/assets/office/office.js` をビルドで取り込む（写しは作らない）。
+
+## 作る・入れる
+
+```bash
+cd office-plugin
+npm install
+npm test          # 状態の作り方（office-state.ts）
+npm run check     # 型（ブラウザ側）
+npm run build     # dist/ と openclaw.plugin.json の controlUi を作り直す
+npm run validate
+openclaw plugins install "$PWD" --force   # Gateway に写して入れる（入れ直しも同じ）
+```
+
+入れたら Control UI のサイドバーの「…」から「オフィス」を開く（住所は `/plugin?plugin=claws-office&id=office`）。画面だけを直したときは、設定 → プラグイン → 詳細 →「プラグイン UI を再読み込み」。
+
+## OpenClaw を更新したら
+
+プラグインの API は実験的な扱い（`docs/plugins/sdk-overview.md` の API stability）。OpenClaw に触れるのは `src/control-ui.ts` だけ。
+
+1. `npm run validate` と `npm run build -- --check`（`openclaw plugins build --check`）が通るか
+2. Control UI で「オフィス」が開き、動いているエージェントがデスクにいるか
+3. 壊れていたら `src/control-ui.ts` を新しい API に合わせ、`package.json` の `openclaw.compat` と `build.openclawVersion` を確かめた版にする
+
+## 決まり
+
+- `src/office-state.ts` はアプリの `AgentOffice.kt`（`officeAgents`・`DeskTracker`・`setAgents` に渡す中身）と同じ決まり。どちらかを変えたら両方を直す
+- 見た目と動きは `office.js` を直す（アプリと Web の両方に効く）

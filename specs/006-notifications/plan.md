@@ -22,7 +22,7 @@
 **Primary Dependencies**: 既存のみ（Compose・M3・Navigation 3・OkHttp・DataStore・`androidx.core` の `NotificationCompat`・
 導入済みの `lifecycle-process`（`ProcessLifecycleOwner`）と `lifecycle-service`（`LifecycleService`））。新しい依存なし
 
-**Storage**: 既存の設定（`SettingsStore` の `backgroundConnection`・`notifyReplies`・`notifyApprovals`・`notifyAutomationFailures`）。`lockScreenContent` は 2026-11-26 に削除（端末の設定に任せる）。
+**Storage**: 既存の設定（`SettingsStore` の `backgroundConnection`・`notifyReplies`・`notifyApprovals`・`notifyAutomation`）。`lockScreenContent` は 2026-11-26 に削除（端末の設定に任せる）。
 通知済みの応答の識別子は、つなぎ直しの重複を防ぐためにメモリと SharedPreferences（会話ごとに最後に通知した応答の時刻）に持つ
 
 **Testing**: JUnit 4 ＋ 既存の偽の Gateway。完了の見つけ方（行の移り変わり）、通知の文の作り方（Markdown の記号を除く・冒頭）、

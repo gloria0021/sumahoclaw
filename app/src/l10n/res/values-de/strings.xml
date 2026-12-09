@@ -887,8 +887,7 @@
     <string name="settings_language_system">System</string>
     <string name="settings_notify_approvals">Ausstehende Genehmigungen</string>
     <string name="settings_notify_automation">Automatisierung</string>
-    <string name="settings_notify_automation_failure">Fehler</string>
-    <string name="settings_notify_automation_reply">Antworten</string>
+    <string name="settings_notify_automation_desc">Wenn ein Job abgeschlossen wird oder fehlschlägt</string>
     <string name="settings_notify_background">Dauerhaft verbunden</string>
     <string name="settings_notify_background_desc">Benachrichtigungen auch bei geschlossener App erhalten. Erhöht den Akkuverbrauch</string>
     <string name="settings_notify_battery">Akkuoptimierung</string>

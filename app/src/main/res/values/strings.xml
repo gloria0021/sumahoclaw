@@ -1110,8 +1110,7 @@
     <string name="settings_notify_replies">応答の完了</string>
     <string name="settings_notify_approvals">承認待ち</string>
     <string name="settings_notify_automation">自動化</string>
-    <string name="settings_notify_automation_reply">応答</string>
-    <string name="settings_notify_automation_failure">失敗</string>
+    <string name="settings_notify_automation_desc">ジョブの実行が終わったときと、失敗したとき</string>
     <string name="settings_notify_battery">電池の最適化</string>
     <string name="settings_notify_battery_on">対象です。通知が遅れることがあります</string>
     <string name="settings_notify_battery_off">対象外です</string>

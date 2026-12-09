@@ -1,6 +1,5 @@
 package jp.miyavi.android.sumahoclaw.feature.settings
 
-import jp.miyavi.android.sumahoclaw.core.designsystem.Spacing
 import android.content.Intent
 import android.net.Uri
 import android.os.PowerManager
@@ -108,10 +107,11 @@ private fun NotificationSection(
     // 自分用ビルド（即時通知あり）は FCM で届くので、常時接続と電池の最適化の行を出さない（spec 011。マスター指定 2026-12-06）
     val pushBuild = push != null && push.status !is PushStatus.Unavailable
     if (!pushBuild) BackgroundItems(settings, onChange, optimized)
-    // 種類は 承認待ち・応答の完了・自動化 の 3 つ（マスター指定 2026-12-09）。自動化は応答と失敗を別々に選ぶ
+    // 種類は 承認待ち・応答の完了・自動化 の 3 つ（マスター指定 2026-12-09）。自動化は応答と失敗を 1 つのスイッチでまとめて切り替える
+    // （別々に選ぶトグルボタンは、オン・オフが分かりにくく誤って切っていた。マスター指定 2026-12-10）
     SwitchItem(R.drawable.ic_huge_check_circle, R.string.settings_notify_approvals, null, settings.notifyApprovals) { onChange(settings.copy(notifyApprovals = it)) }
     SwitchItem(R.drawable.ic_huge_ai_chat, R.string.settings_notify_replies, null, settings.notifyReplies) { onChange(settings.copy(notifyReplies = it)) }
-    AutomationItem(settings, onChange)
+    SwitchItem(R.drawable.ic_huge_automation, R.string.settings_notify_automation, R.string.settings_notify_automation_desc, settings.notifyAutomation) { onChange(settings.copy(notifyAutomation = it)) }
     // ロック画面での内容の出し方は端末の設定に任せる（アプリの項目は置かない。マスター指定 2026-11-26）
     StatusItem(R.drawable.ic_huge_settings, R.string.settings_notify_channels, R.string.settings_notify_channels_desc, warn = false, onClick = appNotificationSettings)
     // 「通知設定」がオフなら、テストも送らない（オフなのに通知が出ると、オフが効いていないように見える。マスター指摘 2026-12-06）
@@ -199,31 +199,6 @@ private fun PushItem(row: PushRow, onClick: () -> Unit) {
         modifier = if (enabled) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier,
     )
 }
-
-/**
- * 自動化の通知。応答（ジョブの実行が終わった。既定はオフ）と失敗を、連結したトグルボタンで別々に選ぶ（どちらも・片方・どちらも無し）。
- * 応答は「応答の完了」と独立（マスター指定 2026-12-09）
- */
-@Composable
-private fun AutomationItem(settings: NotificationSettings, onChange: (NotificationSettings) -> Unit) {
-    ListItem(
-        leadingContent = { Icon(painterResource(R.drawable.ic_huge_automation), contentDescription = null) },
-        headlineContent = { Text(stringResource(R.string.settings_notify_automation)) },
-        supportingContent = {
-            jp.miyavi.android.sumahoclaw.core.designsystem.ConnectedToggleRow(
-                options = listOf(AutomationNotice.REPLY, AutomationNotice.FAILURE),
-                checked = { if (it == AutomationNotice.REPLY) settings.notifyAutomationReplies else settings.notifyAutomationFailures },
-                onToggle = { option, on ->
-                    onChange(if (option == AutomationNotice.REPLY) settings.copy(notifyAutomationReplies = on) else settings.copy(notifyAutomationFailures = on))
-                },
-                modifier = Modifier.fillMaxWidth().padding(top = Spacing.s),
-            ) { stringResource(if (it == AutomationNotice.REPLY) R.string.settings_notify_automation_reply else R.string.settings_notify_automation_failure) }
-        },
-        colors = transparentItem(),
-    )
-}
-
-private enum class AutomationNotice { REPLY, FAILURE }
 
 @Composable
 private fun SwitchItem(icon: Int, title: Int, description: Int?, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {

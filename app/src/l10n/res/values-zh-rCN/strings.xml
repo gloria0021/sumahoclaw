@@ -882,8 +882,7 @@
     <string name="settings_language_system">跟随系统</string>
     <string name="settings_notify_approvals">待审批</string>
     <string name="settings_notify_automation">自动化</string>
-    <string name="settings_notify_automation_failure">失败</string>
-    <string name="settings_notify_automation_reply">回复</string>
+    <string name="settings_notify_automation_desc">任务运行完成时和失败时</string>
     <string name="settings_notify_background">保持连接</string>
     <string name="settings_notify_background_desc">即使关闭应用也能接收通知。会增加耗电</string>
     <string name="settings_notify_battery">电池优化</string>

@@ -65,10 +65,12 @@ data class NotificationSettings(
     /** 常時接続（常駐して裏でも通知を受ける）。電池を使うので既定はオフ（マスター指定 2026-11-26）。 */
     val backgroundConnection: Boolean = false,
     val notifyReplies: Boolean = true,
-    /** 自動化（ジョブ）の実行が終わったときの応答の通知。見回りなどで毎回鳴らないよう既定はオフ（マスター指定 2026-12-09）。 */
-    val notifyAutomationReplies: Boolean = false,
     val notifyApprovals: Boolean = true,
-    val notifyAutomationFailures: Boolean = true,
+    /**
+     * 自動化（ジョブ）の通知。実行が終わったときの応答と失敗を 1 つのスイッチでまとめて切り替える
+     * （マスター指定 2026-12-10。応答と失敗を別々に選ぶトグルボタンは分かりにくかった）。
+     */
+    val notifyAutomation: Boolean = true,
 )
 
 /**
@@ -154,9 +156,10 @@ class SettingsStore(context: Context) {
             enabled = p[NOTIFICATIONS_ENABLED] ?: true,
             backgroundConnection = p[BACKGROUND_CONNECTION] ?: false,
             notifyReplies = p[NOTIFY_REPLIES] ?: true,
-            notifyAutomationReplies = p[NOTIFY_AUTOMATION_REPLIES] ?: false,
             notifyApprovals = p[NOTIFY_APPROVALS] ?: true,
-            notifyAutomationFailures = p[NOTIFY_AUTOMATION_FAILURES] ?: true,
+            // まだ 1 つにまとめる前の保存なら、応答か失敗のどちらかがオンだったらオン（既定は 応答オフ・失敗オン）
+            notifyAutomation = p[NOTIFY_AUTOMATION]
+                ?: ((p[LEGACY_NOTIFY_AUTOMATION_REPLIES] ?: false) || (p[LEGACY_NOTIFY_AUTOMATION_FAILURES] ?: true)),
         )
     }.distinctUntilChanged()
 
@@ -187,15 +190,15 @@ class SettingsStore(context: Context) {
     suspend fun setBackgroundConnection(v: Boolean) = store.edit { it[BACKGROUND_CONNECTION] = v }
     suspend fun setNotifyReplies(v: Boolean) = store.edit { it[NOTIFY_REPLIES] = v }
     suspend fun setNotifyApprovals(v: Boolean) = store.edit { it[NOTIFY_APPROVALS] = v }
-    suspend fun setNotifyAutomationFailures(v: Boolean) = store.edit { it[NOTIFY_AUTOMATION_FAILURES] = v }
 
     suspend fun setNotifications(v: NotificationSettings) = store.edit {
         it[NOTIFICATIONS_ENABLED] = v.enabled
         it[BACKGROUND_CONNECTION] = v.backgroundConnection
         it[NOTIFY_REPLIES] = v.notifyReplies
-        it[NOTIFY_AUTOMATION_REPLIES] = v.notifyAutomationReplies
         it[NOTIFY_APPROVALS] = v.notifyApprovals
-        it[NOTIFY_AUTOMATION_FAILURES] = v.notifyAutomationFailures
+        it[NOTIFY_AUTOMATION] = v.notifyAutomation
+        it.remove(LEGACY_NOTIFY_AUTOMATION_REPLIES)
+        it.remove(LEGACY_NOTIFY_AUTOMATION_FAILURES)
     }
 
     suspend fun selectAgent(agentId: String) = store.edit { it[SELECTED_AGENT] = agentId }
@@ -366,8 +369,10 @@ class SettingsStore(context: Context) {
         val BACKGROUND_CONNECTION = booleanPreferencesKey("background_connection")
         val NOTIFY_REPLIES = booleanPreferencesKey("notify_replies")
         val NOTIFY_APPROVALS = booleanPreferencesKey("notify_approvals")
-        val NOTIFY_AUTOMATION_FAILURES = booleanPreferencesKey("notify_automation_failures")
-        val NOTIFY_AUTOMATION_REPLIES = booleanPreferencesKey("notify_automation_replies")
+        val NOTIFY_AUTOMATION = booleanPreferencesKey("notify_automation")
+        /** 応答と失敗を別々に選んでいたころの保存（2026-12-10 まで）。読むのは移すときだけ。 */
+        val LEGACY_NOTIFY_AUTOMATION_FAILURES = booleanPreferencesKey("notify_automation_failures")
+        val LEGACY_NOTIFY_AUTOMATION_REPLIES = booleanPreferencesKey("notify_automation_replies")
         val SELECTED_AGENT = stringPreferencesKey("selected_agent")
         val SELECTED_SESSIONS = stringPreferencesKey("selected_sessions")
         val AGENT_LAYOUT = stringPreferencesKey("agent_layout")

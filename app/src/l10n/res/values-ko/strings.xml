@@ -882,8 +882,7 @@
     <string name="settings_language_system">시스템</string>
     <string name="settings_notify_approvals">승인 대기</string>
     <string name="settings_notify_automation">자동화</string>
-    <string name="settings_notify_automation_failure">실패</string>
-    <string name="settings_notify_automation_reply">응답</string>
+    <string name="settings_notify_automation_desc">작업 실행이 끝났을 때와 실패했을 때</string>
     <string name="settings_notify_background">상시 연결</string>
     <string name="settings_notify_background_desc">앱을 닫아도 알림을 받습니다. 배터리 소모가 늘어납니다</string>
     <string name="settings_notify_battery">배터리 최적화</string>

@@ -39,7 +39,7 @@
 | 項目 | 既定 |
 |---|---|
 | `backgroundConnection`（常時接続） | false（2026-11-26 改訂。以前は true） |
-| `notifyReplies` / `notifyApprovals` / `notifyAutomationFailures` | true |
+| `notifyReplies` / `notifyApprovals` / `notifyAutomation`（ジョブの応答と失敗。2026-12-10 に応答と失敗の 2 つを 1 つにまとめた） | true |
 
 ## ConnectionServiceState
 

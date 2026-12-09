@@ -158,7 +158,7 @@ Connected ─gateway.restart.request→ Restarting → Reconnecting → Connecte
 | 項目 | 型 | 初期値 |
 |---|---|---|
 | `backgroundConnection` | Boolean | true（FR-120） |
-| `notifyReplies` / `notifyApprovals` / `notifyAutomationFailures` | Boolean | true |
+| `notifyReplies` / `notifyApprovals` / `notifyAutomation` | Boolean | true |
 | `lockScreenContent` | `FollowSystem` / `Hide` | `FollowSystem`（FR-108） |
 
 - エージェントごとのオン・オフと通知音は Android の通知チャンネルの設定に任せ、アプリでは持たない（FR-102）

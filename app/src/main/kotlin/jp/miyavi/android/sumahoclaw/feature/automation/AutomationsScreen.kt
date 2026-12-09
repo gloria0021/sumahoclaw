@@ -8,9 +8,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -316,8 +314,8 @@ private fun AutomationList(
 }
 
 /**
- * 一覧の 1 件（マスター指定 2026-12-08）。縦に積む: 1 段目にいつ動くか（時刻か間隔を大きく、右に繰り返し方を小さく）、
- * 2 段目に名前、3 段目に次回・前回。右にスイッチ。押すと詳細、長押しで並べ替え。並べ替えているあいだはスイッチが持ち手に入れ替わる。
+ * 一覧の 1 件（マスター指定 2026-12-08、並びは 2026-12-09）。縦に積む: 1 段目にいつ動くか（ピル）、2 段目に次回・前回（1 行）、
+ * 3 段目に名前。右にスイッチ。押すと詳細、長押しで並べ替え。並べ替えているあいだはスイッチが持ち手に入れ替わる。
  * 1 件ずつ角丸の面に載せ、固まり（有効・無効）の外側の角を大きく、項目どうしが接する角を小さくする
  * （Expressive の項目のまとめ方。リストの項目を角丸にしない決まりの、この画面だけの例外。`docs/design/screens.md`）
  */
@@ -374,9 +372,9 @@ private fun AutomationRow(
             // いつ動くかは、繰り返し方を先に（毎日 8:00・毎時 0分・1時間ごと）1 つのピルで囲んで目立たせる。
             // 色は自分の吹き出しと同じ（マスター指定 2026-12-08）。無効のものは面も文字も引いた色にする
             val accent = jp.miyavi.android.sumahoclaw.core.designsystem.accentContainer()
-            // 次回・前回はピルの右に、名前は 2 段目に（マスター指定 2026-12-08）。ピルは長い式でも幅を取りすぎないよう上限を付ける
-            // ピルは右の次回・前回（2 行）と同じ高さまで伸ばす（マスター指定 2026-12-08）
-            Row(Modifier.height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
+            // 1 段目にいつ動くか、2 段目に次回・前回を 1 行で、3 段目に名前（マスター指定 2026-12-09。
+            // ピルの右に次回・前回を 2 行で置いた形は、複数の時刻・日が入ると両方が見切れた）
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 // 数字（時刻・間隔）だけを大きく（名前の 1.25 倍 = 既定で 20sp）、「毎時」「毎日」などの言葉は名前と同じ大きさ（マスター指定 2026-12-08）。
                 // 式のまま出す Cron は数字を大きくしない
                 val text = scheduleText(job.schedule)
@@ -392,8 +390,6 @@ private fun AutomationRow(
                 }
                 Box(
                     Modifier
-                        .widthIn(max = Dimens.automationSchedulePillMaxWidth)
-                        .fillMaxHeight()
                         .clip(CircleShape)
                         .background(if (job.enabled) accent.container else colors.surfaceContainerHighest)
                         .padding(horizontal = Spacing.m, vertical = Spacing.xs),
@@ -407,7 +403,7 @@ private fun AutomationRow(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                RunLine(job, Modifier.weight(1f), stacked = true)
+                RunLine(job, Modifier.padding(start = Spacing.xs))
             }
             Text(job.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }

@@ -20,8 +20,6 @@ object Dimens {
     val assistantBubbleTopEndCorner = 40.dp
     /** 角丸の面でまとめた項目（自動化の一覧）どうしのあいだ（Expressive の項目のまとめ方。4dp の格子の例外。マスター指定 2026-12-08）。 */
     val segmentedItemGap = 2.dp
-    /** 自動化の一覧の「いつ動くか」のピルの幅の上限（右に並べる名前の場所を残す。マスター指定 2026-12-08）。 */
-    val automationSchedulePillMaxWidth = 200.dp
     val minTouchTarget = 48.dp
     /** M3 の 2 行の一覧の最低の高さ。 */
     val listItemTwoLine = 64.dp

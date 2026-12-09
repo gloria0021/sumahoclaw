@@ -1,6 +1,8 @@
 package jp.miyavi.android.sumahoclaw.core.data
 
 import jp.miyavi.android.sumahoclaw.feature.automation.ScheduleSummary
+import jp.miyavi.android.sumahoclaw.feature.automation.AutomationCadence
+import jp.miyavi.android.sumahoclaw.feature.automation.cadenceOf
 import jp.miyavi.android.sumahoclaw.feature.automation.ClockTime
 import jp.miyavi.android.sumahoclaw.feature.automation.summarizeCron
 import kotlinx.coroutines.runBlocking
@@ -102,35 +104,60 @@ class AutomationsTest {
     }
 
     @Test fun arrange_runOrderGroupsAndCustom() {
-        fun job(id: String, enabled: Boolean, next: Long?, lastRun: Long? = null) =
-            parseAutomation(sample)!!.copy(id = id, name = id, enabled = enabled, nextRunAtMs = next, lastRunAtMs = lastRun, updatedAtMs = null)
+        val daily = CronSchedule.Cron("0 8 * * *", null)
+        fun job(id: String, enabled: Boolean, next: Long?, lastRun: Long? = null, schedule: CronSchedule = daily) =
+            parseAutomation(sample)!!.copy(id = id, name = id, enabled = enabled, nextRunAtMs = next, lastRunAtMs = lastRun, updatedAtMs = null, schedule = schedule)
         val list = listOf(
             job("offNext", enabled = false, next = 1, lastRun = 9_000),
             job("onLater", enabled = true, next = 5_000),
             job("onSoon", enabled = true, next = 2_000),
             job("onNoNext", enabled = true, next = null, lastRun = 7_000),
             job("offOld", enabled = false, next = null, lastRun = 3_000),
+            job("monthly", enabled = true, next = 1_000, schedule = CronSchedule.Cron("0 10 15,30 * *", null)),
         )
-        // 実行順・カテゴリなし: 次の実行が近い順（無効は次の予定が無いものとして後ろ。最後に動いた新しい順）
-        val flat = jp.miyavi.android.sumahoclaw.feature.automation.arrangeAutomations(
-            list, jp.miyavi.android.sumahoclaw.core.settings.AutomationGrouping.NONE, jp.miyavi.android.sumahoclaw.core.settings.AutomationOrder.RUN, emptyList(),
-        )
-        assertEquals(listOf(null), flat.map { it.enabled })
-        assertEquals(listOf("onSoon", "onLater", "offNext", "onNoNext", "offOld"), flat.single().jobs.map { it.id })
-        // 有効・無効で分ける
+        // 実行順: 次の実行が近い順で、頻度のまとまりに分ける（無効はいちばん下）
         val grouped = jp.miyavi.android.sumahoclaw.feature.automation.arrangeAutomations(
-            list, jp.miyavi.android.sumahoclaw.core.settings.AutomationGrouping.ENABLED, jp.miyavi.android.sumahoclaw.core.settings.AutomationOrder.RUN, emptyList(),
+            list, jp.miyavi.android.sumahoclaw.core.settings.AutomationOrder.RUN, emptyList(),
         )
-        assertEquals(listOf(true, false), grouped.map { it.enabled })
+        assertEquals(listOf(AutomationCadence.DAILY, AutomationCadence.MONTHLY, AutomationCadence.DISABLED), grouped.map { it.cadence })
         assertEquals(listOf("onSoon", "onLater", "onNoNext"), grouped[0].jobs.map { it.id })
-        assertEquals(listOf("offNext", "offOld"), grouped[1].jobs.map { it.id })
+        assertEquals(listOf("offNext", "offOld"), grouped[2].jobs.map { it.id })
         // カスタム: 手で並べた順。並べていない新しいものは後ろに実行順で
         val custom = jp.miyavi.android.sumahoclaw.feature.automation.arrangeAutomations(
-            list, jp.miyavi.android.sumahoclaw.core.settings.AutomationGrouping.ENABLED, jp.miyavi.android.sumahoclaw.core.settings.AutomationOrder.CUSTOM,
+            list, jp.miyavi.android.sumahoclaw.core.settings.AutomationOrder.CUSTOM,
             listOf("offOld", "onNoNext", "onLater", "gone"),
         )
         assertEquals(listOf("onNoNext", "onLater", "onSoon"), custom[0].jobs.map { it.id })
-        assertEquals(listOf("offOld", "offNext"), custom[1].jobs.map { it.id })
+        assertEquals(listOf("offOld", "offNext"), custom[2].jobs.map { it.id })
+    }
+
+    @Test fun cadence_followsRunsPerWeek() {
+        fun cadence(schedule: CronSchedule, enabled: Boolean = true) =
+            cadenceOf(parseAutomation(sample)!!.copy(enabled = enabled, schedule = schedule))
+        fun cron(expr: String) = CronSchedule.Cron(expr, null)
+        val hour = 3_600_000L
+        // 毎日: 1 日 1 回以上（1時間ごと・平日・90分ごとも）
+        assertEquals(AutomationCadence.DAILY, cadence(cron("0 4 * * *")))
+        assertEquals(AutomationCadence.DAILY, cadence(CronSchedule.Every(hour)))
+        assertEquals(AutomationCadence.DAILY, cadence(cron("0 9 * * 1-5")))
+        assertEquals(AutomationCadence.DAILY, cadence(CronSchedule.Every(90 * 60_000L)))
+        assertEquals(AutomationCadence.DAILY, cadence(cron("*/15 * * * *")))
+        // 毎週: 週 1〜5 回未満（48時間ごと・3日ごと・月木）
+        assertEquals(AutomationCadence.WEEKLY, cadence(CronSchedule.Every(48 * hour)))
+        assertEquals(AutomationCadence.WEEKLY, cadence(CronSchedule.Every(72 * hour)))
+        assertEquals(AutomationCadence.WEEKLY, cadence(cron("0 12 * * 1,4")))
+        assertEquals(AutomationCadence.WEEKLY, cadence(cron("0 12 * * 0")))
+        // 毎月: 31 日に 1 回以上
+        assertEquals(AutomationCadence.MONTHLY, cadence(cron("0 10 15,30 * *")))
+        assertEquals(AutomationCadence.MONTHLY, cadence(cron("0 10 1 * *")))
+        assertEquals(AutomationCadence.MONTHLY, cadence(CronSchedule.Every(10 * 24 * hour)))
+        // その他: 繰り返さない・それより少ない・読めない
+        assertEquals(AutomationCadence.OTHER, cadence(CronSchedule.At("2026-12-24T09:00:00+09:00")))
+        assertEquals(AutomationCadence.OTHER, cadence(CronSchedule.Other("event")))
+        assertEquals(AutomationCadence.OTHER, cadence(cron("0 0 1 1 *")))
+        assertEquals(AutomationCadence.OTHER, cadence(CronSchedule.Every(60 * 24 * hour)))
+        // 無効はどれでも無効
+        assertEquals(AutomationCadence.DISABLED, cadence(cron("0 4 * * *"), enabled = false))
     }
 
     @Test fun parse_readsUpdatedAt() {

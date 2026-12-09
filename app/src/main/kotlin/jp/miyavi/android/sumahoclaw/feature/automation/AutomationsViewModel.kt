@@ -7,7 +7,6 @@ import jp.miyavi.android.sumahoclaw.core.data.AutomationDraft
 import jp.miyavi.android.sumahoclaw.core.data.AutomationRun
 import jp.miyavi.android.sumahoclaw.core.data.AutomationSource
 import jp.miyavi.android.sumahoclaw.core.data.buildAutomationPatch
-import jp.miyavi.android.sumahoclaw.core.settings.AutomationGrouping
 import jp.miyavi.android.sumahoclaw.core.settings.AutomationOrder
 import jp.miyavi.android.sumahoclaw.core.settings.AutomationSort
 import jp.miyavi.android.sumahoclaw.core.settings.withCustom
@@ -73,7 +72,7 @@ class AutomationsViewModel(
     }
 
     private fun AutomationListUi.arranged() =
-        copy(sections = arrangeAutomations(jobs, sort.grouping, sort.order, sort.custom[agentId].orEmpty()))
+        copy(sections = arrangeAutomations(jobs, sort.order, sort.custom[agentId].orEmpty()))
 
     /** 画面に出るたびに読み直す（詳細で変えた内容を映す）。読み込み済みなら表示はそのまま。 */
     fun refresh() {
@@ -109,7 +108,6 @@ class AutomationsViewModel(
         }
     }
 
-    fun setGrouping(grouping: AutomationGrouping) = changeSort { it.copy(grouping = grouping) }
 
     /** 並び順を変える。初めてカスタムにするときは、今見えている並びから始める。 */
     fun setOrder(order: AutomationOrder) {

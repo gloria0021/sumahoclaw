@@ -542,10 +542,11 @@
     <string name="automations_empty">このエージェントの自動化はありません</string>
     <string name="automation_enabled">有効</string>
     <string name="automation_disabled">無効</string>
+    <string name="automation_section_daily">毎日</string>
+    <string name="automation_section_weekly">毎週</string>
+    <string name="automation_section_monthly">毎月</string>
+    <string name="automation_section_other">その他</string>
     <string name="automation_sort_cd">並び替え</string>
-    <string name="automation_sort_grouping">カテゴリ</string>
-    <string name="automation_sort_grouping_none">なし</string>
-    <string name="automation_sort_grouping_enabled">有効／無効</string>
     <string name="automation_sort_order">並び順</string>
     <string name="automation_sort_order_run">実行順</string>
     <string name="automation_sort_order_custom">カスタム</string>

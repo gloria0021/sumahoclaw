@@ -39,7 +39,6 @@ import dev.chrisbanes.haze.HazeState
 import jp.miyavi.android.sumahoclaw.core.designsystem.GlassDropdownMenu
 import jp.miyavi.android.sumahoclaw.core.designsystem.GlassMenuDivider
 import jp.miyavi.android.sumahoclaw.core.designsystem.GlassMenuGroupLabel
-import jp.miyavi.android.sumahoclaw.core.settings.AutomationGrouping
 import jp.miyavi.android.sumahoclaw.core.settings.AutomationOrder
 import jp.miyavi.android.sumahoclaw.core.settings.AutomationSort
 import jp.miyavi.android.sumahoclaw.feature.settings.ReorderDragState
@@ -96,7 +95,7 @@ internal fun AutomationsScreen(viewModel: AutomationsViewModel, agentName: Strin
     }
     AutomationsContent(
         agentName, state, snackbar, onBack, viewModel::refresh, onOpen, viewModel::setEnabled,
-        sortActions = AutomationSortActions(viewModel::setGrouping, viewModel::setOrder, viewModel::reorder),
+        sortActions = AutomationSortActions(viewModel::setOrder, viewModel::reorder),
     )
 }
 
@@ -177,12 +176,11 @@ internal fun AutomationsContent(
 
 /** 並び替えの操作（画面からはこれだけを呼ぶ）。 */
 internal class AutomationSortActions(
-    val setGrouping: (AutomationGrouping) -> Unit = {},
     val setOrder: (AutomationOrder) -> Unit = {},
     val reorder: (List<String>) -> Unit = {},
 )
 
-/** 右上の並び替えのボタンとメニュー（カテゴリ → 区切り → 並び順。選んでいるものにチェック）。 */
+/** 右上の並び替えのボタンとメニュー（並び順。選んでいるものにチェック。カテゴリは頻度でいつも分けるので選ばせない）。 */
 @Composable
 private fun AutomationSortMenu(hazeState: HazeState, sort: AutomationSort, actions: AutomationSortActions, onCustom: () -> Unit) {
     var open by remember { mutableStateOf(false) }
@@ -190,16 +188,6 @@ private fun AutomationSortMenu(hazeState: HazeState, sort: AutomationSort, actio
         FloatingIconButton(hazeState, painterResource(R.drawable.ic_huge_arrow_up_down), stringResource(R.string.automation_sort_cd), { open = true })
         GlassDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             val check: @Composable () -> Unit = { Icon(painterResource(R.drawable.ic_huge_check), contentDescription = null) }
-            GlassMenuGroupLabel(stringResource(R.string.automation_sort_grouping))
-            listOf(AutomationGrouping.NONE to R.string.automation_sort_grouping_none, AutomationGrouping.ENABLED to R.string.automation_sort_grouping_enabled)
-                .forEach { (grouping, label) ->
-                    DropdownMenuItem(
-                        text = { Text(stringResource(label)) },
-                        trailingIcon = if (sort.grouping == grouping) check else null,
-                        onClick = { actions.setGrouping(grouping) },
-                    )
-                }
-            GlassMenuDivider()
             GlassMenuGroupLabel(stringResource(R.string.automation_sort_order))
             listOf(AutomationOrder.RUN to R.string.automation_sort_order_run, AutomationOrder.CUSTOM to R.string.automation_sort_order_custom)
                 .forEach { (order, label) ->
@@ -222,7 +210,7 @@ private fun AutomationSortMenu(hazeState: HazeState, sort: AutomationSort, actio
 }
 
 /**
- * 一覧。カテゴリが有効・無効なら見出しの下に分ける。並べ替えているあいだは、スイッチの代わりに出る持ち手を上下に動かすと並べ替わり、
+ * 一覧。どれくらいの頻度で動くか（毎日・毎週・毎月・その他・無効）の見出しの下に分ける。並べ替えているあいだは、スイッチの代わりに出る持ち手を上下に動かすと並べ替わり、
  * 離したときに覚える（見出しをまたいでは動かさない。設定のエージェントの並べ替えと同じ作り）。
  */
 @Composable
@@ -259,10 +247,10 @@ private fun AutomationList(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         sections.forEachIndexed { sectionIndex, section ->
-            section.enabled?.let { enabled ->
-                item(key = "header-$enabled", contentType = "header") {
+            run {
+                item(key = "header-${section.cadence}", contentType = "header") {
                     Text(
-                        stringResource(if (enabled) R.string.automation_enabled else R.string.automation_disabled),
+                        stringResource(section.cadence.label()),
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = motionItem().widthIn(max = Dimens.maxReadingWidth).fillMaxWidth()
@@ -535,4 +523,13 @@ internal fun automationMessages(): (AutomationEvent) -> String? {
             }
         }
     }
+}
+
+/** まとまりの見出し。 */
+private fun AutomationCadence.label(): Int = when (this) {
+    AutomationCadence.DAILY -> R.string.automation_section_daily
+    AutomationCadence.WEEKLY -> R.string.automation_section_weekly
+    AutomationCadence.MONTHLY -> R.string.automation_section_monthly
+    AutomationCadence.OTHER -> R.string.automation_section_other
+    AutomationCadence.DISABLED -> R.string.automation_disabled
 }

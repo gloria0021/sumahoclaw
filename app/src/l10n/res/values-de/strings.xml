@@ -454,8 +454,11 @@
     <string name="cron_pick_minute_value">%1$d Min.</string>
     <string name="cron_pick_month_day_short_months">Wird in Monaten ohne diesen Tag übersprungen</string>
     <string name="cron_pick_monthly">Monatlich</string>
-    <string name="cron_pick_time_cd">Uhrzeit %1$s. Tippen, um eine Uhrzeit auszuwählen</string>
-    <string name="cron_pick_time_title">Uhrzeit auswählen</string>
+    <string name="cron_pick_time_add">Uhrzeit hinzufügen</string>
+    <string name="cron_pick_time_add_title">Uhrzeit hinzufügen</string>
+    <string name="cron_pick_time_cd">Uhrzeit %1$s. Tippen zum Ändern oder Löschen</string>
+    <string name="cron_pick_time_title">Uhrzeit ändern</string>
+    <string name="cron_pick_time_unfit">Diese Kombination ist nicht möglich. Verwende für alle Uhrzeiten dieselben Minuten (z. B. 8:00 und 14:00)</string>
     <string name="cron_pick_weekly">Wöchentlich</string>
     <string name="download_channel_progress">Laufende Downloads</string>
     <string name="download_channel_result">Abgeschlossene Downloads</string>
@@ -793,8 +796,10 @@
     <string name="schedule_every_days">Alle %1$d Tage</string>
     <string name="schedule_every_hours">Alle %1$d Std.</string>
     <string name="schedule_every_minutes">Alle %1$d Min.</string>
-    <string name="schedule_hourly">Stündlich um :%1$02d</string>
-    <string name="schedule_monthly">Monatlich am %1$d. um %2$s</string>
+    <string name="schedule_hourly">Stündlich um %1$s</string>
+    <string name="schedule_hourly_minute">%d Min.</string>
+    <string name="schedule_month_day">%d. Tag</string>
+    <string name="schedule_monthly">Monatlich am %1$s um %2$s</string>
     <string name="schedule_once">Einmalig um %1$s</string>
     <string name="schedule_other">Ausgelöst durch %1$s</string>
     <string name="schedule_weekdays">Werktags um %1$s</string>

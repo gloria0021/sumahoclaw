@@ -452,8 +452,11 @@
     <string name="cron_pick_minute_value">%1$d 分</string>
     <string name="cron_pick_month_day_short_months">沒有該日期的月份不會執行</string>
     <string name="cron_pick_monthly">每月</string>
-    <string name="cron_pick_time_cd">時間 %1$s。點選即可選擇時間</string>
-    <string name="cron_pick_time_title">選擇時間</string>
+    <string name="cron_pick_time_add">新增時間</string>
+    <string name="cron_pick_time_add_title">新增時間</string>
+    <string name="cron_pick_time_cd">時間 %1$s。點一下即可變更或刪除</string>
+    <string name="cron_pick_time_title">變更時間</string>
+    <string name="cron_pick_time_unfit">無法選擇這個組合。請讓所有時間的「分鐘」相同（例如：8:00 和 14:00）</string>
     <string name="cron_pick_weekly">每週</string>
     <string name="download_channel_progress">下載中</string>
     <string name="download_channel_result">下載完成</string>
@@ -788,8 +791,10 @@
     <string name="schedule_every_days">每 %1$d 天</string>
     <string name="schedule_every_hours">每 %1$d 小時</string>
     <string name="schedule_every_minutes">每 %1$d 分鐘</string>
-    <string name="schedule_hourly">每小時第 %1$d 分</string>
-    <string name="schedule_monthly">每月 %1$d 日 %2$s</string>
+    <string name="schedule_hourly">每小時 %1$s</string>
+    <string name="schedule_hourly_minute">%d 分</string>
+    <string name="schedule_month_day">%d 日</string>
+    <string name="schedule_monthly">每月 %1$s %2$s</string>
     <string name="schedule_once">於 %1$s 執行一次</string>
     <string name="schedule_other">由 %1$s 觸發</string>
     <string name="schedule_weekdays">平日 %1$s</string>

@@ -49,22 +49,30 @@ import jp.miyavi.android.sumahoclaw.core.designsystem.Spacing
 /** 頻度。 */
 internal enum class CronFrequency { DAILY, WEEKDAYS, WEEKLY, MONTHLY, HOURLY, CUSTOM }
 
-/** 選んで組み立てる cron（[days] は 0 = 日曜 〜 6 = 土曜、[monthDay] は 1〜31）。 */
+/**
+ * 選んで組み立てる cron（[days] は 0 = 日曜 〜 6 = 土曜、[monthDays] は 1〜31、[hourlyMinutes] は毎時の分）。
+ * 時刻・曜日・日・分はどれも複数を選べる（「毎日 8:00・14:00」「毎月 15日・30日」。マスター指定 2026-12-09）。
+ * cron は分と時を掛け合わせて書くので、時刻は「分の並び × 時の並び」で表せる組み合わせだけ（[timesFit]）。
+ */
 internal data class CronChoice(
     val frequency: CronFrequency,
-    val hour: Int,
-    val minute: Int,
+    val times: List<ClockTime> = listOf(ClockTime(DEFAULT_HOUR, 0)),
     val days: Set<Int> = setOf(1),
-    val monthDay: Int = 1,
+    val monthDays: Set<Int> = setOf(1),
+    val hourlyMinutes: Set<Int> = setOf(0),
 ) {
     /** 式（カスタムは null。式の欄の文字を使う）。 */
-    fun toExpr(): String? = when (frequency) {
-        CronFrequency.DAILY -> "$minute $hour * * *"
-        CronFrequency.WEEKDAYS -> "$minute $hour * * 1-5"
-        CronFrequency.WEEKLY -> "$minute $hour * * ${days.sorted().joinToString(",")}"
-        CronFrequency.MONTHLY -> "$minute $hour $monthDay * *"
-        CronFrequency.HOURLY -> "$minute * * * *"
-        CronFrequency.CUSTOM -> null
+    fun toExpr(): String? {
+        val minutes = times.map { it.minute }.distinct().sorted().joinToString(",")
+        val hours = times.map { it.hour }.distinct().sorted().joinToString(",")
+        return when (frequency) {
+            CronFrequency.DAILY -> "$minutes $hours * * *"
+            CronFrequency.WEEKDAYS -> "$minutes $hours * * 1-5"
+            CronFrequency.WEEKLY -> "$minutes $hours * * ${days.sorted().joinToString(",")}"
+            CronFrequency.MONTHLY -> "$minutes $hours ${monthDays.sorted().joinToString(",")} * *"
+            CronFrequency.HOURLY -> "${hourlyMinutes.sorted().joinToString(",")} * * * *"
+            CronFrequency.CUSTOM -> null
+        }
     }
 
     /** 頻度を変える（時刻・曜日・日は引き継ぐ）。 */
@@ -76,16 +84,25 @@ internal data class CronChoice(
             val fields = expr.trim().split(Regex("\\s+"))
             val minute = fields.getOrNull(0)?.toIntOrNull()?.takeIf { it in 0..59 } ?: 0
             val hour = fields.getOrNull(1)?.toIntOrNull()?.takeIf { it in 0..23 } ?: DEFAULT_HOUR
+            val fallback = listOf(ClockTime(hour, minute))
             return when (val s = summarizeCron(expr)) {
-                is ScheduleSummary.Daily -> CronChoice(CronFrequency.DAILY, s.hour, s.minute)
-                is ScheduleSummary.Weekdays -> CronChoice(CronFrequency.WEEKDAYS, s.hour, s.minute, days = (1..5).toSet())
-                is ScheduleSummary.Weekly -> CronChoice(CronFrequency.WEEKLY, s.hour, s.minute, days = s.days.toSet())
-                is ScheduleSummary.Monthly -> CronChoice(CronFrequency.MONTHLY, s.hour, s.minute, monthDay = s.day)
-                is ScheduleSummary.Hourly -> CronChoice(CronFrequency.HOURLY, hour, s.minute)
-                else -> CronChoice(CronFrequency.CUSTOM, hour, minute)
+                is ScheduleSummary.Daily -> CronChoice(CronFrequency.DAILY, s.times)
+                is ScheduleSummary.Weekdays -> CronChoice(CronFrequency.WEEKDAYS, s.times, days = (1..5).toSet())
+                is ScheduleSummary.Weekly -> CronChoice(CronFrequency.WEEKLY, s.times, days = s.days.toSet())
+                is ScheduleSummary.Monthly -> CronChoice(CronFrequency.MONTHLY, s.times, monthDays = s.days.toSet())
+                is ScheduleSummary.Hourly -> CronChoice(CronFrequency.HOURLY, hourlyMinutes = s.minutes.toSet())
+                else -> CronChoice(CronFrequency.CUSTOM, fallback)
             }
         }
     }
+}
+
+/** この時刻の組を 1 つの cron 式で表せるか（分の並び × 時の並び と同じになるか）。 */
+internal fun timesFit(times: Collection<ClockTime>): Boolean {
+    val set = times.toSet()
+    val minutes = set.map { it.minute }.toSet()
+    val hours = set.map { it.hour }.toSet()
+    return set.isNotEmpty() && set.size == minutes.size * hours.size
 }
 
 private const val DEFAULT_HOUR = 9
@@ -107,7 +124,9 @@ internal fun CronChooser(expr: String, onExpr: (String) -> Unit, modifier: Modif
         customPicked = next.frequency == CronFrequency.CUSTOM
         next.toExpr()?.let(onExpr)
     }
-    var pickingTime by rememberSaveable { mutableStateOf(false) }
+    // 編集中の時刻（null は閉じている）と、表せない組を選んだ知らせ
+    var editing by remember { mutableStateOf<TimeEdit?>(null) }
+    var unfit by rememberSaveable(expr) { mutableStateOf(false) }
 
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
@@ -129,7 +148,7 @@ internal fun CronChooser(expr: String, onExpr: (String) -> Unit, modifier: Modif
         }
         when (choice.frequency) {
             CronFrequency.WEEKLY -> WeekdayPicker(choice.days) { days -> pick(choice.copy(days = days)) }
-            CronFrequency.MONTHLY -> MonthDayPicker(choice.monthDay) { day -> pick(choice.copy(monthDay = day)) }
+            CronFrequency.MONTHLY -> MonthDayPicker(choice.monthDays) { days -> pick(choice.copy(monthDays = days)) }
             else -> Unit
         }
         when (choice.frequency) {
@@ -142,41 +161,103 @@ internal fun CronChooser(expr: String, onExpr: (String) -> Unit, modifier: Modif
                     style = MaterialTheme.typography.labelLarge,
                     modifier = Modifier.align(Alignment.CenterVertically),
                 )
+                // 毎時の分も複数選べる（最後の 1 つは外せない）
                 HOURLY_MINUTES.forEach { m ->
+                    val on = m in choice.hourlyMinutes
                     FilterChip(
-                        selected = choice.minute == m,
-                        onClick = { pick(choice.copy(minute = m)) },
+                        selected = on,
+                        onClick = {
+                            val next = if (on) choice.hourlyMinutes - m else choice.hourlyMinutes + m
+                            if (next.isNotEmpty()) pick(choice.copy(hourlyMinutes = next))
+                        },
                         label = { Text(stringResource(R.string.cron_pick_minute_value, m)) },
                     )
                 }
             }
             CronFrequency.CUSTOM -> Unit
-            else -> {
-                val time = remember(choice.hour, choice.minute) {
-                    LocalTime.of(choice.hour, choice.minute).format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
-                }
-                val cd = stringResource(R.string.cron_pick_time_cd, time)
-                FilledTonalButton(onClick = { pickingTime = true }, modifier = Modifier.semantics { contentDescription = cd }) {
-                    Icon(painterResource(R.drawable.ic_huge_clock), contentDescription = null, modifier = Modifier.size(Spacing.l + Spacing.xs / 2))
-                    Text(time, modifier = Modifier.padding(start = Spacing.s))
-                }
-            }
+            else -> TimesPicker(
+                times = choice.times,
+                onEdit = { editing = it },
+                onAdd = { editing = TimeEdit.NEW },
+                unfit = unfit,
+            )
         }
     }
 
-    if (pickingTime) {
-        val state = rememberTimePickerState(initialHour = choice.hour, initialMinute = choice.minute, is24Hour = true)
+    // 時刻を選ぶ: 足す（[TimeEdit.NEW]）か、押した時刻を変える・消す
+    val target = editing
+    if (target != null) {
+        val start = choice.times.getOrNull(target.index) ?: choice.times.lastOrNull() ?: ClockTime(DEFAULT_HOUR, 0)
+        val state = rememberTimePickerState(initialHour = start.hour, initialMinute = start.minute, is24Hour = true)
+        fun apply(next: List<ClockTime>) {
+            val sorted = next.distinct().sorted()
+            if (timesFit(sorted)) {
+                unfit = false
+                pick(choice.copy(times = sorted))
+            } else {
+                // 分と時の掛け合わせで書けない組（8:00 と 14:30 など）は選べない
+                unfit = true
+            }
+            editing = null
+        }
         TimePickerDialog(
-            onDismissRequest = { pickingTime = false },
-            title = { Text(stringResource(R.string.cron_pick_time_title)) },
+            onDismissRequest = { editing = null },
+            title = { Text(stringResource(if (target == TimeEdit.NEW) R.string.cron_pick_time_add_title else R.string.cron_pick_time_title)) },
             confirmButton = {
                 TextButton(onClick = {
-                    pickingTime = false
-                    pick(choice.copy(hour = state.hour, minute = state.minute))
+                    val picked = ClockTime(state.hour, state.minute)
+                    apply(if (target == TimeEdit.NEW) choice.times + picked else choice.times.mapIndexed { i, t -> if (i == target.index) picked else t })
                 }) { Text(stringResource(R.string.action_ok)) }
             },
-            dismissButton = { TextButton(onClick = { pickingTime = false }) { Text(stringResource(R.string.action_cancel)) } },
+            dismissButton = {
+                Row {
+                    if (target != TimeEdit.NEW && choice.times.size > 1) {
+                        TextButton(onClick = { apply(choice.times.filterIndexed { i, _ -> i != target.index }) }) {
+                            Text(stringResource(R.string.action_delete))
+                        }
+                    }
+                    TextButton(onClick = { editing = null }) { Text(stringResource(R.string.action_cancel)) }
+                }
+            },
         ) { TimePicker(state) }
+    }
+}
+
+/** 時刻の編集の対象（[index] 番目の時刻。[NEW] は足す）。 */
+@androidx.compose.runtime.Immutable
+private data class TimeEdit(val index: Int) {
+    companion object { val NEW = TimeEdit(-1) }
+}
+
+/** 選んだ時刻の並び。押すとその時刻を変える・消す。最後に「時刻を追加」。 */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TimesPicker(times: List<ClockTime>, onEdit: (TimeEdit) -> Unit, onAdd: () -> Unit, unfit: Boolean) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+            verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+        ) {
+            times.forEachIndexed { i, t ->
+                val label = remember(t) { LocalTime.of(t.hour, t.minute).format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)) }
+                val cd = stringResource(R.string.cron_pick_time_cd, label)
+                FilledTonalButton(onClick = { onEdit(TimeEdit(i)) }, modifier = Modifier.semantics { contentDescription = cd }) {
+                    Icon(painterResource(R.drawable.ic_huge_clock), contentDescription = null, modifier = Modifier.size(Spacing.l + Spacing.xs / 2))
+                    Text(label, modifier = Modifier.padding(start = Spacing.s))
+                }
+            }
+            TextButton(onClick = onAdd) {
+                Icon(painterResource(R.drawable.ic_huge_plus), contentDescription = null, modifier = Modifier.size(Spacing.l + Spacing.xs / 2))
+                Text(stringResource(R.string.cron_pick_time_add), modifier = Modifier.padding(start = Spacing.s))
+            }
+        }
+        if (unfit) {
+            Text(
+                stringResource(R.string.cron_pick_time_unfit),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
     }
 }
 
@@ -192,8 +273,10 @@ private fun CronFrequency.label(): Int = when (this) {
 /** 曜日（日〜土）。最後の 1 つは外せない。 */
 @Composable
 private fun WeekdayPicker(selected: Set<Int>, onChange: (Set<Int>) -> Unit) {
-    val names = remember(Locale.getDefault()) {
-        (0 until WEEK_DAYS).map { d -> DayOfWeek.of(if (d == 0) 7 else d).getDisplayName(TextStyle.SHORT, Locale.getDefault()) }
+    // 言語はアプリの設定から読む（切り替えに追従する）
+    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0] ?: Locale.ROOT
+    val names = remember(locale) {
+        (0 until WEEK_DAYS).map { d -> DayOfWeek.of(if (d == 0) 7 else d).getDisplayName(TextStyle.SHORT, locale) }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         names.forEachIndexed { d, name ->
@@ -209,22 +292,28 @@ private fun WeekdayPicker(selected: Set<Int>, onChange: (Set<Int>) -> Unit) {
     }
 }
 
-/** 日（1〜31）。カレンダーと同じ 7 列で並べる。 */
+/** 日（1〜31）。カレンダーと同じ 7 列で並べ、複数を選べる（最後の 1 つは外せない）。 */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun MonthDayPicker(selected: Int, onChange: (Int) -> Unit) {
+private fun MonthDayPicker(selected: Set<Int>, onChange: (Set<Int>) -> Unit) {
     FlowRow(
         maxItemsInEachRow = WEEK_DAYS,
         horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
         verticalArrangement = Arrangement.spacedBy(Spacing.xs),
     ) {
         (1..MONTH_DAYS).forEach { day ->
-            FilledIconToggleButton(checked = day == selected, onCheckedChange = { if (it) onChange(day) }) {
+            FilledIconToggleButton(
+                checked = day in selected,
+                onCheckedChange = { checked ->
+                    val next = if (checked) selected + day else selected - day
+                    if (next.isNotEmpty()) onChange(next)
+                },
+            ) {
                 Text(day.toString(), style = MaterialTheme.typography.labelLarge)
             }
         }
     }
-    if (selected > 28) {
+    if (selected.any { it > 28 }) {
         Text(
             stringResource(R.string.cron_pick_month_day_short_months),
             style = MaterialTheme.typography.labelMedium,

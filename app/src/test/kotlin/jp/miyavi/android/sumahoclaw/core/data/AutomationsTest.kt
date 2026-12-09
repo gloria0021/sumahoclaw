@@ -1,6 +1,7 @@
 package jp.miyavi.android.sumahoclaw.core.data
 
 import jp.miyavi.android.sumahoclaw.feature.automation.ScheduleSummary
+import jp.miyavi.android.sumahoclaw.feature.automation.ClockTime
 import jp.miyavi.android.sumahoclaw.feature.automation.summarizeCron
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -51,15 +52,21 @@ class AutomationsTest {
     }
 
     @Test fun cronSummaries() {
-        assertEquals(ScheduleSummary.Daily(0, 0), summarizeCron("0 0 * * *"))
-        assertEquals(ScheduleSummary.Daily(4, 30), summarizeCron("30 4 * * *"))
-        assertEquals(ScheduleSummary.Weekdays(9, 0), summarizeCron("0 9 * * 1-5"))
-        assertEquals(ScheduleSummary.Weekly(listOf(1, 3), 9, 0), summarizeCron("0 9 * * MON,WED"))
-        assertEquals(ScheduleSummary.Monthly(1, 8, 0), summarizeCron("0 8 1 * *"))
+        fun t(h: Int, m: Int) = ClockTime(h, m)
+        assertEquals(ScheduleSummary.Daily(listOf(t(0, 0))), summarizeCron("0 0 * * *"))
+        assertEquals(ScheduleSummary.Daily(listOf(t(4, 30))), summarizeCron("30 4 * * *"))
+        assertEquals(ScheduleSummary.Weekdays(listOf(t(9, 0))), summarizeCron("0 9 * * 1-5"))
+        assertEquals(ScheduleSummary.Weekly(listOf(1, 3), listOf(t(9, 0))), summarizeCron("0 9 * * MON,WED"))
+        assertEquals(ScheduleSummary.Monthly(listOf(1), listOf(t(8, 0))), summarizeCron("0 8 1 * *"))
         assertEquals(ScheduleSummary.EveryMinutes(15), summarizeCron("*/15 * * * *"))
-        assertEquals(ScheduleSummary.Hourly(5), summarizeCron("5 * * * *"))
+        assertEquals(ScheduleSummary.Hourly(listOf(5)), summarizeCron("5 * * * *"))
         assertEquals(ScheduleSummary.EveryHours(3, 0), summarizeCron("0 */3 * * *"))
         assertEquals(ScheduleSummary.Raw("0 0 1 1 *"), summarizeCron("0 0 1 1 *"))
+        // 複数（マスター指定 2026-12-09）
+        assertEquals(ScheduleSummary.Daily(listOf(t(8, 0), t(14, 0))), summarizeCron("0 8,14 * * *"))
+        assertEquals(ScheduleSummary.Monthly(listOf(15, 30), listOf(t(10, 0))), summarizeCron("0 10 15,30 * *"))
+        assertEquals(ScheduleSummary.Daily(listOf(t(8, 0), t(8, 30), t(14, 0), t(14, 30))), summarizeCron("0,30 8,14 * * *"))
+        assertEquals(ScheduleSummary.Hourly(listOf(0, 30)), summarizeCron("0,30 * * * *"))
     }
 
     @Test fun patch_containsOnlyChanges() {

@@ -10,14 +10,24 @@ import java.time.ZonedDateTime
 import jp.miyavi.android.sumahoclaw.R
 import jp.miyavi.android.sumahoclaw.core.data.CronSchedule
 
-/** 予定を、人が読む形に分けたもの（文言は画面で当てる）。 */
+/** 時刻（時・分）。 */
+data class ClockTime(val hour: Int, val minute: Int) : Comparable<ClockTime> {
+    override fun compareTo(other: ClockTime): Int = compareValuesBy(this, other, ClockTime::hour, ClockTime::minute)
+    override fun toString(): String = "%d:%02d".format(hour, minute)
+}
+
+/**
+ * 予定を、人が読む形に分けたもの（文言は画面で当てる）。時刻・日・分は複数を持てる（「毎日 8:00・14:00」「毎月 15日・30日」。マスター指定 2026-12-09）。
+ * cron は分と時の組み合わせ（掛け合わせ）で書くので、[times] はその掛け合わせ。
+ */
 sealed interface ScheduleSummary {
-    data class Daily(val hour: Int, val minute: Int) : ScheduleSummary
-    data class Weekdays(val hour: Int, val minute: Int) : ScheduleSummary
+    data class Daily(val times: List<ClockTime>) : ScheduleSummary
+    data class Weekdays(val times: List<ClockTime>) : ScheduleSummary
     /** [days] は 0 = 日曜 〜 6 = 土曜。 */
-    data class Weekly(val days: List<Int>, val hour: Int, val minute: Int) : ScheduleSummary
-    data class Monthly(val day: Int, val hour: Int, val minute: Int) : ScheduleSummary
-    data class Hourly(val minute: Int) : ScheduleSummary
+    data class Weekly(val days: List<Int>, val times: List<ClockTime>) : ScheduleSummary
+    /** [days] は 1〜31。 */
+    data class Monthly(val days: List<Int>, val times: List<ClockTime>) : ScheduleSummary
+    data class Hourly(val minutes: List<Int>) : ScheduleSummary
     data class EveryMinutes(val minutes: Int) : ScheduleSummary
     data class EveryHours(val hours: Int, val minute: Int) : ScheduleSummary
     data class Raw(val expr: String) : ScheduleSummary
@@ -39,22 +49,29 @@ internal fun summarizeCron(expr: String): ScheduleSummary {
     val raw = ScheduleSummary.Raw(expr.trim())
     if (fields.size != 5) return raw
     val (min, hour, dom, mon, dow) = fields
-    val m = min.toIntOrNull()?.takeIf { it in 0..59 }
-    val h = hour.toIntOrNull()?.takeIf { it in 0..23 }
     if (mon != "*") return raw
+    val minutes = parseNumbers(min, 0..59)
+    val hours = parseNumbers(hour, 0..23)
+    val times = if (minutes != null && hours != null) hours.flatMap { h -> minutes.map { m -> ClockTime(h, m) } }.sorted() else null
     return when {
-        m != null && h != null && dom == "*" && dow == "*" -> ScheduleSummary.Daily(h, m)
-        m != null && h != null && dom == "*" -> {
+        times != null && dom == "*" && dow == "*" -> ScheduleSummary.Daily(times)
+        times != null && dom == "*" -> {
             val days = parseDays(dow) ?: return raw
-            if (days == listOf(1, 2, 3, 4, 5)) ScheduleSummary.Weekdays(h, m) else ScheduleSummary.Weekly(days, h, m)
+            if (days == listOf(1, 2, 3, 4, 5)) ScheduleSummary.Weekdays(times) else ScheduleSummary.Weekly(days, times)
         }
-        m != null && h != null && dow == "*" -> dom.toIntOrNull()?.takeIf { it in 1..31 }?.let { ScheduleSummary.Monthly(it, h, m) } ?: raw
+        times != null && dow == "*" -> parseNumbers(dom, 1..31)?.let { ScheduleSummary.Monthly(it, times) } ?: raw
         dom != "*" || dow != "*" -> raw
-        m != null && hour == "*" -> ScheduleSummary.Hourly(m)
+        minutes != null && hour == "*" -> ScheduleSummary.Hourly(minutes)
         min.startsWith("*/") && hour == "*" -> min.removePrefix("*/").toIntOrNull()?.takeIf { it > 0 }?.let(ScheduleSummary::EveryMinutes) ?: raw
-        m != null && hour.startsWith("*/") -> hour.removePrefix("*/").toIntOrNull()?.takeIf { it > 0 }?.let { ScheduleSummary.EveryHours(it, m) } ?: raw
+        minutes?.size == 1 && hour.startsWith("*/") -> hour.removePrefix("*/").toIntOrNull()?.takeIf { it > 0 }?.let { ScheduleSummary.EveryHours(it, minutes.single()) } ?: raw
         else -> raw
     }
+}
+
+/** 数の並び（`8`・`8,14`）を、範囲の中の数の並びにする（重なりを除いて昇順）。範囲・間隔の書き方は読まない。 */
+private fun parseNumbers(field: String, range: IntRange): List<Int>? {
+    val values = field.split(',').map { it.toIntOrNull()?.takeIf { n -> n in range } ?: return null }
+    return values.distinct().sorted()
 }
 
 /** 曜日の指定（`1,3,5`・`1-5`・`MON`）を 0〜6 の並びにする。7 は日曜。 */
@@ -85,16 +102,23 @@ private fun parseInstant(text: String): Long? = runCatching { Instant.parse(text
 
 @Composable
 fun scheduleText(schedule: CronSchedule): String {
-    val time = { h: Int, m: Int -> "%d:%02d".format(h, m) }
+    val separator = stringResource(R.string.schedule_day_separator)
+    val times = { list: List<ClockTime> -> list.joinToString(separator) }
     return when (val s = summarizeSchedule(schedule)) {
-        is ScheduleSummary.Daily -> stringResource(R.string.schedule_daily, time(s.hour, s.minute))
-        is ScheduleSummary.Weekdays -> stringResource(R.string.schedule_weekdays, time(s.hour, s.minute))
+        is ScheduleSummary.Daily -> stringResource(R.string.schedule_daily, times(s.times))
+        is ScheduleSummary.Weekdays -> stringResource(R.string.schedule_weekdays, times(s.times))
         is ScheduleSummary.Weekly -> {
             val names = stringArrayResourceCompat()
-            stringResource(R.string.schedule_weekly, s.days.joinToString(stringResource(R.string.schedule_day_separator)) { names[it] }, time(s.hour, s.minute))
+            stringResource(R.string.schedule_weekly, s.days.joinToString(separator) { names[it] }, times(s.times))
         }
-        is ScheduleSummary.Monthly -> stringResource(R.string.schedule_monthly, s.day, time(s.hour, s.minute))
-        is ScheduleSummary.Hourly -> stringResource(R.string.schedule_hourly, s.minute)
+        is ScheduleSummary.Monthly -> {
+            val day = stringResource(R.string.schedule_month_day)
+            stringResource(R.string.schedule_monthly, s.days.joinToString(separator) { day.format(it) }, times(s.times))
+        }
+        is ScheduleSummary.Hourly -> {
+            val minute = stringResource(R.string.schedule_hourly_minute)
+            stringResource(R.string.schedule_hourly, s.minutes.joinToString(separator) { minute.format(it) })
+        }
         is ScheduleSummary.EveryMinutes -> stringResource(R.string.schedule_every_minutes, s.minutes)
         is ScheduleSummary.EveryHours -> stringResource(R.string.schedule_every_hours, s.hours)
         is ScheduleSummary.Raw -> stringResource(R.string.schedule_cron, s.expr)

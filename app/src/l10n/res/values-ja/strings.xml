@@ -452,8 +452,11 @@
     <string name="cron_pick_minute_value">%1$d 分</string>
     <string name="cron_pick_month_day_short_months">その日が無い月は実行しません</string>
     <string name="cron_pick_monthly">毎月</string>
-    <string name="cron_pick_time_cd">時刻 %1$s。押すと時刻を選べます</string>
-    <string name="cron_pick_time_title">時刻を選ぶ</string>
+    <string name="cron_pick_time_add">時刻を追加</string>
+    <string name="cron_pick_time_add_title">時刻を追加</string>
+    <string name="cron_pick_time_cd">時刻 %1$s。押すと変更・削除できます</string>
+    <string name="cron_pick_time_title">時刻を変える</string>
+    <string name="cron_pick_time_unfit">この組み合わせは選べません。時刻どうしで「分」をそろえてください（例: 8:00 と 14:00）</string>
     <string name="cron_pick_weekly">毎週</string>
     <string name="download_channel_progress">ダウンロード中</string>
     <string name="download_channel_result">ダウンロードの完了</string>
@@ -788,8 +791,10 @@
     <string name="schedule_every_days">%1$d日ごと</string>
     <string name="schedule_every_hours">%1$d時間ごと</string>
     <string name="schedule_every_minutes">%1$d分ごと</string>
-    <string name="schedule_hourly">毎時 %1$d分</string>
-    <string name="schedule_monthly">毎月 %1$d日 %2$s</string>
+    <string name="schedule_hourly">毎時 %1$s</string>
+    <string name="schedule_hourly_minute">%d分</string>
+    <string name="schedule_month_day">%d日</string>
+    <string name="schedule_monthly">毎月 %1$s %2$s</string>
     <string name="schedule_once">%1$s に 1 回</string>
     <string name="schedule_other">%1$s で起動</string>
     <string name="schedule_weekdays">平日 %1$s</string>

@@ -452,8 +452,11 @@
     <string name="cron_pick_minute_value">%1$d분</string>
     <string name="cron_pick_month_day_short_months">해당 날짜가 없는 달에는 실행하지 않습니다</string>
     <string name="cron_pick_monthly">매월</string>
-    <string name="cron_pick_time_cd">시간 %1$s. 탭하면 시간을 선택할 수 있습니다</string>
-    <string name="cron_pick_time_title">시간 선택</string>
+    <string name="cron_pick_time_add">시간 추가</string>
+    <string name="cron_pick_time_add_title">시간 추가</string>
+    <string name="cron_pick_time_cd">시간 %1$s. 탭하면 변경하거나 삭제할 수 있습니다</string>
+    <string name="cron_pick_time_title">시간 변경</string>
+    <string name="cron_pick_time_unfit">이 조합은 선택할 수 없습니다. 모든 시간의 \'분\'을 같게 맞춰 주세요 (예: 8:00과 14:00)</string>
     <string name="cron_pick_weekly">매주</string>
     <string name="download_channel_progress">다운로드 중</string>
     <string name="download_channel_result">다운로드 완료</string>
@@ -788,8 +791,10 @@
     <string name="schedule_every_days">%1$d일마다</string>
     <string name="schedule_every_hours">%1$d시간마다</string>
     <string name="schedule_every_minutes">%1$d분마다</string>
-    <string name="schedule_hourly">매시 %1$d분</string>
-    <string name="schedule_monthly">매월 %1$d일 %2$s</string>
+    <string name="schedule_hourly">매시 %1$s</string>
+    <string name="schedule_hourly_minute">%d분</string>
+    <string name="schedule_month_day">%d일</string>
+    <string name="schedule_monthly">매월 %1$s %2$s</string>
     <string name="schedule_once">%1$s에 1회</string>
     <string name="schedule_other">%1$s(으)로 실행</string>
     <string name="schedule_weekdays">평일 %1$s</string>

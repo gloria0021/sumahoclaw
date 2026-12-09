@@ -69,131 +69,120 @@
   cursor: default;
 }
 
-/* 上の帯: アクティビティを新しい順に左から横へ並べる */
+/* 上の帯: コンソールのログ。1 行ずつ、下が新しい。等幅の時刻・小さなキャラクター・印・セッション名・中身（省略記号で 1 行に収める） */
 .claws-office__activity {
   grid-area: activity;
   min-width: 0;
+  min-height: 0;
   display: flex;
-  align-items: stretch;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--text) 3%, transparent);
+  overflow: hidden;
 }
 .claws-office__activity-list {
   flex: 1;
   min-width: 0;
-  display: flex;
-  align-items: stretch;
-  gap: 8px;
   margin: 0;
-  padding: 0 0 4px;
+  padding: 4px 0;
   list-style: none;
-  overflow-x: auto;
-  overflow-y: hidden;
+  overflow-y: auto;
   scrollbar-width: thin;
+  font-size: 0.78rem;
+  line-height: 1.25;
 }
-.claws-office__activity-empty {
-  align-self: center;
-  padding: 0 8px;
-  font-size: 0.8rem;
+.claws-office__log-empty {
+  padding: 2px 10px;
   opacity: 0.7;
 }
-.claws-office__activity-item {
-  flex: none;
-  width: 248px;
+.claws-office__log-line {
   display: flex;
-  align-items: stretch;
-  border: 1px solid var(--border);
-  border-radius: 12px;
+  align-items: center;
 }
-.claws-office__activity-item.is-focused {
+.claws-office__log-line.is-focused {
   background: color-mix(in srgb, var(--accent) 14%, transparent);
 }
-.claws-office__activity-focus {
+.claws-office__log-focus {
   flex: 1;
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px;
+  gap: 6px;
+  padding: 1px 4px 1px 10px;
   border: 0;
-  border-radius: 10px;
   color: inherit;
   background: transparent;
   font: inherit;
   text-align: left;
   cursor: pointer;
 }
-.claws-office__activity-focus:hover,
-.claws-office__activity-open:hover {
+.claws-office__log-focus:hover {
   background: color-mix(in srgb, var(--text) 6%, transparent);
 }
-.claws-office__activity-face {
+.claws-office__log-time {
   flex: none;
-  width: 32px;
-  height: 32px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  opacity: 0.6;
+}
+.claws-office__log-face {
+  flex: none;
+  width: 18px;
+  height: 18px;
   object-fit: contain;
 }
-.claws-office__activity-text {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+.claws-office__log-mark {
+  flex: none;
+  width: 1em;
+  text-align: center;
+  opacity: 0.7;
 }
-.claws-office__activity-meta {
-  display: flex;
-  gap: 6px;
-  font-size: 0.75rem;
-  opacity: 0.75;
+.claws-office__log-line[data-level="start"] .claws-office__log-mark,
+.claws-office__log-line[data-level="done"] .claws-office__log-mark {
+  color: var(--accent);
+  opacity: 1;
 }
-.claws-office__activity-name {
-  font-weight: 600;
+.claws-office__log-line[data-level="failed"] .claws-office__log-mark,
+.claws-office__log-line[data-level="failed"] .claws-office__log-text {
+  color: var(--danger, #c0392b);
+  opacity: 1;
 }
-.claws-office__activity-what {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-  font-size: 0.8rem;
-}
-.claws-office__activity-what .claws-office__icon {
-  width: 14px;
-  height: 14px;
-  opacity: 0.8;
-}
-.claws-office__activity-title-text {
+.claws-office__log-title {
+  flex: none;
+  max-width: 28%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-weight: 600;
 }
-.claws-office__activity-state {
+.claws-office__log-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.85;
+}
+.claws-office__log-open {
   flex: none;
-  padding: 2px 8px;
-  border-radius: 999px;
-  font-size: 0.7rem;
-  background: color-mix(in srgb, var(--text) 8%, transparent);
-}
-.claws-office__activity-item[data-state="running"] .claws-office__activity-state {
-  color: var(--accent-foreground, #fff);
-  background: var(--accent);
-}
-.claws-office__activity-item[data-state="failed"] .claws-office__activity-state {
-  color: var(--danger, #c0392b);
-  background: color-mix(in srgb, var(--danger, #c0392b) 14%, transparent);
-}
-.claws-office__activity-item[data-state="recent"] .claws-office__activity-state {
-  opacity: 0.7;
-}
-.claws-office__activity-open {
-  flex: none;
-  width: 32px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  width: 28px;
+  height: 20px;
+  padding: 0;
   border: 0;
-  border-radius: 10px;
   color: inherit;
   background: transparent;
   cursor: pointer;
+  opacity: 0;
+}
+.claws-office__log-line:hover .claws-office__log-open,
+.claws-office__log-open:focus-visible {
   opacity: 0.7;
+}
+.claws-office__log-open .claws-office__icon {
+  width: 16px;
+  height: 16px;
 }
 
 .claws-office__picker {
@@ -345,7 +334,7 @@
   object-fit: contain;
 }
 
-/* 右の列: オフィスにいる人の顔と今の様子 */
+/* 右の列: オフィスにいる人のキャラクターと、エージェントの説明 */
 .claws-office__people {
   grid-area: people;
   min-height: 0;
@@ -362,8 +351,8 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
-  padding: 10px 6px;
+  gap: 4px;
+  padding: 10px 8px;
   border: 1px solid var(--border);
   border-radius: 12px;
   color: inherit;
@@ -378,10 +367,27 @@
   border-color: var(--accent);
   background: color-mix(in srgb, var(--accent) 14%, transparent);
 }
+.claws-office__person-face-box {
+  position: relative;
+  width: 56px;
+  height: 56px;
+}
 .claws-office__person-face {
-  width: 64px;
-  height: 64px;
+  width: 100%;
+  height: 100%;
   object-fit: contain;
+}
+/* 動いている人は顔の右上に印 */
+.claws-office__person.is-running .claws-office__person-face-box::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--bg);
+  border-radius: 999px;
+  background: var(--accent);
 }
 .claws-office__person-name {
   max-width: 100%;
@@ -391,17 +397,13 @@
   font-size: 0.85rem;
   font-weight: 600;
 }
-.claws-office__person-state {
-  padding: 1px 8px;
-  border-radius: 999px;
-  font-size: 0.7rem;
-  background: color-mix(in srgb, var(--text) 8%, transparent);
-}
-.claws-office__person[data-state="stateSession"] .claws-office__person-state,
-.claws-office__person[data-state="stateJob"] .claws-office__person-state {
-  color: var(--accent-foreground, #fff);
-  background: var(--accent);
-}
-.claws-office__person[data-state="stateSleep"] .claws-office__person-face {
-  opacity: 0.6;
+.claws-office__person-description {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+  font-size: 0.72rem;
+  line-height: 1.35;
+  text-align: center;
+  opacity: 0.75;
 }

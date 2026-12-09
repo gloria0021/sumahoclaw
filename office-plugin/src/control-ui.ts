@@ -10,7 +10,7 @@ import {
 } from "openclaw/plugin-sdk/control-ui";
 import { createFeatureClient, type FeatureClientContract } from "openclaw/plugin-sdk/feature-contract";
 import type { contract } from "./contract.js";
-import { ActivityLog, type ActivityEntry } from "./activity.js";
+import { ActivityLog, type LogLine } from "./activity.js";
 import { ICONS, type IconName } from "./icons.generated.js";
 import { DeskTracker, moved, officeAgents, officePayload, orderedAgents, teamAgents, visibleAgents, withVisibility, type Layout } from "./office-state.js";
 import "./control-ui.css";
@@ -34,9 +34,8 @@ const browserContract = {
 type Messages = {
   label: string; members: string; close: string; character: string; saveFailed: string; shared: string;
   show: string; up: string; down: string; chooseCharacter: string; full: string;
-  activity: string; running: string; done: string; failed: string; recent: string; session: string; job: string;
+  activity: string; start: string; progress: string; done: string; failed: string; info: string; session: string; job: string;
   openSession: string; focusAgent: string; activityEmpty: string;
-  stateSession: string; stateJob: string; stateDesk: string; stateUnread: string; stateSleep: string;
 };
 const MESSAGES: Record<string, Messages> = {
   ja: {
@@ -52,20 +51,16 @@ const MESSAGES: Record<string, Messages> = {
     chooseCharacter: "{name} のキャラクターを選ぶ",
     full: "出せるのは 4 体までです。",
     activity: "アクティビティ",
-    running: "動作中",
+    start: "開始",
+    progress: "進行",
     done: "終了",
     failed: "失敗",
-    recent: "更新",
+    info: "更新",
     session: "会話",
     job: "ジョブ",
     openSession: "{title} を開く",
     focusAgent: "{name} に寄る",
     activityEmpty: "まだ動きはありません。",
-    stateSession: "会話中",
-    stateJob: "ジョブ中",
-    stateDesk: "デスク",
-    stateUnread: "未読あり",
-    stateSleep: "睡眠中",
   },
   en: {
     label: "Office",
@@ -80,20 +75,16 @@ const MESSAGES: Record<string, Messages> = {
     chooseCharacter: "Choose a character for {name}",
     full: "Up to 4 agents can be shown.",
     activity: "Activity",
-    running: "Running",
+    start: "Started",
+    progress: "Progress",
     done: "Done",
     failed: "Failed",
-    recent: "Updated",
+    info: "Updated",
     session: "Chat",
     job: "Job",
     openSession: "Open {title}",
     focusAgent: "Zoom to {name}",
     activityEmpty: "No activity yet.",
-    stateSession: "Chatting",
-    stateJob: "Running a job",
-    stateDesk: "At desk",
-    stateUnread: "Unread",
-    stateSleep: "Sleeping",
   },
 };
 const t = (host: ControlUiHost, key: keyof Messages, params?: Record<string, string>) =>
@@ -151,12 +142,11 @@ const mount: ControlUiView = (container, context) => {
   const activityList = el("ol", "claws-office__activity-list");
   activityList.setAttribute("aria-live", "polite");
   activity.append(activityList);
-  // 上の帯は横に流れるので、縦のホイールも横のスクロールにする
-  activityList.addEventListener("wheel", (event) => {
-    if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
-    activityList.scrollLeft += event.deltaY;
-    event.preventDefault();
-  }, { passive: false });
+  // 下が新しい。いちばん下を見ているあいだだけ、新しい行が来たら下へ送る（さかのぼって読んでいるときは動かさない）
+  let stickToBottom = true;
+  activityList.addEventListener("scroll", () => {
+    stickToBottom = activityList.scrollHeight - activityList.scrollTop - activityList.clientHeight < 8;
+  });
   const corner = el("div", "claws-office__corner");
   corner.append(open);
   const people = el("ul", "claws-office__people");
@@ -172,13 +162,15 @@ const mount: ControlUiView = (container, context) => {
   let expiry: ReturnType<typeof setTimeout> | undefined;
   const tracker = new DeskTracker();
   const activityLog = new ActivityLog();
-  let entries: readonly ActivityEntry[] = [];
+  let entries: readonly LogLine[] = [];
   let activityPortraits: string[] | null = null;
   let activitySignature = "";
   let peopleSignature = "";
-  let members: readonly { id: string; name: string; running: boolean; sessionRunning: boolean; jobRunning: boolean; unread: boolean; desk: boolean }[] = [];
+  let members: readonly { id: string; name: string; description: string; running: boolean }[] = [];
+  const timeFormat = new Intl.DateTimeFormat(host.locale, { hour: "2-digit", minute: "2-digit" });
 
-  // 右の列: オフィスにいる人の顔と今の様子。押すとその人へカメラが寄る。寄っている人は強調する
+  // 右の列: オフィスにいる人のキャラクターと、エージェントの説明（Gateway の設定 agents.entries.<id>.description）。
+  // 押すとその人へカメラが寄り、寄っている人を強調する。動いている人は顔の角に印
   const renderPeople = () => {
     const focused = stage.dataset.focus;
     const signature = JSON.stringify([members, focused, avatars, !!activityPortraits]);
@@ -187,78 +179,80 @@ const mount: ControlUiView = (container, context) => {
     const focusKey = (document.activeElement as HTMLElement | null)?.dataset?.personKey;
     people.replaceChildren();
     for (const m of members) {
-      const state: keyof Messages = m.sessionRunning ? "stateSession" : m.jobRunning ? "stateJob" : m.desk ? "stateDesk" : m.unread ? "stateUnread" : "stateSleep";
       const item = el("li", "claws-office__person");
-      item.dataset.state = state;
       item.classList.toggle("is-focused", focused === m.id);
+      item.classList.toggle("is-running", m.running);
       const b = el("button", "claws-office__person-button");
       b.type = "button";
       b.dataset.personKey = m.id;
-      b.setAttribute("aria-label", `${t(host, "focusAgent", { name: m.name })}（${t(host, state)}）`);
+      b.setAttribute("aria-label", t(host, "focusAgent", { name: m.name }));
+      const faceBox = el("span", "claws-office__person-face-box");
       if (activityPortraits && module) {
         const face = el("img", "claws-office__person-face");
         face.src = activityPortraits[avatars[m.id] ?? module.preview.defaultPreset(m.id)] ?? "";
         face.alt = "";
-        b.append(face);
+        faceBox.append(face);
       }
-      b.append(el("span", "claws-office__person-name", m.name), el("span", "claws-office__person-state", t(host, state)));
+      b.append(faceBox, el("span", "claws-office__person-name", m.name));
+      if (m.description) b.append(el("span", "claws-office__person-description", m.description));
       b.onclick = () => office?.focus(m.id);
       item.append(b);
       people.append(item);
     }
     if (focusKey) people.querySelector<HTMLElement>(`[data-person-key="${CSS.escape(focusKey)}"]`)?.focus();
   };
-  const timeFormat = new Intl.DateTimeFormat(host.locale, { hour: "2-digit", minute: "2-digit" });
-
-  // アクティビティの行: 押すとその人へカメラが寄り、右の矢印でそのセッションを開く。オフィスで寄っている人の行は強調する
+  // ログの 1 行: [時刻] 小さなキャラクター 印 セッション名・ジョブ名 中身。押すとその人へカメラが寄り、行の右の矢印でそのセッションを開く。
+  // オフィスで寄っている人の行は強調する
+  const MARK: Record<LogLine["level"], string> = { start: "▶", progress: "·", done: "✓", failed: "✕", info: "·" };
   const renderActivity = () => {
     const team = teamAgents(host.agents.rows);
     const names = new Map(team.map((a) => [a.id, a.name?.trim() || a.id]));
     const focused = stage.dataset.focus;
     // 中身が変わったときだけ描き直す（一覧の知らせは頻繁に来るので、ホバー・スクロール・フォーカスを崩さない）
-    const signature = JSON.stringify([entries, focused, [...names], avatars, !!activityPortraits]);
+    const signature = JSON.stringify([entries.length ? entries[entries.length - 1].id : "", entries.length, focused, [...names], avatars, !!activityPortraits]);
     if (signature === activitySignature) return;
     activitySignature = signature;
     const focusKey = (document.activeElement as HTMLElement | null)?.dataset?.activityKey;
+    const keepBottom = stickToBottom;
     activityList.replaceChildren();
     if (!entries.length) {
-      activityList.append(el("li", "claws-office__activity-empty", t(host, "activityEmpty")));
+      activityList.append(el("li", "claws-office__log-empty", t(host, "activityEmpty")));
       return;
     }
-    for (const entry of entries) {
-      const name = names.get(entry.agentId) ?? entry.agentId;
-      const title = entry.title || t(host, entry.kind);
-      const item = el("li", "claws-office__activity-item");
-      item.dataset.state = entry.state;
-      item.classList.toggle("is-focused", focused === entry.agentId);
-      const focus = el("button", "claws-office__activity-focus");
+    for (const line of entries) {
+      const name = names.get(line.agentId) ?? line.agentId;
+      const title = line.title || t(host, line.kind);
+      const item = el("li", "claws-office__log-line");
+      item.dataset.level = line.level;
+      item.classList.toggle("is-focused", focused === line.agentId);
+      const focus = el("button", "claws-office__log-focus");
       focus.type = "button";
-      focus.setAttribute("aria-label", t(host, "focusAgent", { name }));
+      focus.dataset.activityKey = `focus:${line.id}`;
+      focus.setAttribute("aria-label", `${name} ${title} ${t(host, line.level)} ${line.text}`);
+      focus.append(el("time", "claws-office__log-time", timeFormat.format(line.at)));
       if (activityPortraits && module) {
-        const face = el("img", "claws-office__activity-face");
-        face.src = activityPortraits[avatars[entry.agentId] ?? module.preview.defaultPreset(entry.agentId)] ?? "";
+        const face = el("img", "claws-office__log-face");
+        face.src = activityPortraits[avatars[line.agentId] ?? module.preview.defaultPreset(line.agentId)] ?? "";
         face.alt = "";
         focus.append(face);
       }
-      const text = el("span", "claws-office__activity-text");
-      const meta = el("span", "claws-office__activity-meta");
-      meta.append(el("span", "claws-office__activity-name", name), el("time", undefined, timeFormat.format(entry.at)));
-      const what = el("span", "claws-office__activity-what");
-      what.append(icon(entry.kind === "job" ? "automation" : "ai_chat"), el("span", "claws-office__activity-title-text", title));
-      text.append(meta, what);
-      focus.append(text, el("span", "claws-office__activity-state", t(host, entry.state)));
-      focus.dataset.activityKey = `focus:${entry.id}`;
-      focus.onclick = () => office?.focus(entry.agentId);
-      const go = el("button", "claws-office__activity-open");
+      focus.append(
+        el("span", "claws-office__log-mark", MARK[line.level]),
+        el("span", "claws-office__log-title", title),
+        el("span", "claws-office__log-text", line.text || t(host, line.level)),
+      );
+      focus.onclick = () => office?.focus(line.agentId);
+      const go = el("button", "claws-office__log-open");
       go.type = "button";
+      go.dataset.activityKey = `open:${line.id}`;
       go.setAttribute("aria-label", t(host, "openSession", { title }));
       go.append(icon("chevron_right"));
-      go.dataset.activityKey = `open:${entry.id}`;
-      go.onclick = () => host.sessions.open({ sessionKey: entry.sessionKey, agentId: entry.agentId });
+      go.onclick = () => host.sessions.open({ sessionKey: line.sessionKey, agentId: line.agentId });
       item.append(focus, go);
       activityList.append(item);
     }
-    if (focusKey) activityList.querySelector<HTMLElement>(`[data-activity-key="${CSS.escape(focusKey)}"]`)?.focus();
+    if (keepBottom) activityList.scrollTop = activityList.scrollHeight;
+    if (focusKey) activityList.querySelector<HTMLElement>(`[data-activity-key="${CSS.escape(focusKey)}"]`)?.focus({ preventScroll: true });
   };
   // オフィスで人を押して寄ったら（office.js が枠に data-focus を付ける）、その人の行を強調する
   const focusObserver = new MutationObserver(() => { renderActivity(); renderPeople(); });
@@ -274,10 +268,8 @@ const mount: ControlUiView = (container, context) => {
     tracker.observe(agents, now);
     office.setAgents(officePayload(agents, tracker, now, avatars));
     entries = activityLog.observe(sessions, new Set(agents.map((a) => a.id)), Date.now());
-    members = agents.map((a) => ({
-      id: a.id, name: a.name, running: a.running, sessionRunning: a.sessionRunning, jobRunning: a.jobRunning, unread: a.unread,
-      desk: tracker.atDesk(a, now),
-    }));
+    const descriptions = new Map(teamAgents(host.agents.rows).map((a) => [a.id, (a as { description?: string }).description?.trim() ?? ""]));
+    members = agents.map((a) => ({ id: a.id, name: a.name, description: descriptions.get(a.id) ?? "", running: a.running }));
     renderActivity();
     renderPeople();
     clearTimeout(expiry);
@@ -286,7 +278,7 @@ const mount: ControlUiView = (container, context) => {
   };
 
   const sessionQuery = host.sessions.observe(
-    { archived: false, configuredAgentsOnly: true, includeGlobal: false, limit: 200 },
+    { archived: false, configuredAgentsOnly: true, includeGlobal: false, includeLastMessage: true, limit: 200 },
     (snapshot) => {
       if (!snapshot.result) return;
       sessions = snapshot.result.sessions;

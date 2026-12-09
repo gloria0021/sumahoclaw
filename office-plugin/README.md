@@ -26,13 +26,19 @@ openclaw plugins install "$PWD" --force   # Gateway に写して入れる（入�
 
 ## キャラクターと並びの共有
 
-ページ右上の「メンバー」で、出すエージェント（4 体まで）・並び・キャラクターを変える。どれも Gateway に保存し（`src/index.ts`、keyed store の namespace `avatars`・`layout`）、SumahoClaw のアプリと共有する（アプリのサイドパネルのタブにも効く）。アプリは `plugins.sessionAction`（pluginId `claws-office`）で `avatars.*`・`layout.*`（get / set / seed）を呼び、プラグインが無ければ端末だけで動く。
+ページ右上の設定のアイコンから開く「メンバー」で、出すエージェント（4 体まで）・並び・キャラクターを変える。どれも Gateway に保存し（`src/index.ts`、keyed store の namespace `avatars`・`layout`）、SumahoClaw のアプリと共有する（アプリのサイドパネルのタブにも効く）。アプリは `plugins.sessionAction`（pluginId `claws-office`）で `avatars.*`・`layout.*`（get / set / seed）を呼び、プラグインが無ければ端末だけで動く。
 
 ```bash
 openclaw gateway call plugins.sessionAction --params '{"pluginId":"claws-office","actionId":"avatars.get","payload":{}}' --json
 ```
 
+## アクティビティ
+
+設定のアイコンの下の窓に、誰がどのセッション・ジョブで動いたかを出す（`src/activity.ts`）。行を押すとその人へカメラが寄り、右の矢印でそのセッションを開く。
+
 ## 決まり
+
+- アイコンはアプリの Hugeicons（`app/src/main/res/drawable/ic_huge_*.xml`）を `scripts/icons.mjs` が SVG にしたもの（`src/icons.generated.ts`。手で直さない）。足すときは `NAMES` に名前を足す
 
 - `src/office-state.ts` はアプリの `AgentOffice.kt`（`officeAgents`・`DeskTracker`・`setAgents` に渡す中身）と `AgentLayout.kt`（`ordered`・`visible`・`withVisibility`）と同じ決まり。どちらかを変えたら両方を直す
 - 見た目と動きは `office.js` を直す（アプリと Web の両方に効く）

@@ -16,9 +16,9 @@
     "navigation"
   ],
   "controlUi": {
-    "entry": "dist/control-ui/6f586affc366a79478456d63b797c1bd4afa9f654eda0521f4965760bdca4603/index.js",
+    "entry": "dist/control-ui/11088d4a01a190a5a7c5e3c6f511772f2621ee5f515756d77df9dfb7b6b0228b/index.js",
     "styles": [
-      "dist/control-ui/6f586affc366a79478456d63b797c1bd4afa9f654eda0521f4965760bdca4603/index.css"
+      "dist/control-ui/11088d4a01a190a5a7c5e3c6f511772f2621ee5f515756d77df9dfb7b6b0228b/index.css"
     ]
   },
   "contracts": {

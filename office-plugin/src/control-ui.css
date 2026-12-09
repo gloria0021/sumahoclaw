@@ -19,23 +19,169 @@
 }
 
 /* キャラクターを選ぶ入口とパネル。色は Control UI の変数に合わせる */
+.claws-office__icon {
+  display: inline-flex;
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+.claws-office__icon svg {
+  width: 100%;
+  height: 100%;
+}
 .claws-office__open {
   position: absolute;
   top: 16px;
   right: 16px;
-  padding: 8px 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
   border: 1px solid var(--border);
   border-radius: 999px;
   color: var(--text);
   background: color-mix(in srgb, var(--bg) 85%, transparent);
   backdrop-filter: blur(12px);
-  font: inherit;
   cursor: pointer;
 }
 .claws-office__open:disabled {
   opacity: 0.6;
   cursor: default;
 }
+
+/* アクティビティの窓（右上、設定のボタンの下）。オフィスを隠しすぎないよう、幅と高さを抑えて中だけをスクロールする */
+.claws-office__activity {
+  position: absolute;
+  top: 64px;
+  right: 16px;
+  width: min(320px, calc(100% - 32px));
+  max-height: min(45%, 420px);
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--bg) 85%, transparent);
+  backdrop-filter: blur(12px) saturate(1.2);
+  overflow: hidden;
+}
+.claws-office__activity-title {
+  margin: 0;
+  padding: 10px 14px 6px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  opacity: 0.75;
+}
+.claws-office__activity-list {
+  margin: 0;
+  padding: 0 4px 6px;
+  list-style: none;
+  overflow-y: auto;
+}
+.claws-office__activity-empty {
+  padding: 8px 10px 10px;
+  font-size: 0.8rem;
+  opacity: 0.7;
+}
+.claws-office__activity-item {
+  display: flex;
+  align-items: stretch;
+  border-radius: 10px;
+}
+.claws-office__activity-item.is-focused {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.claws-office__activity-focus {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px;
+  border: 0;
+  border-radius: 10px;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.claws-office__activity-focus:hover,
+.claws-office__activity-open:hover {
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+}
+.claws-office__activity-face {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+}
+.claws-office__activity-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.claws-office__activity-meta {
+  display: flex;
+  gap: 6px;
+  font-size: 0.75rem;
+  opacity: 0.75;
+}
+.claws-office__activity-name {
+  font-weight: 600;
+}
+.claws-office__activity-what {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  font-size: 0.8rem;
+}
+.claws-office__activity-what .claws-office__icon {
+  width: 14px;
+  height: 14px;
+  opacity: 0.8;
+}
+.claws-office__activity-title-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.claws-office__activity-state {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+}
+.claws-office__activity-item[data-state="running"] .claws-office__activity-state {
+  color: var(--accent-foreground, #fff);
+  background: var(--accent);
+}
+.claws-office__activity-item[data-state="failed"] .claws-office__activity-state {
+  color: var(--danger, #c0392b);
+  background: color-mix(in srgb, var(--danger, #c0392b) 14%, transparent);
+}
+.claws-office__activity-item[data-state="recent"] .claws-office__activity-state {
+  opacity: 0.7;
+}
+.claws-office__activity-open {
+  flex: none;
+  width: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 10px;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+  opacity: 0.7;
+}
+
 .claws-office__picker {
   position: absolute;
   top: 16px;
@@ -62,14 +208,17 @@
   font-size: 1rem;
 }
 .claws-office__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: 32px;
   height: 32px;
+  padding: 0;
   border: 0;
   border-radius: 999px;
   color: inherit;
   background: transparent;
   font: inherit;
-  font-size: 1.25rem;
   cursor: pointer;
 }
 .claws-office__note {
@@ -131,8 +280,12 @@
 }
 .claws-office__move {
   flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: 32px;
   height: 32px;
+  padding: 0;
   border: 1px solid var(--border);
   border-radius: 999px;
   color: inherit;

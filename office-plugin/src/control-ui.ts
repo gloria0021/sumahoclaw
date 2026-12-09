@@ -10,6 +10,8 @@ import {
 } from "openclaw/plugin-sdk/control-ui";
 import { createFeatureClient, type FeatureClientContract } from "openclaw/plugin-sdk/feature-contract";
 import type { contract } from "./contract.js";
+import { ActivityLog, type ActivityEntry } from "./activity.js";
+import { ICONS, type IconName } from "./icons.generated.js";
 import { DeskTracker, moved, officeAgents, officePayload, orderedAgents, teamAgents, visibleAgents, withVisibility, type Layout } from "./office-state.js";
 import "./control-ui.css";
 
@@ -32,6 +34,8 @@ const browserContract = {
 type Messages = {
   label: string; members: string; close: string; character: string; saveFailed: string; shared: string;
   show: string; up: string; down: string; chooseCharacter: string; full: string;
+  activity: string; running: string; done: string; failed: string; recent: string; session: string; job: string;
+  openSession: string; focusAgent: string; activityEmpty: string;
 };
 const MESSAGES: Record<string, Messages> = {
   ja: {
@@ -46,6 +50,16 @@ const MESSAGES: Record<string, Messages> = {
     down: "{name} を下へ",
     chooseCharacter: "{name} のキャラクターを選ぶ",
     full: "出せるのは 4 体までです。",
+    activity: "アクティビティ",
+    running: "動作中",
+    done: "終了",
+    failed: "失敗",
+    recent: "更新",
+    session: "会話",
+    job: "ジョブ",
+    openSession: "{title} を開く",
+    focusAgent: "{name} に寄る",
+    activityEmpty: "まだ動きはありません。",
   },
   en: {
     label: "Office",
@@ -59,6 +73,16 @@ const MESSAGES: Record<string, Messages> = {
     down: "Move {name} down",
     chooseCharacter: "Choose a character for {name}",
     full: "Up to 4 agents can be shown.",
+    activity: "Activity",
+    running: "Running",
+    done: "Done",
+    failed: "Failed",
+    recent: "Updated",
+    session: "Chat",
+    job: "Job",
+    openSession: "Open {title}",
+    focusAgent: "Zoom to {name}",
+    activityEmpty: "No activity yet.",
   },
 };
 const t = (host: ControlUiHost, key: keyof Messages, params?: Record<string, string>) =>
@@ -73,6 +97,7 @@ type Office = {
   setPaused(paused: boolean): void;
   setReducedMotion(reduced: boolean): void;
   portraits(size?: number): string[];
+  focus(agentId: string): void;
 };
 type OfficeModule = { office: Office; preview: { defaultPreset(id: string): number } };
 
@@ -82,6 +107,14 @@ function isDark(): boolean {
   const dark = /\bdark\b/.test(scheme), light = /\blight\b/.test(scheme);
   if (dark !== light) return dark;
   return matchMedia("(prefers-color-scheme: dark)").matches;
+}
+
+/** Hugeicons（アプリと同じ絵）を入れた要素。色は文字の色に従う。 */
+function icon(name: IconName): HTMLSpanElement {
+  const span = document.createElement("span");
+  span.className = "claws-office__icon";
+  span.innerHTML = ICONS[name];
+  return span;
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string): HTMLElementTagNameMap[K] {
@@ -96,10 +129,19 @@ const mount: ControlUiView = (container, context) => {
   const feature = createFeatureClient<typeof contract>(browserContract, host);
   const root = el("div", "claws-office");
   const stage = el("div", "claws-office__stage");
-  const open = el("button", "claws-office__open", t(host, "members"));
+  // 右上: 設定（メンバー）のボタンと、その下にアクティビティの窓
+  const open = el("button", "claws-office__open");
   open.type = "button";
   open.setAttribute("aria-haspopup", "dialog");
-  root.append(stage, open);
+  open.setAttribute("aria-label", t(host, "members"));
+  open.append(icon("settings"));
+  const activity = el("section", "claws-office__activity");
+  activity.setAttribute("aria-label", t(host, "activity"));
+  const activityTitle = el("h2", "claws-office__activity-title", t(host, "activity"));
+  const activityList = el("ol", "claws-office__activity-list");
+  activityList.setAttribute("aria-live", "polite");
+  activity.append(activityTitle, activityList);
+  root.append(stage, activity, open);
   container.append(root);
 
   let module: OfficeModule | null = null;
@@ -109,6 +151,65 @@ const mount: ControlUiView = (container, context) => {
   let layout: Layout | null = null;
   let expiry: ReturnType<typeof setTimeout> | undefined;
   const tracker = new DeskTracker();
+  const activityLog = new ActivityLog();
+  let entries: readonly ActivityEntry[] = [];
+  let activityPortraits: string[] | null = null;
+  let activitySignature = "";
+  const timeFormat = new Intl.DateTimeFormat(host.locale, { hour: "2-digit", minute: "2-digit" });
+
+  // アクティビティの行: 押すとその人へカメラが寄り、右の矢印でそのセッションを開く。オフィスで寄っている人の行は強調する
+  const renderActivity = () => {
+    const team = teamAgents(host.agents.rows);
+    const names = new Map(team.map((a) => [a.id, a.name?.trim() || a.id]));
+    const focused = stage.dataset.focus;
+    // 中身が変わったときだけ描き直す（一覧の知らせは頻繁に来るので、ホバー・スクロール・フォーカスを崩さない）
+    const signature = JSON.stringify([entries, focused, [...names], avatars, !!activityPortraits]);
+    if (signature === activitySignature) return;
+    activitySignature = signature;
+    const focusKey = (document.activeElement as HTMLElement | null)?.dataset?.activityKey;
+    activityList.replaceChildren();
+    if (!entries.length) {
+      activityList.append(el("li", "claws-office__activity-empty", t(host, "activityEmpty")));
+      return;
+    }
+    for (const entry of entries) {
+      const name = names.get(entry.agentId) ?? entry.agentId;
+      const title = entry.title || t(host, entry.kind);
+      const item = el("li", "claws-office__activity-item");
+      item.dataset.state = entry.state;
+      item.classList.toggle("is-focused", focused === entry.agentId);
+      const focus = el("button", "claws-office__activity-focus");
+      focus.type = "button";
+      focus.setAttribute("aria-label", t(host, "focusAgent", { name }));
+      if (activityPortraits && module) {
+        const face = el("img", "claws-office__activity-face");
+        face.src = activityPortraits[avatars[entry.agentId] ?? module.preview.defaultPreset(entry.agentId)] ?? "";
+        face.alt = "";
+        focus.append(face);
+      }
+      const text = el("span", "claws-office__activity-text");
+      const meta = el("span", "claws-office__activity-meta");
+      meta.append(el("span", "claws-office__activity-name", name), el("time", undefined, timeFormat.format(entry.at)));
+      const what = el("span", "claws-office__activity-what");
+      what.append(icon(entry.kind === "job" ? "automation" : "ai_chat"), el("span", "claws-office__activity-title-text", title));
+      text.append(meta, what);
+      focus.append(text, el("span", "claws-office__activity-state", t(host, entry.state)));
+      focus.dataset.activityKey = `focus:${entry.id}`;
+      focus.onclick = () => office?.focus(entry.agentId);
+      const go = el("button", "claws-office__activity-open");
+      go.type = "button";
+      go.setAttribute("aria-label", t(host, "openSession", { title }));
+      go.append(icon("chevron_right"));
+      go.dataset.activityKey = `open:${entry.id}`;
+      go.onclick = () => host.sessions.open({ sessionKey: entry.sessionKey, agentId: entry.agentId });
+      item.append(focus, go);
+      activityList.append(item);
+    }
+    if (focusKey) activityList.querySelector<HTMLElement>(`[data-activity-key="${CSS.escape(focusKey)}"]`)?.focus();
+  };
+  // オフィスで人を押して寄ったら（office.js が枠に data-focus を付ける）、その人の行を強調する
+  const focusObserver = new MutationObserver(renderActivity);
+  focusObserver.observe(stage, { attributes: true, attributeFilter: ["data-focus"] });
 
   // 状態を作って流し込む。デスクに残る時間が切れる人がいれば、その時刻に数え直す
   const push = () => {
@@ -119,6 +220,8 @@ const mount: ControlUiView = (container, context) => {
     const now = performance.now();
     tracker.observe(agents, now);
     office.setAgents(officePayload(agents, tracker, now, avatars));
+    entries = activityLog.observe(sessions, new Set(agents.map((a) => a.id)), Date.now());
+    renderActivity();
     clearTimeout(expiry);
     const next = tracker.nextExpiry(now);
     if (next !== null) expiry = setTimeout(push, next - now + 1);
@@ -180,7 +283,8 @@ const mount: ControlUiView = (container, context) => {
     panel.setAttribute("aria-label", t(host, "members"));
     const header = el("div", "claws-office__picker-header");
     const title = el("h2", undefined, t(host, "members"));
-    const close = el("button", "claws-office__close", "×");
+    const close = el("button", "claws-office__close");
+    close.append(icon("close"));
     close.type = "button";
     close.setAttribute("aria-label", t(host, "close"));
     header.append(title, close);
@@ -229,8 +333,10 @@ const mount: ControlUiView = (container, context) => {
       picker?.refresh();
     };
 
-    const button = (className: string, text: string, label: string, focusKey: string) => {
-      const b = el("button", className, text);
+    const button = (className: string, content: string | IconName | null, label: string, focusKey: string, asIcon = false) => {
+      const b = el("button", className);
+      if (content && asIcon) b.append(icon(content as IconName));
+      else if (content) b.textContent = content;
       b.type = "button";
       b.setAttribute("aria-label", label);
       b.dataset.focusKey = focusKey;
@@ -264,10 +370,10 @@ const mount: ControlUiView = (container, context) => {
         };
 
         const label = el("span", "claws-office__name", name);
-        const up = button("claws-office__move", "↑", t(host, "up", { name }), `up:${agent.id}`);
+        const up = button("claws-office__move", "arrow_up", t(host, "up", { name }), `up:${agent.id}`, true);
         up.disabled = index === 0;
         up.onclick = () => void saveLayout(moved(layout, agent.id, -1, agents));
-        const down = button("claws-office__move", "↓", t(host, "down", { name }), `down:${agent.id}`);
+        const down = button("claws-office__move", "arrow_down", t(host, "down", { name }), `down:${agent.id}`, true);
         down.disabled = index === ordered.length - 1;
         down.onclick = () => void saveLayout(moved(layout, agent.id, 1, agents));
 
@@ -345,6 +451,9 @@ const mount: ControlUiView = (container, context) => {
       applyMotion();
       office.setPaused(!presented);
       open.disabled = false;
+      // 見本の絵は 1 回だけ描き、アクティビティとメンバーの両方で使う
+      portraits = loaded.office.portraits(96);
+      activityPortraits = portraits;
       push();
     },
     (error: unknown) => {
@@ -361,6 +470,7 @@ const mount: ControlUiView = (container, context) => {
     dispose() {
       clearTimeout(expiry);
       picker?.close();
+      focusObserver.disconnect();
       stopAvatars();
       stopLayout();
       sessionQuery.dispose();

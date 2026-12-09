@@ -5,10 +5,11 @@
   "private": true,
   "description": "SumahoClaw のバーチャルオフィスを OpenClaw の Control UI に出すプラグイン",
   "scripts": {
-    "build": "tsc -p tsconfig.json && openclaw plugins build",
+    "build": "node scripts/icons.mjs && tsc -p tsconfig.json && openclaw plugins build",
     "check": "tsc -p tsconfig.ui.json",
     "test": "node --test test/*.test.ts",
-    "validate": "openclaw plugins validate --json"
+    "validate": "openclaw plugins validate --json",
+    "icons": "node scripts/icons.mjs"
   },
   "files": [
     "dist",

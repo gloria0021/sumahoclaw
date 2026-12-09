@@ -167,40 +167,19 @@ const mount: ControlUiView = (container, context) => {
   let activitySignature = "";
   let peopleSignature = "";
   let members: readonly { id: string; name: string; description: string; running: boolean }[] = [];
-  /** エージェントの 2D のアバター（Gateway の identity.avatarUrl。数百 KB の data URL なので、描き直しの判定には長さだけを使う）。 */
-  let photos = new Map<string, string>();
-  // Control UI の一覧の avatarUrl は認証の要る住所（/avatar/<id>）で、そのままでは img で読めない。
-  // そこで Gateway の agents.list を一度だけ呼び、画像そのもの（data URL）を受け取る。顔ぶれが変わったら取り直す
-  let photoIds = "";
-  const loadPhotos = (ids: readonly string[]) => {
-    const key = [...ids].sort().join(",");
-    if (key === photoIds) return;
-    photoIds = key;
-    host.request<{ agents?: { id: string; identity?: { avatarUrl?: string } }[] }>("agents.list", {}).then(
-      (result) => {
-        if (context.signal.aborted) return;
-        photos = new Map((result.agents ?? []).flatMap((a) => {
-          const url = a.identity?.avatarUrl;
-          return url && url.startsWith("data:image/") ? [[a.id, url] as [string, string]] : [];
-        }));
-        renderPeople();
-      },
-      () => {
-        // 読めなければ 2D の顔は出さない（次に顔ぶれが変わったら取り直す）
-        photoIds = "";
-      },
-    );
-  };
+  /** 右の列の 2D のアバター（Control UI の部品。認証付きで画像を読むのは Control UI に任せる）。描き直すたびに外して付け直す。 */
+  const photoHandles: { dispose(): void }[] = [];
   const timeFormat = new Intl.DateTimeFormat(host.locale, { hour: "2-digit", minute: "2-digit" });
 
   // 右の列: オフィスにいる人のキャラクターと、エージェントの説明（Gateway の設定 agents.entries.<id>.description）。
   // 押すとその人へカメラが寄り、寄っている人を強調する。動いている人は顔の角に印
   const renderPeople = () => {
     const focused = stage.dataset.focus;
-    const signature = JSON.stringify([members, focused, avatars, !!activityPortraits, [...photos].map(([id, url]) => [id, url.length])]);
+    const signature = JSON.stringify([members, focused, avatars, !!activityPortraits]);
     if (signature === peopleSignature) return;
     peopleSignature = signature;
     const focusKey = (document.activeElement as HTMLElement | null)?.dataset?.personKey;
+    photoHandles.splice(0).forEach((h) => h.dispose());
     people.replaceChildren();
     for (const m of members) {
       const item = el("li", "claws-office__person");
@@ -212,12 +191,13 @@ const mount: ControlUiView = (container, context) => {
       b.setAttribute("aria-label", t(host, "focusAgent", { name: m.name }));
       // 2D のアバターとオフィスのキャラクターを並べ、どれだけ似せられているかが見えるようにする（マスター指定 2026-12-09）
       const faces = el("span", "claws-office__person-faces");
-      const photo = photos.get(m.id);
-      if (photo) {
-        const image = el("img", "claws-office__person-photo");
-        image.src = photo;
-        image.alt = "";
-        faces.append(image);
+      const photo = el("span", "claws-office__person-photo");
+      photo.setAttribute("aria-hidden", "true");
+      faces.append(photo);
+      try {
+        photoHandles.push(host.components.mountAgentAvatar(photo, { agentId: m.id, label: m.name }));
+      } catch {
+        photo.remove();
       }
       const faceBox = el("span", "claws-office__person-face-box");
       if (activityPortraits && module) {
@@ -304,7 +284,6 @@ const mount: ControlUiView = (container, context) => {
     entries = activityLog.observe(sessions, new Set(agents.map((a) => a.id)), Date.now());
     const team = teamAgents(host.agents.rows);
     const descriptions = new Map(team.map((a) => [a.id, (a as { description?: string }).description?.trim() ?? ""]));
-    loadPhotos(team.map((a) => a.id));
     members = agents.map((a) => ({ id: a.id, name: a.name, description: descriptions.get(a.id) ?? "", running: a.running }));
     renderActivity();
     renderPeople();
@@ -557,6 +536,7 @@ const mount: ControlUiView = (container, context) => {
       clearTimeout(expiry);
       picker?.close();
       focusObserver.disconnect();
+      photoHandles.splice(0).forEach((h) => h.dispose());
       stopAvatars();
       stopLayout();
       sessionQuery.dispose();

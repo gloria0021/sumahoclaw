@@ -189,8 +189,8 @@ const mount: ControlUiView = (container, context) => {
       b.type = "button";
       b.dataset.personKey = m.id;
       b.setAttribute("aria-label", t(host, "focusAgent", { name: m.name }));
-      // 2D のアバターとオフィスのキャラクターを並べ、どれだけ似せられているかが見えるようにする（マスター指定 2026-12-09）
-      const faces = el("span", "claws-office__person-faces");
+      // 2D のアバターを枠いっぱいに敷いて右へ溶かし、溶けた所にオフィスのキャラクターを置く。どれだけ似せられているかが見える（マスター指定 2026-12-09）
+      const faces = el("span", "claws-office__person-visual");
       const photo = el("span", "claws-office__person-photo");
       photo.setAttribute("aria-hidden", "true");
       faces.append(photo);

@@ -353,14 +353,16 @@
   width: 100%;
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: stretch;
   gap: 4px;
-  padding: 10px 8px;
+  padding: 0 0 10px;
   border: 1px solid var(--border);
   border-radius: 12px;
+  overflow: hidden;
   color: inherit;
   background: transparent;
   font: inherit;
+  text-align: left;
   cursor: pointer;
 }
 .claws-office__person-button:hover {
@@ -370,42 +372,46 @@
   border-color: var(--accent);
   background: color-mix(in srgb, var(--accent) 14%, transparent);
 }
-.claws-office__person-faces {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
+/* 上: 2D のアバターを枠いっぱいに敷き、右へいくほど溶かす。溶けた右下にオフィスのキャラクター */
+.claws-office__person-visual {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
 }
 .claws-office__person-photo {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 48px;
-  height: 48px;
+  position: absolute;
+  inset: 0;
+  display: block;
   overflow: hidden;
-  border-radius: 999px;
-  --avatar-size: 48px;
+  -webkit-mask-image: linear-gradient(to right, #000 35%, transparent 90%);
+  mask-image: linear-gradient(to right, #000 35%, transparent 90%);
 }
-.claws-office__person-photo > * {
-  width: 100%;
-  height: 100%;
+.claws-office__person-photo *,
+.claws-office__person-photo img {
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none !important;
+  border-radius: 0 !important;
 }
 .claws-office__person-photo img {
-  width: 100%;
-  height: 100%;
   object-fit: cover;
+  object-position: center top;
 }
 .claws-office__person-face-box {
-  position: relative;
-  width: 52px;
-  height: 52px;
+  position: absolute;
+  right: 2px;
+  bottom: 0;
+  width: 46%;
+  aspect-ratio: 1;
 }
 .claws-office__person-face {
   width: 100%;
   height: 100%;
   object-fit: contain;
+  filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.25));
 }
-/* 動いている人は顔の右上に印 */
+/* 動いている人はキャラクターの右上に印 */
 .claws-office__person.is-running .claws-office__person-face-box::after {
   content: "";
   position: absolute;
@@ -419,6 +425,7 @@
 }
 .claws-office__person-name {
   max-width: 100%;
+  padding: 0 10px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -430,8 +437,8 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 4;
   overflow: hidden;
+  padding: 0 10px;
   font-size: 0.72rem;
   line-height: 1.35;
-  text-align: center;
   opacity: 0.75;
 }

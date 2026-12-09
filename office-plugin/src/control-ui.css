@@ -89,9 +89,70 @@
   flex: 1;
   overflow-y: auto;
 }
-.claws-office__agent h3 {
-  margin: 12px 0 8px;
-  font-size: 0.875rem;
+.claws-office__agent {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+.claws-office__agent-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.claws-office__agent.is-hidden .claws-office__face,
+.claws-office__agent.is-hidden .claws-office__name {
+  opacity: 0.6;
+}
+.claws-office__face {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+  cursor: pointer;
+}
+.claws-office__face[aria-expanded="true"] {
+  border-color: var(--accent);
+}
+.claws-office__face img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.claws-office__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.claws-office__move {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+.claws-office__move:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.claws-office__toggle {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.claws-office__agent .claws-office__grid {
+  margin-top: 8px;
 }
 .claws-office__grid {
   display: grid;

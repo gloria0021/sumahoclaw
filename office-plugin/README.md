@@ -24,9 +24,9 @@ openclaw plugins install "$PWD" --force   # Gateway に写して入れる（入�
 2. Control UI で「オフィス」が開き、動いているエージェントがデスクにいるか
 3. 壊れていたら `src/control-ui.ts` を新しい API に合わせ、`package.json` の `openclaw.compat` と `build.openclawVersion` を確かめた版にする
 
-## キャラクターの共有
+## キャラクターと並びの共有
 
-選んだキャラクターは Gateway に保存し（`src/index.ts`、keyed store の namespace `avatars`）、SumahoClaw のアプリと共有する。アプリは `plugins.sessionAction`（pluginId `claws-office`）で `avatars.get`・`avatars.set`・`avatars.seed` を呼び、プラグインが無ければ端末だけで動く。
+ページ右上の「メンバー」で、出すエージェント（4 体まで）・並び・キャラクターを変える。どれも Gateway に保存し（`src/index.ts`、keyed store の namespace `avatars`・`layout`）、SumahoClaw のアプリと共有する（アプリのサイドパネルのタブにも効く）。アプリは `plugins.sessionAction`（pluginId `claws-office`）で `avatars.*`・`layout.*`（get / set / seed）を呼び、プラグインが無ければ端末だけで動く。
 
 ```bash
 openclaw gateway call plugins.sessionAction --params '{"pluginId":"claws-office","actionId":"avatars.get","payload":{}}' --json
@@ -34,5 +34,5 @@ openclaw gateway call plugins.sessionAction --params '{"pluginId":"claws-office"
 
 ## 決まり
 
-- `src/office-state.ts` はアプリの `AgentOffice.kt`（`officeAgents`・`DeskTracker`・`setAgents` に渡す中身）と同じ決まり。どちらかを変えたら両方を直す
+- `src/office-state.ts` はアプリの `AgentOffice.kt`（`officeAgents`・`DeskTracker`・`setAgents` に渡す中身）と `AgentLayout.kt`（`ordered`・`visible`・`withVisibility`）と同じ決まり。どちらかを変えたら両方を直す
 - 見た目と動きは `office.js` を直す（アプリと Web の両方に効く）

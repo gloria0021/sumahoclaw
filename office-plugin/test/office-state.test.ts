@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { DESK_LINGER_MS, DeskTracker, officeAgents, officePayload } from "../src/office-state.ts";
+import { DESK_LINGER_MS, DeskTracker, moved, officeAgents, officePayload, orderedAgents, teamAgents, visibleAgents, withVisibility } from "../src/office-state.ts";
 
 const agents = [{ id: "oracle", name: "Kino" }, { id: "architect", name: "Moonshot" }, { id: "codeholder" }, { id: "blue", name: "Nimble" }, { id: "extra" }];
 
@@ -55,4 +55,32 @@ test("保存したキャラクターだけを preset で渡し、選んでいな
   const out = officePayload(a, tracker, 0, { oracle: 3 });
   assert.equal(out[0].preset, 3);
   assert.equal("preset" in out[1], false);
+});
+
+const five = [{ id: "a" }, { id: "b" }, { id: "c" }, { id: "d" }, { id: "e" }];
+const ids = (list: { id: string }[]) => list.map((a) => a.id);
+
+test("並び: order に無いものは Gateway の並びで後ろに付き、隠したものを除いて 4 体まで", () => {
+  assert.deepEqual(ids(orderedAgents(five, { order: ["e", "c"], hidden: [] })), ["e", "c", "a", "b", "d"]);
+  assert.deepEqual(ids(visibleAgents(five, null)), ["a", "b", "c", "d"]);
+  assert.deepEqual(ids(visibleAgents(five, { order: ["e"], hidden: ["b"] })), ["e", "a", "c", "d"]);
+  assert.deepEqual(ids(visibleAgents(five, { order: [], hidden: ["a", "b", "c", "d", "e"] })), ["a", "b", "c", "d"]);
+});
+
+test("出す・出さない: 1 体隠しても上限で隠れていた子は出てこず、0 体・5 体目は受け付けない", () => {
+  const hid = withVisibility(null, "b", false, five)!;
+  assert.deepEqual(ids(visibleAgents(five, hid)), ["a", "c", "d"]);
+  assert.deepEqual(ids(visibleAgents(five, withVisibility(hid, "e", true, five))), ["a", "c", "d", "e"]);
+  assert.equal(withVisibility(null, "e", true, five), null);
+  assert.equal(withVisibility({ order: [], hidden: ["b", "c", "d", "e"] }, "a", false, five), null);
+});
+
+test("上下の移動は隠したものも含めた並びで入れ替える", () => {
+  const m = moved({ order: [], hidden: ["e"] }, "c", -1, five);
+  assert.deepEqual(m, { order: ["a", "c", "b", "d", "e"], hidden: ["e"] });
+  assert.deepEqual(moved(null, "a", -1, five).order, ["a", "b", "c", "d", "e"]);
+});
+
+test("システムのエージェントはチームに入れない", () => {
+  assert.deepEqual(ids(teamAgents([{ id: "oracle" }, { id: "openclaw", kind: "system" }, { id: "x", kind: "agent" }])), ["oracle", "x"]);
 });

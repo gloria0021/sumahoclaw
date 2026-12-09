@@ -24,7 +24,14 @@ export type SessionLike = {
 export type AgentLike = {
   readonly id: string;
   readonly name?: string;
+  /** Control UI だけが持つ、Gateway が自分で使うエージェント（OpenClaw に質問 など）は "system"。 */
+  readonly kind?: string;
 };
+
+/** チームのエージェント（Control UI の一覧から、システムのエージェントを除く。アプリの agents.list と同じ顔ぶれ）。 */
+export function teamAgents<A extends AgentLike>(agents: readonly A[]): A[] {
+  return agents.filter((a) => a.kind !== "system");
+}
 
 export type OfficeAgent = {
   id: string;
@@ -53,6 +60,47 @@ export type OfficePayload = {
   session: boolean;
   job: boolean;
 };
+
+/** タブとオフィスの席に出すエージェントの並び（アプリの AgentLayout と同じ形）。 */
+export type Layout = { readonly order: readonly string[]; readonly hidden: readonly string[] };
+
+/** 並びの順のすべてのエージェント。order に無いものは Gateway の並びのまま後ろに付ける（AgentLayout.ordered と同じ）。 */
+export function orderedAgents<A extends AgentLike>(agents: readonly A[], layout: Layout | null): A[] {
+  const order = layout?.order ?? [];
+  const rank = new Map(order.map((id, index) => [id, index]));
+  return agents
+    .map((agent, index) => ({ agent, key: rank.get(agent.id) ?? order.length + index }))
+    .sort((a, b) => a.key - b.key)
+    .map((x) => x.agent);
+}
+
+/** 出すエージェント（並びの先頭から最大 4 体）。すべて隠れていたら先頭から出す（AgentLayout.visible と同じ）。 */
+export function visibleAgents<A extends AgentLike>(agents: readonly A[], layout: Layout | null): A[] {
+  const ordered = orderedAgents(agents, layout);
+  const hidden = new Set(layout?.hidden ?? []);
+  const shown = ordered.filter((a) => !hidden.has(a.id));
+  return (shown.length ? shown : ordered).slice(0, SEATS);
+}
+
+/**
+ * 出す・出さないを切り替えた並び（AgentLayout.withVisibility と同じ）。切り替えたあとは「いま出ている以外はすべて隠す」形にする
+ * （1 体隠したときに、上限で隠れていた別のエージェントが代わりに出てこないように）。0 体・4 体を超える変更は null。
+ */
+export function withVisibility(layout: Layout | null, id: string, visible: boolean, agents: readonly AgentLike[]): Layout | null {
+  const shown = visibleAgents(agents, layout).map((a) => a.id);
+  const next = visible ? [...shown, id] : shown.filter((x) => x !== id);
+  if (!next.length || new Set(next).size > SEATS) return null;
+  const keep = new Set(next);
+  return { order: orderedAgents(agents, layout).map((a) => a.id), hidden: agents.map((a) => a.id).filter((x) => !keep.has(x)) };
+}
+
+/** 1 つ上・下へ動かした並び（隠しているものも含めて並びを保存する）。 */
+export function moved(layout: Layout | null, id: string, delta: -1 | 1, agents: readonly AgentLike[]): Layout {
+  const ids = orderedAgents(agents, layout).map((a) => a.id);
+  const from = ids.indexOf(id), to = from + delta;
+  if (from >= 0 && to >= 0 && to < ids.length) [ids[from], ids[to]] = [ids[to], ids[from]];
+  return { order: ids, hidden: [...(layout?.hidden ?? [])] };
+}
 
 /** 自動化の実行のセッションキー（agent:<id>:cron:...）。アプリの isAutomationSessionKey と同じ。 */
 export function isAutomationSessionKey(key: string): boolean {

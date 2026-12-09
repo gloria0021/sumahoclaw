@@ -14,6 +14,14 @@ const Preset = Type.Integer({ minimum: 0, maximum: MAX_PRESET });
 /** エージェントの id → キャラクターの番号。選んでいないエージェントは入らない（office.js の既定で決まる）。 */
 const Avatars = Type.Record(Type.String({ minLength: 1, maxLength: 128 }), Preset, { maxProperties: MAX_AGENTS });
 const AvatarsResult = Type.Object({ avatars: Avatars }, { additionalProperties: false });
+/**
+ * サイドパネルのタブとオフィスの席に出すエージェントの並び（アプリの AgentLayout と同じ形）。
+ * order に無いエージェントは Gateway の並びのまま後ろに付き、hidden を除いた先頭 4 体が出る。
+ */
+const AgentIds = Type.Array(AgentId, { maxItems: MAX_AGENTS, uniqueItems: true });
+export const Layout = Type.Object({ order: AgentIds, hidden: AgentIds }, { additionalProperties: false });
+/** まだ誰も並びを決めていなければ null。 */
+const LayoutResult = Type.Object({ layout: Type.Union([Layout, Type.Null()]) }, { additionalProperties: false });
 
 export const contract = defineFeatureContract({
   pluginId: "claws-office",
@@ -36,8 +44,27 @@ export const contract = defineFeatureContract({
       input: Type.Object({ avatars: Avatars }, { additionalProperties: false }),
       output: AvatarsResult,
     },
+    "layout.get": {
+      kind: "query",
+      description: "Read the agent lineup shown as sidebar tabs and office seats.",
+      input: Type.Object({}, { additionalProperties: false }),
+      output: LayoutResult,
+    },
+    "layout.set": {
+      kind: "action",
+      description: "Replace the agent lineup shown as sidebar tabs and office seats, or clear it with null.",
+      input: Type.Object({ layout: Type.Union([Layout, Type.Null()]) }, { additionalProperties: false }),
+      output: LayoutResult,
+    },
+    "layout.seed": {
+      kind: "action",
+      description: "Store the agent lineup only when none is saved yet; an existing lineup wins.",
+      input: Type.Object({ layout: Layout }, { additionalProperties: false }),
+      output: LayoutResult,
+    },
   },
   events: {
     avatars_changed: AvatarsResult,
+    layout_changed: LayoutResult,
   },
 });

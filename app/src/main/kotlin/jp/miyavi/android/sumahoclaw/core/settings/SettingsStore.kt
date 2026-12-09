@@ -305,11 +305,13 @@ class SettingsStore(context: Context) {
         p[OFFICE_AVATARS] = json.encodeToString(avatars)
     }
 
-    /** キャラクターの選択の置き場（[jp.miyavi.android.sumahoclaw.core.data.OfficeAvatarSync] が使う）。 */
-    val officeAvatarStore = object : jp.miyavi.android.sumahoclaw.core.data.OfficeAvatarStore {
+    /** Claws Office と共有する設定の置き場（[jp.miyavi.android.sumahoclaw.core.data.ClawsOfficeSync] が使う）。 */
+    val clawsOfficeStore = object : jp.miyavi.android.sumahoclaw.core.data.ClawsOfficeStore {
         override val avatars = office.map { it.avatars }.distinctUntilChanged()
         override suspend fun setAvatar(agentId: String, preset: Int) { setOfficeAvatar(agentId, preset) }
         override suspend fun replaceAvatars(avatars: Map<String, Int>) { replaceOfficeAvatars(avatars) }
+        override val layout get() = agentLayout
+        override suspend fun setLayout(layout: AgentLayout) { setAgentLayout(layout) }
     }
 
     suspend fun setAgentLayout(layout: AgentLayout) = store.edit { it[AGENT_LAYOUT] = json.encodeToString(layout) }

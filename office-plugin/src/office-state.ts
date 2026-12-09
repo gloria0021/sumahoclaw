@@ -45,6 +45,8 @@ export type OfficeAgent = {
 export type OfficePayload = {
   id: string;
   name: string;
+  /** キャラクターの番号。選んでいなければ入れない（office.js がエージェントの id から決める）。 */
+  preset?: number;
   working: boolean;
   busy: boolean;
   roam: boolean;
@@ -127,11 +129,20 @@ export class DeskTracker {
   }
 }
 
-/** office.setAgents に渡す中身（AgentOffice.kt の payload と同じ）。キャラクターは office.js の既定（エージェントの id から決まる）に任せる。 */
-export function officePayload(agents: readonly OfficeAgent[], tracker: DeskTracker, now: number): OfficePayload[] {
+/**
+ * office.setAgents に渡す中身（AgentOffice.kt の payload と同じ）。[avatars] は Gateway に保存したキャラクターの選択で、
+ * 選んでいないエージェントは office.js の既定（エージェントの id から決まる）に任せる。
+ */
+export function officePayload(
+  agents: readonly OfficeAgent[],
+  tracker: DeskTracker,
+  now: number,
+  avatars: Readonly<Record<string, number>> = {},
+): OfficePayload[] {
   return agents.map((a) => ({
     id: a.id,
     name: a.name,
+    ...(Number.isInteger(avatars[a.id]) ? { preset: avatars[a.id] } : {}),
     working: tracker.atDesk(a, now),
     // 動いているあいだだけ、頭の上に作業中の記号（終わって 20 秒デスクで待つあいだは出さない）
     busy: a.running,

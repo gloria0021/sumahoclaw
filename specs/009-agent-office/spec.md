@@ -257,7 +257,7 @@
   - 何をしていたかの一言の要約（モデルを使うので費用がかかる）
   - 季節の飾り・時間帯で明るさを変えること・音
   - 外から素材（家具・人の絵）を読み込むこと
-  - 配置と見た目を Gateway に保存して端末どうしで同じにすること
+  - 配置を Gateway に保存して端末どうしで同じにすること（キャラクターの見た目は、Claws Office プラグインがあるときだけ共有する。下の「Web 版」）
 
 ## 実装の状況（2026-12-05 時点。要件は変えず、まだ作っていないものを記録する）
 
@@ -272,7 +272,11 @@
 
 - **共通の本体**: 部屋・人・動きは `app/src/main/assets/office/office.js` の 1 つだけ。アプリの `index.html` は枠を渡して `window.office` を出すだけにし、プラグイン（`office-plugin/`）は同じファイルをビルドで取り込む。どちらも状態を `office.setAgents` で流し込む
 - **プラグインの形**: 裏側の仕事を持たない feature プラグイン（id `claws-office`）。`host.ui.registerPage` と `registerNavigation` で「オフィス」のページを足す。ページの住所は `/plugin?plugin=claws-office&id=office`
-- **状態**: `host.agents` の並びの先頭 4 人と、`host.sessions.observe` のセッション一覧から、アプリと同じ決まり（会話・ジョブの稼働、未読、動き終わって 20 秒デスクに残る）で作る（`office-plugin/src/office-state.ts`。`AgentOffice.kt` と同じ決まりなので、変えるときは両方を直す）。キャラクターは `office.js` の既定（エージェントの id から決まる）
+- **状態**: `host.agents` の並びの先頭 4 人と、`host.sessions.observe` のセッション一覧から、アプリと同じ決まり（会話・ジョブの稼働、未読、動き終わって 20 秒デスクに残る）で作る（`office-plugin/src/office-state.ts`。`AgentOffice.kt` と同じ決まりなので、変えるときは両方を直す）。状態そのものは Gateway の値なので端末どうしでそろうが、未読のときにどこで過ごすか・歩いている位置などの細かい動きは画面ごとに決まる
+- **キャラクターの共有**（マスター指定 2026-12-09）: 選択はプラグインが Gateway に保存する（keyed store、namespace `avatars`、エージェントの id → 番号）。操作は `avatars.get`・`avatars.set`（null で既定に戻す）・`avatars.seed`（Gateway に無いエージェントだけ入れる）で、変わると `plugin.claws-office.avatars_changed` を出す。Web 版はページの右上の「キャラクター」から選ぶ
+  - アプリ（`OfficeAvatarSync`）は、つなぐたびに `plugins.sessionAction` で読む。プラグインがあれば Gateway が正で、Gateway に無いエージェントだけ端末の選択を上げ、読んだ値を端末にも写す（つながっていないあいだも同じ姿で描く）。選んだら先に端末へ書き、Gateway へは後から送る（送れなかった選択は次につないだときに先に送る。プロセスが終わると忘れ、Gateway の値に戻る）
+  - プラグインが無い Gateway（`unknown plugin session action`）・古い Gateway（`UNKNOWN_METHOD`）では、今までどおり端末だけで動く。判定はつなぐたびにやり直すので、あとからプラグインを入れても次につないだときから共有になる
+  - これに伴い「Out of Scope」の「配置と見た目を Gateway に保存して端末どうしで同じにすること」のうち、キャラクターの見た目だけはプラグインがあるときに限って対象にした（配置は対象外のまま）
 - **見え方**: 比率は固定せず枠いっぱい（部屋の寄りは `office.js` が枠に合わせる）。昼・夜は Control UI の外観（`color-scheme`）に合わせ、OS の「アニメーションを減らす」設定（prefers-reduced-motion）で動きを止める。別のページに移って隠れているあいだは描かない
 - **OpenClaw の版**: プラグインの API は実験的な扱い。OpenClaw に触れるのは `office-plugin/src/control-ui.ts` だけにして、更新のたびにページが開くかを確かめる（`office-plugin/README.md`）
-- **まだ**: キャラクターの選択（アプリの設定は端末にだけある）、押して寄る以外の操作、アプリ側の状態の作り方を共通の JS に寄せること
+- **まだ**: 押して寄る以外の操作、アプリ側の状態の作り方を共通の JS に寄せること

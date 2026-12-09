@@ -97,6 +97,8 @@ class AppContainer(app: Application) {
     /** 会話の添付ファイルを保存した先（「開く」を出し続けるため）。 */
     val savedFiles = jp.miyavi.android.sumahoclaw.core.data.SavedFileStore(app.getSharedPreferences("saved_files", Application.MODE_PRIVATE))
     val gatewayControl = GatewayControlRepository(gateway)
+    /** バーチャルオフィスのキャラクターの選択。Gateway に Claws Office プラグインがあれば共有し、無ければ端末だけ（spec 009）。 */
+    val officeAvatars = jp.miyavi.android.sumahoclaw.core.data.OfficeAvatarSync(gateway, settings.officeAvatarStore, appScope)
     internal val approvals = jp.miyavi.android.sumahoclaw.core.data.ApprovalsRepository(gateway, appScope)
     internal val questions = jp.miyavi.android.sumahoclaw.core.data.QuestionsRepository(gateway, appScope)
 
@@ -158,6 +160,7 @@ class SumahoClawApp : Application() {
         container.notifier.start(busy = container.downloads.tasks.map { it.isNotEmpty() })
         container.push.start()
         container.shortcuts.start()
+        container.officeAvatars.start()
         // 前後の切り替え: 裏では文字ごとの流れを止め（spec 006 FR-004）、前に来たら常駐を始め直す（裏からは始められないため）
         androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
             override fun onStart(owner: androidx.lifecycle.LifecycleOwner) {

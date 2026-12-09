@@ -15,13 +15,13 @@
     "page",
     "navigation"
   ],
+  "controlUi": {
+    "entry": "dist/control-ui/ac8d7b57f567850a1067c60dae2f4cddaebcff213ee60fdadd88c82f04e66731/index.js",
+    "styles": [
+      "dist/control-ui/ac8d7b57f567850a1067c60dae2f4cddaebcff213ee60fdadd88c82f04e66731/index.css"
+    ]
+  },
   "contracts": {
     "tools": []
-  },
-  "controlUi": {
-    "entry": "dist/control-ui/9d3fdcc0526623d791c47465627385abc9bd6be27184aab61f08ce7554d56050/index.js",
-    "styles": [
-      "dist/control-ui/9d3fdcc0526623d791c47465627385abc9bd6be27184aab61f08ce7554d56050/index.css"
-    ]
   }
 }

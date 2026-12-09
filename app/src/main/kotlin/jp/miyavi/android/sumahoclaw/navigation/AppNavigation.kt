@@ -443,7 +443,7 @@ private fun MainNavigation(container: AppContainer) {
                     settings = officeSettings,
                     agents = shown,
                     onTheme = { scope.launch { container.settings.setOfficeTheme(it) } },
-                    onAvatar = { id, preset -> scope.launch { container.settings.setOfficeAvatar(id, preset) } },
+                    onAvatar = { id, preset -> scope.launch { container.officeAvatars.choose(id, preset) } },
                     onBack = { gate.run { backStack.pop() } },
                 )
             }

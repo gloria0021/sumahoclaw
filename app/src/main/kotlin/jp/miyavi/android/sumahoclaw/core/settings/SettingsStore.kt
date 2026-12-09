@@ -300,6 +300,18 @@ class SettingsStore(context: Context) {
         p[OFFICE_AVATARS] = json.encodeToString(current + (agentId to preset))
     }
 
+    /** キャラクターの選択をまるごと差し替える（Gateway と共有しているとき、Gateway の値を写す）。 */
+    suspend fun replaceOfficeAvatars(avatars: Map<String, Int>) = store.edit { p ->
+        p[OFFICE_AVATARS] = json.encodeToString(avatars)
+    }
+
+    /** キャラクターの選択の置き場（[jp.miyavi.android.sumahoclaw.core.data.OfficeAvatarSync] が使う）。 */
+    val officeAvatarStore = object : jp.miyavi.android.sumahoclaw.core.data.OfficeAvatarStore {
+        override val avatars = office.map { it.avatars }.distinctUntilChanged()
+        override suspend fun setAvatar(agentId: String, preset: Int) { setOfficeAvatar(agentId, preset) }
+        override suspend fun replaceAvatars(avatars: Map<String, Int>) { replaceOfficeAvatars(avatars) }
+    }
+
     suspend fun setAgentLayout(layout: AgentLayout) = store.edit { it[AGENT_LAYOUT] = json.encodeToString(layout) }
 
     /** ランチャーのショートカットの枠（spec 007 R7）。読めなければ空。 */

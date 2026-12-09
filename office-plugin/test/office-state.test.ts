@@ -48,3 +48,11 @@ test("動き終わってから 20 秒はデスクに残り、最初に見た更�
   tracker.observe(a, 60_000);
   assert.equal(officePayload(a, tracker, 60_000)[0].working, true);
 });
+
+test("保存したキャラクターだけを preset で渡し、選んでいないエージェントは既定に任せる", () => {
+  const tracker = new DeskTracker();
+  const a = officeAgents([{ id: "oracle" }, { id: "blue" }], []);
+  const out = officePayload(a, tracker, 0, { oracle: 3 });
+  assert.equal(out[0].preset, 3);
+  assert.equal("preset" in out[1], false);
+});

@@ -22,4 +22,14 @@ fs.writeFileSync(path.join(out, 'harness.js'), fs.readFileSync(path.join(root, '
 const list = JSON.parse(execFileSync('openclaw', ['gateway', 'call', 'agents.list', '--json'], { encoding: 'utf8', maxBuffer: 64 << 20 }));
 const agents = list.agents.map((a) => ({ id: a.id, name: a.name, description: a.description, identity: { avatarUrl: a.identity?.avatarUrl } }));
 fs.writeFileSync(path.join(out, 'data.js'), `export const AGENTS = ${JSON.stringify(agents)};\n`);
+// 行動記録の見本: 見本の日（CLAWS_PREVIEW_REPLAY_DATE、既定は 2 日前）の記録を、Gateway と同じ読み方で読む（時刻・種類・名前だけ）
+{
+  const { readTimeline, dayWindow } = await import('../src/replay-timeline.ts');
+  const d = new Date(Date.now() - 2 * 86_400_000);
+  const date = process.env.CLAWS_PREVIEW_REPLAY_DATE ?? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const { start, end } = dayWindow(date, -new Date(`${date}T07:00:00`).getTimezoneOffset());
+  const ids = ['oracle', 'blue', 'architect', 'codeholder'];
+  const dbs = Object.fromEntries(ids.map((id) => [id, path.join(process.env.HOME, '.openclaw/agents', id, 'agent/openclaw-agent.sqlite')]).filter(([, f]) => fs.existsSync(f)));
+  fs.writeFileSync(path.join(out, 'replay.json'), JSON.stringify(readTimeline(dbs, start, end)));
+}
 console.log(`preview: ${out}`);

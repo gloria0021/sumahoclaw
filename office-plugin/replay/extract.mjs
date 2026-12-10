@@ -35,7 +35,8 @@ const agents = ids.map((id) => {
   return { id, name: a?.identity?.name ?? a?.name ?? id, ...(Number.isInteger(avatars[id]) ? { preset: avatars[id] } : {}) };
 });
 
-const start = Date.parse(`${date}T00:00:00${tz}`);
+// 朝 7 時から 24 時間（マスター指定 2026-12-10。Web 版の行動記録と同じ）
+const start = Date.parse(`${date}T${String(Number(args['from-hour'] ?? 7)).padStart(2, '0')}:00:00${tz}`);
 const end = start + 86_400_000;
 const isJob = (key) => key?.split(':')[2] === 'cron';
 

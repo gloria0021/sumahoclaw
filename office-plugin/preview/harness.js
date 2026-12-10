@@ -23,6 +23,8 @@ const host = {
   redact: (t) => t,
   request: async (method, params) => {
     if (method === 'plugins.sessionAction') {
+      // 行動記録は、プレビューを作ったときに読んだ見本の日（replay.json）を返す
+      if (params.actionId === 'replay.timeline') return { ok: true, result: await (await fetch('./replay.json')).json() };
       return { ok: true, result: String(params.actionId).startsWith('layout.') ? { layout: null } : { avatars: {} } };
     }
     throw new Error(`preview: ${method}`);

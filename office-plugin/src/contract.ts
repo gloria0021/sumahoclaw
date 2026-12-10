@@ -23,6 +23,15 @@ export const Layout = Type.Object({ order: AgentIds, hidden: AgentIds }, { addit
 /** まだ誰も並びを決めていなければ null。 */
 const LayoutResult = Type.Object({ layout: Type.Union([Layout, Type.Null()]) }, { additionalProperties: false });
 
+/** 行動記録: その日（朝 7 時から 24 時間）の実行と未読。時刻と種類だけ（本文は返さない）。 */
+const Span = { agentId: AgentId, start: Type.Number(), end: Type.Number() };
+const ReplayTimeline = Type.Object({
+  start: Type.Number(),
+  end: Type.Number(),
+  runs: Type.Array(Type.Object({ ...Span, kind: Type.Union([Type.Literal("session"), Type.Literal("job")]), title: Type.String({ maxLength: 200 }) }, { additionalProperties: false })),
+  unread: Type.Array(Type.Object(Span, { additionalProperties: false })),
+}, { additionalProperties: false });
+
 export const contract = defineFeatureContract({
   pluginId: "claws-office",
   operations: {
@@ -61,6 +70,16 @@ export const contract = defineFeatureContract({
       description: "Store the agent lineup only when none is saved yet; an existing lineup wins.",
       input: Type.Object({ layout: Layout }, { additionalProperties: false }),
       output: LayoutResult,
+    },
+    "replay.timeline": {
+      kind: "query",
+      description: "Read when each agent was working and had unread replies on one day (7:00 to 7:00 local time), for the office replay.",
+      input: Type.Object({
+        date: Type.String({ pattern: "^\\d{4}-\\d{2}-\\d{2}$" }),
+        agentIds: Type.Array(AgentId, { minItems: 1, maxItems: 4, uniqueItems: true }),
+        tzOffsetMinutes: Type.Integer({ minimum: -14 * 60, maximum: 14 * 60 }),
+      }, { additionalProperties: false }),
+      output: ReplayTimeline,
     },
   },
   events: {

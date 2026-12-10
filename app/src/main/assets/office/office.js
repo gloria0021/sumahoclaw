@@ -2166,6 +2166,10 @@ export const preview = {
   setZoom(v) { zoom = v; layout(); },
   takeFps() { const n = fpsCount; fpsCount = 0; return n; },
   debug: { people, held, desks, SCREEN_DRAW, choose: chooseNext, skip(sec) { simT += sec; }, get simT() { return simT; } },
+  /** 描く細かさ（CSS の 1px あたりの画素。動画は枠の大きさに関わらず決まった画素数で描く）。null で端末に合わせる。 */
+  setPixelRatio(v) { renderer.setPixelRatio(v ?? Math.min(window.devicePixelRatio, 2)); layout(); },
+  /** いま描いている絵（動画に写すため。描いた直後の同じ処理の中で読む）。 */
+  get canvas() { return renderer.domElement; },
   /** コマ送りにする（記録からの再生と録画。office-plugin/replay）。オンのあいだは [step] で進めたときだけ描く。 */
   setManual(v) { manual = !!v; if (!manual) { lastTime = performance.now(); invalidate(); } },
   /**

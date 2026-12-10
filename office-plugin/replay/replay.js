@@ -8,58 +8,24 @@ Math.random = () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.im
 
 const { office, preview } = await import(params.get('office') ?? '../../app/src/main/assets/office/office.js');
 
-const FPS = Number(params.get('fps') ?? 30);
-/** 動画の長さ（秒）。1 日をこの長さに縮める。 */
-const SECONDS = Number(params.get('seconds') ?? 120);
-/** 短い実行も見えるよう、机にいる時間を動画の上でこれより短くしない（秒）。 */
-const MIN_DESK = Number(params.get('minDesk') ?? 0.3);
-/** 未読で起きている時間の最短（秒）。 */
-const MIN_UNREAD = Number(params.get('minUnread') ?? 0.3);
-/** キャラクターの動きの速さ（倍）。状態は 1 日を [SECONDS] 秒に縮めた速さで変わり、人はこの速さで走り回る。 */
-const SPEED = Number(params.get('speed') ?? 30);
-
+import { createReplay, REPLAY_DEFAULTS } from '../src/replay-tracks.js';
+const FPS = Number(params.get('fps') ?? REPLAY_DEFAULTS.fps);
+const SPEED = Number(params.get('speed') ?? REPLAY_DEFAULTS.speed);
 const timeline = await (await fetch(params.get('timeline') ?? './timeline.json')).json();
-const DAY = timeline.end - timeline.start;
-const toVideo = (ms) => ((ms - timeline.start) / DAY) * SECONDS;
-
-/** 区間を動画の秒にし、最短の長さを守って、重なり・接したものをまとめる。 */
-function spans(list, min) {
-  const out = [];
-  for (const x of list.map((r) => ({ ...r, s: Math.max(0, toVideo(r.start)), e: Math.min(SECONDS, toVideo(r.end)) })).sort((a, b) => a.s - b.s)) {
-    const e = Math.max(x.e, x.s + min), last = out.at(-1);
-    if (last && x.s <= last.e) { last.e = Math.max(last.e, e); last.session ||= x.kind === 'session'; last.job ||= x.kind === 'job'; }
-    else out.push({ s: x.s, e, session: x.kind === 'session', job: x.kind === 'job' });
-  }
-  return out;
-}
-const tracks = Object.fromEntries(timeline.agents.map((a) => [a.id, {
-  desk: spans(timeline.runs.filter((r) => r.agentId === a.id), MIN_DESK),
-  unread: spans(timeline.unread.filter((u) => u.agentId === a.id), MIN_UNREAD),
-}]));
-const at = (list, v) => list.find((x) => x.s <= v && v < x.e);
-
-function payload(v) {
-  return timeline.agents.map((a) => {
-    const desk = at(tracks[a.id].desk, v);
-    return {
-      id: a.id, name: a.name, ...(Number.isInteger(a.preset) ? { preset: a.preset } : {}),
-      working: !!desk, busy: !!desk, session: !!desk?.session, job: !!desk && !desk.session && desk.job,
-      roam: !desk && !!at(tracks[a.id].unread, v),
-    };
-  });
-}
+const options = Object.fromEntries(['seconds', 'minDesk', 'minUnread'].filter((k) => params.has(k)).map((k) => [k, Number(params.get(k))]));
+const replay = createReplay(timeline, options);
+const SECONDS = replay.seconds;
+const payload = (v) => replay.payloadAt(v);
 
 const stage = document.getElementById('stage');
 const clock = document.getElementById('clock');
 const two = (n) => String(n).padStart(2, '0');
-const offsetMs = (() => { const m = /([+-])(\d\d):(\d\d)/.exec(timeline.tz ?? '+09:00'); return m ? (m[1] === '-' ? -1 : 1) * (Number(m[2]) * 60 + Number(m[3])) * 60_000 : 0; })();
-const local = (ms) => new Date(ms + offsetMs);   // getUTC* で現地の時刻を読む
 const WEEK = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
 let night = null, lastKey = '';
 const BODY_CLASS = (dark) => { if (dark !== night) { night = dark; document.body.classList.toggle('light', !dark); } };
 
 function show(v) {
-  const real = local(timeline.start + (v / SECONDS) * DAY);
+  const real = replay.localAt(v);
   const hour = real.getUTCHours();
   clock.querySelector('.date').textContent = `${real.getUTCFullYear()}.${real.getUTCMonth() + 1}.${real.getUTCDate()} ${WEEK[real.getUTCDay()]}`;
   clock.querySelector('.time').textContent = `${two(hour)}:${two(real.getUTCMinutes())}`;

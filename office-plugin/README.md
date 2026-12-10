@@ -52,3 +52,13 @@ openclaw gateway call plugins.sessionAction --params '{"pluginId":"claws-office"
 
 - `src/office-state.ts` はアプリの `AgentOffice.kt`（`officeAgents`・`DeskTracker`・`setAgents` に渡す中身）と `AgentLayout.kt`（`ordered`・`visible`・`withVisibility`）と同じ決まり。どちらかを変えたら両方を直す
 - 見た目と動きは `office.js` を直す（アプリと Web の両方に効く）
+
+## 行動記録（選んだ日の動きを作り直してプレビュー・動画にする）
+
+ページ右上の時計のアイコン（「行動記録」）から開く。日付を選び、「プレビュー」でその日の朝 7 時から 24 時間を 2 分に縮めて流し、「動画にする」で 1920×1080・30fps・H.264 の MP4 を書き出す（ファイル名 `claws-office-<日付>.mp4`）。
+
+- 絵はページと同じ並び（上の帯にログ・左下にオフィス・右の列にエージェントの紹介・右上の角に日付と時計）を、画面を撮らずに描いて作る（`src/replay-player.ts`）。オフィスは見えない所に置いた枠で描き、ほかは 2D で描く。光は記録の時刻のまま（朝・昼・夕方・夜）、人は 30 倍の速さで動く。乱数は固定で、何度作っても同じ動き
+- ログは会話・ジョブの名前と「開始」「終了」だけ。中身は Gateway から返さない
+- 動画は 1 コマずつ描いて WebCodecs で H.264 にし、mp4-muxer（MIT。画面のビルドに入る）で MP4 に組み立てる。別のタブへ移っても抜けずに続く（このページを閉じる・別のページへ移ると中止）。WebCodecs は https の Control UI でだけ使える
+- 記録は Gateway の `replay.timeline`（`src/replay-timeline.ts`。worker の中で各エージェントの DB を読むだけで、書き込まない）。読む表は OpenClaw の内部の形なので、OpenClaw を更新して読めなくなったら、ここを直す。終わった日は Gateway の中に覚えておく（16 日分）
+- 手元で作るときは `replay/`（ヘッドレス Chrome と ffmpeg。上の「記録からオフィスの 1 日を再生する」）

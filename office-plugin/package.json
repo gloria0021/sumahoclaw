@@ -23,7 +23,8 @@
   "devDependencies": {
     "esbuild": "0.28.2",
     "openclaw": "2026.12.4",
-    "typescript": "7.0.2"
+    "typescript": "7.0.2",
+    "mp4-muxer": "5.2.2"
   },
   "openclaw": {
     "extensions": [

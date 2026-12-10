@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const drawables = path.resolve(here, '../../app/src/main/res/drawable');
 const out = path.resolve(here, '../src/icons.generated.ts');
-const NAMES = ['settings', 'automation', 'ai_chat', 'close', 'arrow_up', 'arrow_down', 'chevron_right'];
+const NAMES = ['settings', 'automation', 'ai_chat', 'close', 'arrow_up', 'arrow_down', 'chevron_right', 'timer', 'play', 'stop', 'download'];
 
 const attr = (tag, name) => tag.match(new RegExp(`android:${name}="([^"]*)"`))?.[1];
 const icons = {};

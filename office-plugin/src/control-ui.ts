@@ -13,6 +13,7 @@ import type { contract } from "./contract.js";
 import { ActivityLog, type LogLine } from "./activity.js";
 import { ICONS, type IconName } from "./icons.generated.js";
 import { DeskTracker, moved, officeAgents, officePayload, orderedAgents, teamAgents, visibleAgents, withVisibility, type Layout } from "./office-state.js";
+import { play, record, startReplay, type ReplayData, type ReplayPreview, type ReplaySession } from "./replay-player.js";
 import "./control-ui.css";
 
 const PLUGIN_ID = "claws-office";
@@ -28,6 +29,7 @@ const browserContract = {
     "layout.get": { kind: "query" },
     "layout.set": { kind: "action" },
     "layout.seed": { kind: "action" },
+    "replay.timeline": { kind: "query" },
   },
 } satisfies FeatureClientContract<typeof contract>;
 
@@ -37,6 +39,8 @@ type Messages = {
   activity: string; start: string; progress: string; done: string; failed: string; info: string; session: string; job: string;
   openSession: string; focusAgent: string; activityEmpty: string;
   sky: string; skyAuto: string; skyMorning: string; skyNight: string; skyNote: string;
+  replay: string; replayNote: string; replayDate: string; replayPreview: string; replayRecord: string; replayStop: string;
+  replayLoading: string; replayRecording: string; replaySaved: string; replayFailed: string; replayUnsupported: string; replayInsecure: string; replayEmpty: string;
 };
 const MESSAGES: Record<string, Messages> = {
   ja: {
@@ -67,6 +71,19 @@ const MESSAGES: Record<string, Messages> = {
     skyMorning: "朝",
     skyNight: "夜",
     skyNote: "自動は今の時刻に合わせて、朝・昼・夕方・夜と光が移り変わります。このブラウザに保存します。",
+    replay: "行動記録",
+    replayNote: "選んだ日の朝 7 時から 24 時間の動きを、記録から作り直して 2 分に縮めます。ログには会話・ジョブの名前と開始・終了だけを出し、中身は出しません。",
+    replayDate: "日付",
+    replayPreview: "プレビュー",
+    replayRecord: "動画にする",
+    replayStop: "止める",
+    replayLoading: "記録を読んでいます…",
+    replayRecording: "動画を作っています {n}%（別のタブに移っても続きます。このページは閉じないでください）",
+    replaySaved: "動画を書き出しました。",
+    replayFailed: "この日は作れません。",
+    replayUnsupported: "このブラウザでは動画を作れません。H.264 の書き出しに対応したブラウザ（Chrome・Edge など）で開いてください。",
+    replayInsecure: "動画は https でつないだ Control UI でだけ作れます（ブラウザの決まり）。プレビューはこのままでも見られます。",
+    replayEmpty: "この日は記録がありません。",
   },
   en: {
     label: "Office",
@@ -96,6 +113,19 @@ const MESSAGES: Record<string, Messages> = {
     skyMorning: "Morning",
     skyNight: "Night",
     skyNote: "Auto follows the current time, from morning through midday, evening, and night. Saved in this browser.",
+    replay: "Activity replay",
+    replayNote: "Rebuilds 24 hours from 7:00 on the chosen day from the records and compresses it into 2 minutes. The log shows only chat and job names with start and end, never their content.",
+    replayDate: "Date",
+    replayPreview: "Preview",
+    replayRecord: "Make video",
+    replayStop: "Stop",
+    replayLoading: "Reading the records…",
+    replayRecording: "Making the video {n}% (keeps going in another tab; do not close this page)",
+    replaySaved: "The video was saved.",
+    replayFailed: "This day cannot be rebuilt.",
+    replayUnsupported: "This browser cannot make the video. Open the page in a browser that can encode H.264, such as Chrome or Edge.",
+    replayInsecure: "Videos can only be made when the Control UI is opened over https (a browser rule). Preview still works here.",
+    replayEmpty: "There are no records for this day.",
   },
 };
 const t = (host: ControlUiHost, key: keyof Messages, params?: Record<string, string>) =>
@@ -106,13 +136,14 @@ type Office = {
   attach(el: HTMLElement): void;
   detach(): void;
   setAgents(agents: unknown[]): void;
-  setTheme(theme: { mode: Sky }): void;
+  setTheme(theme: { mode?: Sky; hour?: number }): boolean;
+  setInsets(insets: { top?: number }): void;
   setPaused(paused: boolean): void;
   setReducedMotion(reduced: boolean): void;
   portraits(size?: number): string[];
   focus(agentId: string): void;
 };
-type OfficeModule = { office: Office; preview: { defaultPreset(id: string): number } };
+type OfficeModule = { office: Office; preview: { defaultPreset(id: string): number } & ReplayPreview };
 
 /**
  * オフィスの光（時間帯）。自動は今の時刻で朝・昼・夕方・夜と移り変わり、朝・夜はその見た目に決める（マスター指定 2026-12-10。
@@ -166,14 +197,23 @@ const mount: ControlUiView = (container, context) => {
   activityList.addEventListener("scroll", () => {
     stickToBottom = activityList.scrollHeight - activityList.scrollTop - activityList.clientHeight < 8;
   });
+  // 行動記録（選んだ日の動きを作り直してプレビュー・動画にする）
+  const replayOpen = el("button", "claws-office__open");
+  replayOpen.type = "button";
+  replayOpen.setAttribute("aria-haspopup", "dialog");
+  replayOpen.setAttribute("aria-label", t(host, "replay"));
+  replayOpen.title = t(host, "replay");
+  replayOpen.append(icon("timer"));
+  replayOpen.disabled = true;
   const corner = el("div", "claws-office__corner");
-  corner.append(open);
+  corner.append(replayOpen, open);
   const people = el("ul", "claws-office__people");
   people.setAttribute("aria-label", t(host, "members"));
   root.append(activity, corner, stage, people);
   container.append(root);
 
   let module: OfficeModule | null = null;
+  let replaying = false;
   let office: Office | null = null;
   let sessions: readonly ControlUiSession[] = [];
   let avatars: Record<string, number> = {};
@@ -300,7 +340,8 @@ const mount: ControlUiView = (container, context) => {
     if (!agents.length) return;
     const now = performance.now();
     tracker.observe(agents, now);
-    office.setAgents(officePayload(agents, tracker, now, avatars));
+    // 行動記録を流しているあいだは、オフィスは記録の動きのまま（今の動きは流し込まない）
+    if (!replaying) office.setAgents(officePayload(agents, tracker, now, avatars));
     entries = activityLog.observe(sessions, new Set(agents.map((a) => a.id)), Date.now());
     const team = teamAgents(host.agents.rows);
     const descriptions = new Map(team.map((a) => [a.id, (a as { description?: string }).description?.trim() ?? ""]));
@@ -542,6 +583,177 @@ const mount: ControlUiView = (container, context) => {
     close.focus();
   };
   open.onclick = openPicker;
+
+  // ---- 行動記録: 日付を選んでプレビュー・動画にする
+  let replayPanel: { close(): void } | null = null;
+  const openReplay = () => {
+    if (!module || replayPanel) return;
+    picker?.close();
+    const panel = el("div", "claws-office__picker");
+    panel.setAttribute("role", "dialog");
+    panel.setAttribute("aria-label", t(host, "replay"));
+    const header = el("div", "claws-office__picker-header");
+    const close = el("button", "claws-office__close");
+    close.append(icon("close"));
+    close.type = "button";
+    close.setAttribute("aria-label", t(host, "close"));
+    header.append(el("h2", undefined, t(host, "replay")), close);
+    const note = el("p", "claws-office__note", t(host, "replayNote"));
+    const dateLabel = el("label", "claws-office__field");
+    const date = el("input", "claws-office__date");
+    date.type = "date";
+    const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const today = new Date();
+    date.max = ymd(today);
+    date.value = ymd(new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1));
+    dateLabel.append(el("span", undefined, t(host, "replayDate")), date);
+    const actions = el("div", "claws-office__actions");
+    const previewButton = el("button", "claws-office__action", t(host, "replayPreview"));
+    previewButton.type = "button";
+    const recordButton = el("button", "claws-office__action is-primary", t(host, "replayRecord"));
+    recordButton.type = "button";
+    actions.append(previewButton, recordButton);
+    const status = el("p", "claws-office__note");
+    status.setAttribute("aria-live", "polite");
+    panel.append(header, note, dateLabel, actions, status);
+    root.append(panel);
+    const busy = (on: boolean) => { previewButton.disabled = recordButton.disabled = date.disabled = on; };
+
+    /** 選んだ日の記録を読み、ページの見た目を集めて、裏の枠で流す準備をする。 */
+    const prepare = async (): Promise<ReplaySession | null> => {
+      const loaded = module!;
+      const team = visibleAgents(teamAgents(host.agents.rows), layout).slice(0, 4);
+      if (!team.length || !date.value) return null;
+      const offset = -new Date(`${date.value}T07:00:00`).getTimezoneOffset();
+      status.textContent = t(host, "replayLoading");
+      const timeline = await feature.invoke("replay.timeline", { date: date.value, agentIds: team.map((a) => a.id), tzOffsetMinutes: offset });
+      if (!timeline.runs.length) { status.textContent = t(host, "replayEmpty"); return null; }
+      const descriptions = new Map(members.map((m) => [m.id, m.description]));
+      const tz = `${offset < 0 ? "-" : "+"}${String(Math.floor(Math.abs(offset) / 60)).padStart(2, "0")}:${String(Math.abs(offset) % 60).padStart(2, "0")}`;
+      const data: ReplayData = {
+        ...timeline, tz,
+        agents: team.map((a) => ({ id: a.id, name: a.name?.trim() || a.id, description: descriptions.get(a.id) ?? "", preset: avatars[a.id] ?? loaded.preview.defaultPreset(a.id) })),
+      };
+      const css = getComputedStyle(root);
+      const v = (name: string, fallback: string) => css.getPropertyValue(name).trim() || fallback;
+      const photos = new Map<string, HTMLImageElement>();
+      for (const a of team) {
+        const img = people.querySelector<HTMLImageElement>(`[data-person-key="${CSS.escape(a.id)}"] .claws-office__person-photo img`);
+        if (img) photos.set(a.id, img);
+      }
+      const look = {
+        bg: v("--bg", getComputedStyle(document.body).backgroundColor || "#ffffff"), text: v("--text", css.color || "#1d1d22"),
+        border: v("--border", "rgba(127,127,127,.35)"), accent: v("--accent", "#4c7bd9"),
+        font: css.fontFamily || "system-ui, sans-serif", mono: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
+        portraits: portraits ?? loaded.office.portraits(96), photos,
+        labels: { start: t(host, "start"), done: t(host, "done"), session: t(host, "session"), job: t(host, "job") },
+      };
+      replaying = true;
+      clearTimeout(expiry);
+      const frame = el("div", "claws-office__replay-frame");
+      root.append(frame);
+      return startReplay(data, look, loaded.office, loaded.preview, frame, () => {
+        frame.remove();
+        replaying = false;
+        office?.attach(stage);
+        applyTheme();
+        push();
+        // 記録の位置から今の位置へは歩かせず、その場に置き直す
+        office?.setReducedMotion(true);
+        applyMotion();
+      });
+    };
+
+    /** 流しているあいだの画面（作っている絵をそのまま出す）。止めるか終われば閉じる。 */
+    const showStage = (session: ReplaySession, onStop: () => void) => {
+      const overlay = el("div", "claws-office__replay");
+      overlay.setAttribute("role", "dialog");
+      overlay.setAttribute("aria-label", t(host, "replay"));
+      const view = el("div", "claws-office__replay-view");
+      view.append(session.canvas);
+      const bar = el("div", "claws-office__replay-bar");
+      const progress = el("progress", "claws-office__replay-progress");
+      progress.max = 1;
+      progress.value = 0;
+      const stop = el("button", "claws-office__action", t(host, "replayStop"));
+      stop.type = "button";
+      stop.onclick = onStop;
+      bar.append(progress, stop);
+      overlay.append(view, bar);
+      root.append(overlay);
+      stop.focus();
+      return { progress, remove: () => overlay.remove() };
+    };
+
+    let stopCurrent: (() => void) | null = null;
+    previewButton.onclick = async () => {
+      busy(true);
+      try {
+        const session = await prepare();
+        if (!session) { busy(false); return; }
+        status.textContent = "";
+        let finish = () => {};
+        const ui = showStage(session, () => finish());
+        const cancel = play(session, (p) => { ui.progress.value = p; }, () => finish());
+        finish = () => { cancel(); ui.remove(); session.end(); stopCurrent = null; busy(false); };
+        stopCurrent = finish;
+      } catch {
+        status.textContent = t(host, "replayFailed");
+        busy(false);
+      }
+    };
+    recordButton.onclick = async () => {
+      busy(true);
+      const controller = new AbortController();
+      let session: ReplaySession | null = null;
+      let ui: { progress: HTMLProgressElement; remove(): void } | null = null;
+      try {
+        session = await prepare();
+        if (!session) { busy(false); return; }
+        ui = showStage(session, () => controller.abort());
+        stopCurrent = () => controller.abort();
+        const bar = ui.progress;
+        const blob = await record(session, (p) => {
+          bar.value = p;
+          status.textContent = t(host, "replayRecording", { n: String(Math.round(p * 100)) });
+        }, controller.signal);
+        const url = URL.createObjectURL(blob);
+        const a = el("a");
+        a.href = url;
+        a.download = `claws-office-${date.value}.mp4`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 60_000);
+        status.textContent = t(host, "replaySaved");
+      } catch (error) {
+        if (!controller.signal.aborted) status.textContent = t(host, error instanceof Error && error.message === "insecure" ? "replayInsecure" : error instanceof Error && error.message === "unsupported" ? "replayUnsupported" : "replayFailed");
+        else status.textContent = "";
+      } finally {
+        ui?.remove();
+        session?.end();
+        stopCurrent = null;
+        busy(false);
+      }
+    };
+
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.stopPropagation();
+      if (stopCurrent) stopCurrent();
+      else closeReplay();
+    };
+    const closeReplay = () => {
+      stopCurrent?.();
+      window.removeEventListener("keydown", onKey, true);
+      panel.remove();
+      replayPanel = null;
+      replayOpen.focus();
+    };
+    close.onclick = closeReplay;
+    window.addEventListener("keydown", onKey, true);
+    replayPanel = { close: closeReplay };
+    date.focus();
+  };
+  replayOpen.onclick = openReplay;
   open.disabled = true;
 
   let presented = context.presented;
@@ -556,6 +768,7 @@ const mount: ControlUiView = (container, context) => {
       applyMotion();
       office.setPaused(!presented);
       open.disabled = false;
+      replayOpen.disabled = false;
       // 見本の絵は 1 回だけ描き、アクティビティとメンバーの両方で使う
       portraits = loaded.office.portraits(96);
       activityPortraits = portraits;
@@ -575,6 +788,7 @@ const mount: ControlUiView = (container, context) => {
     dispose() {
       clearTimeout(expiry);
       picker?.close();
+      replayPanel?.close();
       focusObserver.disconnect();
       photoHandles.splice(0).forEach((h) => h.dispose());
       stopAvatars();

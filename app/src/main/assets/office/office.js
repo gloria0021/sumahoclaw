@@ -1774,13 +1774,16 @@ function setAgents(all) {
  * 'night'（[NIGHT_HOUR]）。[hour]（0〜24 の時。分は小数）を渡せばその時刻に決める（記録の再生）。前の口（dark）も受け付ける。
  * 夜らしいか（明かりが半分以上点いている）を返す。
  */
-let autoTimer = 0;
+let autoTimer = 0, autoSky = false;
+const clockHour = () => { const d = new Date(); return d.getHours() + d.getMinutes() / 60; };
+/** 自動のとき、今の時刻の光に合わせ直す（止めていたあいだに時間が経っていても、再開したその場で追いつく）。 */
+function refreshAutoSky() { if (autoSky) applySky(clockHour()); }
 function setTheme({ mode, hour, dark } = {}) {
   clearInterval(autoTimer); autoTimer = 0;
-  if (mode === 'auto' && !Number.isFinite(hour)) {
-    const now = () => { const d = new Date(); return d.getHours() + d.getMinutes() / 60; };
-    autoTimer = setInterval(() => applySky(now()), 60_000);
-    return applySky(now());
+  autoSky = mode === 'auto' && !Number.isFinite(hour);
+  if (autoSky) {
+    autoTimer = setInterval(refreshAutoSky, 60_000);
+    return applySky(clockHour());
   }
   const h = Number.isFinite(hour) ? hour : mode === 'night' || dark === true ? NIGHT_HOUR : mode === 'morning' || dark === false ? MORNING_HOUR : 12;
   return applySky(h);
@@ -2001,7 +2004,7 @@ let manual = false, manualT = 0;
 const running = () => !!hero && !paused && !manual && !document.hidden;
 function schedule() { if (!rafId && running()) rafId = requestAnimationFrame(frame); }
 function invalidate() { dirty = true; schedule(); }
-document.addEventListener('visibilitychange', () => { if (running()) { catchUp(false); schedule(); } else noteStopped(); });
+document.addEventListener('visibilitychange', () => { if (running()) { refreshAutoSky(); catchUp(false); schedule(); } else noteStopped(); });
 function frame(now) {
   rafId = 0;
   if (!running()) return;
@@ -2150,7 +2153,7 @@ export const office = {
   /** 夜らしさ（明かりが半分以上点いているか）が変わるたびに呼ぶ。 */
   onNight(fn) { onSky = fn; fn(theme.night >= 0.5); },
   setReducedMotion(v) { reduced = !!v; setAgents([...people.values()].sort((a, b) => a.slot - b.slot).map((p) => p.agent)); },
-  setPaused(v) { paused = !!v; if (running()) { catchUp(false); invalidate(); } else noteStopped(); },
+  setPaused(v) { paused = !!v; if (running()) { refreshAutoSky(); catchUp(false); invalidate(); } else noteStopped(); },
   setInsets(v) { insets = { top: 0, right: 0, bottom: 0, left: 0, ...v }; layout(); },
   // タップした人へ全体と同じ向きのまま寄り、寄り切って 4 秒で全体へ戻る。寄っているあいだのタップは次の人へ。x, y は枠の左上からの CSS px（アプリの WebView はタッチを受けないので、アプリが渡す）
   tapAt, focus: focusOn,

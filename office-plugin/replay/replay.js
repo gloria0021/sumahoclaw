@@ -12,11 +12,11 @@ const FPS = Number(params.get('fps') ?? 30);
 /** 動画の長さ（秒）。1 日をこの長さに縮める。 */
 const SECONDS = Number(params.get('seconds') ?? 120);
 /** 短い実行も見えるよう、机にいる時間を動画の上でこれより短くしない（秒）。 */
-const MIN_DESK = Number(params.get('minDesk') ?? 2.5);
+const MIN_DESK = Number(params.get('minDesk') ?? 0.3);
 /** 未読で起きている時間の最短（秒）。 */
-const MIN_UNREAD = Number(params.get('minUnread') ?? 2);
-/** 夜のテーマにする時刻（時。この時刻から朝の DAY_FROM 時まで）。 */
-const NIGHT_FROM = 18, DAY_FROM = 6;
+const MIN_UNREAD = Number(params.get('minUnread') ?? 0.3);
+/** キャラクターの動きの速さ（倍）。状態は 1 日を [SECONDS] 秒に縮めた速さで変わり、人はこの速さで走り回る。 */
+const SPEED = Number(params.get('speed') ?? 30);
 
 const timeline = await (await fetch(params.get('timeline') ?? './timeline.json')).json();
 const DAY = timeline.end - timeline.start;
@@ -56,14 +56,15 @@ const offsetMs = (() => { const m = /([+-])(\d\d):(\d\d)/.exec(timeline.tz ?? '+
 const local = (ms) => new Date(ms + offsetMs);   // getUTC* で現地の時刻を読む
 const WEEK = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
 let night = null, lastKey = '';
+const BODY_CLASS = (dark) => { if (dark !== night) { night = dark; document.body.classList.toggle('light', !dark); } };
 
 function show(v) {
   const real = local(timeline.start + (v / SECONDS) * DAY);
   const hour = real.getUTCHours();
   clock.querySelector('.date').textContent = `${real.getUTCFullYear()}.${real.getUTCMonth() + 1}.${real.getUTCDate()} ${WEEK[real.getUTCDay()]}`;
   clock.querySelector('.time').textContent = `${two(hour)}:${two(real.getUTCMinutes())}`;
-  const dark = hour >= NIGHT_FROM || hour < DAY_FROM;
-  if (dark !== night) { night = dark; office.setTheme({ dark }); document.body.classList.toggle('light', !dark); }
+  // 光は記録の時刻のまま（朝・昼・夕方・夜と移り変わる）
+  BODY_CLASS(office.setTheme({ hour: hour + real.getUTCMinutes() / 60 }));
   const p = payload(v), key = JSON.stringify(p);
   if (key !== lastKey) { lastKey = key; office.setAgents(p); }
 }
@@ -81,7 +82,7 @@ window.replay = {
   frames: Math.ceil(SECONDS * FPS), fps: FPS,
   /** 次のコマへ（i は 0 から）。録画用。 */
   frame(i) {
-    for (; frameIndex <= i; frameIndex++) { show(frameIndex / FPS); preview.step(1 / FPS); }
+    for (; frameIndex <= i; frameIndex++) { show(frameIndex / FPS); preview.step(1 / FPS, SPEED); }
     return true;
   },
 };

@@ -36,6 +36,7 @@ type Messages = {
   show: string; up: string; down: string; chooseCharacter: string; full: string;
   activity: string; start: string; progress: string; done: string; failed: string; info: string; session: string; job: string;
   openSession: string; focusAgent: string; activityEmpty: string;
+  sky: string; skyAuto: string; skyMorning: string; skyNight: string; skyNote: string;
 };
 const MESSAGES: Record<string, Messages> = {
   ja: {
@@ -61,6 +62,11 @@ const MESSAGES: Record<string, Messages> = {
     openSession: "{title} を開く",
     focusAgent: "{name} に寄る",
     activityEmpty: "まだ動きはありません。",
+    sky: "時間帯",
+    skyAuto: "自動",
+    skyMorning: "朝",
+    skyNight: "夜",
+    skyNote: "自動は今の時刻に合わせて、朝・昼・夕方・夜と光が移り変わります。このブラウザに保存します。",
   },
   en: {
     label: "Office",
@@ -85,6 +91,11 @@ const MESSAGES: Record<string, Messages> = {
     openSession: "Open {title}",
     focusAgent: "Zoom to {name}",
     activityEmpty: "No activity yet.",
+    sky: "Time of day",
+    skyAuto: "Auto",
+    skyMorning: "Morning",
+    skyNight: "Night",
+    skyNote: "Auto follows the current time, from morning through midday, evening, and night. Saved in this browser.",
   },
 };
 const t = (host: ControlUiHost, key: keyof Messages, params?: Record<string, string>) =>
@@ -95,7 +106,7 @@ type Office = {
   attach(el: HTMLElement): void;
   detach(): void;
   setAgents(agents: unknown[]): void;
-  setTheme(theme: { dark: boolean }): void;
+  setTheme(theme: { mode: Sky }): void;
   setPaused(paused: boolean): void;
   setReducedMotion(reduced: boolean): void;
   portraits(size?: number): string[];
@@ -103,12 +114,20 @@ type Office = {
 };
 type OfficeModule = { office: Office; preview: { defaultPreset(id: string): number } };
 
-/** Control UI の外観（ライト・ダーク）。color-scheme が片方だけならそれ、決まっていなければシステムの外観。 */
-function isDark(): boolean {
-  const scheme = getComputedStyle(document.documentElement).colorScheme;
-  const dark = /\bdark\b/.test(scheme), light = /\blight\b/.test(scheme);
-  if (dark !== light) return dark;
-  return matchMedia("(prefers-color-scheme: dark)").matches;
+/**
+ * オフィスの光（時間帯）。自動は今の時刻で朝・昼・夕方・夜と移り変わり、朝・夜はその見た目に決める（マスター指定 2026-12-10。
+ * 前は Control UI の外観のライト・ダークに合わせていた）。このブラウザに保存する。
+ */
+type Sky = "auto" | "morning" | "night";
+const SKIES: readonly Sky[] = ["auto", "morning", "night"];
+const SKY_KEY = "claws-office:sky";
+function savedSky(): Sky {
+  try {
+    const value = localStorage.getItem(SKY_KEY);
+    return SKIES.includes(value as Sky) ? (value as Sky) : "auto";
+  } catch {
+    return "auto";
+  }
 }
 
 /** Hugeicons（アプリと同じ絵）を入れた要素。色は文字の色に従う。 */
@@ -328,11 +347,8 @@ const mount: ControlUiView = (container, context) => {
     },
   });
 
-  const applyTheme = () => office?.setTheme({ dark: isDark() });
-  const themeObserver = new MutationObserver(applyTheme);
-  themeObserver.observe(document.documentElement, { attributes: true });
-  const darkQuery = matchMedia("(prefers-color-scheme: dark)");
-  darkQuery.addEventListener("change", applyTheme);
+  let sky = savedSky();
+  const applyTheme = () => office?.setTheme({ mode: sky });
   const motionQuery = matchMedia("(prefers-reduced-motion: reduce)");
   const applyMotion = () => office?.setReducedMotion(motionQuery.matches);
   motionQuery.addEventListener("change", applyMotion);
@@ -354,11 +370,34 @@ const mount: ControlUiView = (container, context) => {
     close.type = "button";
     close.setAttribute("aria-label", t(host, "close"));
     header.append(title, close);
+    // 時間帯（自動・朝・夜）
+    const skyTitle = el("h3", "claws-office__section", t(host, "sky"));
+    const skyRow = el("div", "claws-office__segments");
+    skyRow.setAttribute("role", "radiogroup");
+    skyRow.setAttribute("aria-label", t(host, "sky"));
+    const skyLabel = { auto: "skyAuto", morning: "skyMorning", night: "skyNight" } as const;
+    const paintSky = () => skyRow.querySelectorAll("button").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.sky === sky)));
+    for (const value of SKIES) {
+      const b = el("button", "claws-office__segment", t(host, skyLabel[value]));
+      b.type = "button";
+      b.setAttribute("role", "radio");
+      b.dataset.sky = value;
+      b.onclick = () => {
+        sky = value;
+        try { localStorage.setItem(SKY_KEY, value); } catch { /* 保存できなくても、この画面では当てる */ }
+        applyTheme();
+        paintSky();
+      };
+      skyRow.append(b);
+    }
+    paintSky();
+    const skyNote = el("p", "claws-office__note", t(host, "skyNote"));
+    const membersTitle = el("h3", "claws-office__section", t(host, "members"));
     const note = el("p", "claws-office__note", t(host, "shared"));
     const status = el("p", "claws-office__error");
     status.setAttribute("aria-live", "polite");
     const list = el("div", "claws-office__agents");
-    panel.append(header, note, status, list);
+    panel.append(header, skyTitle, skyRow, skyNote, membersTitle, note, status, list);
     root.append(panel);
 
     // 先に描き替え、保存の結果はあとから追いつく（失敗したら元に戻す）
@@ -542,8 +581,8 @@ const mount: ControlUiView = (container, context) => {
       stopLayout();
       sessionQuery.dispose();
       unsubscribe();
-      themeObserver.disconnect();
-      darkQuery.removeEventListener("change", applyTheme);
+      // 自動のときに回している時刻の見回り（1 分ごと）を止める
+      office?.setTheme({ mode: "morning" });
       motionQuery.removeEventListener("change", applyMotion);
       office?.detach();
       office = null;

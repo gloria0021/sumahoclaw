@@ -729,10 +729,10 @@
     <string name="office_avatars">头像</string>
     <string name="office_avatars_desc">为侧边栏中显示的每个智能体选择办公室角色(人物、狗、猫或独特角色)</string>
     <string name="office_avatars_empty">连接到 Gateway 后，即可为每个智能体选择角色</string>
-    <string name="office_theme">主题</string>
+    <string name="office_theme">时段</string>
     <string name="office_theme_auto">自动</string>
-    <string name="office_theme_day">白天</string>
-    <string name="office_theme_desc">自动会跟随应用外观（浅色或深色）。夜晚的办公室灯光会调暗</string>
+    <string name="office_theme_day">早晨</string>
+    <string name="office_theme_desc">“自动”会根据当前时间，让光线在早晨、中午、傍晚和夜晚之间变化。“早晨”和“夜晚”则始终保持该时段的外观</string>
     <string name="office_theme_night">夜晚</string>
     <string name="offline_agents_failed">无法加载智能体</string>
     <string name="offline_connecting">正在连接 Gateway</string>

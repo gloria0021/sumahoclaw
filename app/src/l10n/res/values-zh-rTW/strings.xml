@@ -729,10 +729,10 @@
     <string name="office_avatars">頭像</string>
     <string name="office_avatars_desc">為側邊面板中顯示的每個代理程式，選擇辦公室角色（人物、狗、貓或特別角色）</string>
     <string name="office_avatars_empty">連線到 Gateway 後，即可為每個代理選擇角色</string>
-    <string name="office_theme">主題</string>
+    <string name="office_theme">時段</string>
     <string name="office_theme_auto">自動</string>
-    <string name="office_theme_day">白天</string>
-    <string name="office_theme_desc">自動會依照應用程式的外觀（淺色或深色）切換。夜晚時，辦公室會調暗燈光</string>
+    <string name="office_theme_day">早晨</string>
+    <string name="office_theme_desc">自動會依目前時間,讓光線在早晨、中午、傍晚和夜晚之間變化。早晨和夜晚則一律維持該時段的樣貌</string>
     <string name="office_theme_night">夜晚</string>
     <string name="offline_agents_failed">無法載入代理程式</string>
     <string name="offline_connecting">正在連線至 Gateway</string>

@@ -729,10 +729,10 @@
     <string name="office_avatars">아바타</string>
     <string name="office_avatars_desc">사이드 패널에 표시된 에이전트마다 오피스 캐릭터(사람, 강아지, 고양이, 유니크)를 선택합니다</string>
     <string name="office_avatars_empty">Gateway에 연결하면 에이전트별로 캐릭터를 선택할 수 있습니다</string>
-    <string name="office_theme">테마</string>
+    <string name="office_theme">시간대</string>
     <string name="office_theme_auto">자동</string>
-    <string name="office_theme_day">낮</string>
-    <string name="office_theme_desc">자동은 앱의 외관(라이트·다크)에 맞춥니다. 밤에는 조명을 낮춘 오피스가 됩니다</string>
+    <string name="office_theme_day">아침</string>
+    <string name="office_theme_desc">자동은 현재 시각에 맞춰 아침, 낮, 저녁, 밤으로 빛이 바뀝니다. 아침과 밤은 해당 시간대의 모습을 그대로 유지합니다</string>
     <string name="office_theme_night">밤</string>
     <string name="offline_agents_failed">에이전트를 불러오지 못했습니다</string>
     <string name="offline_connecting">Gateway에 연결하는 중입니다</string>

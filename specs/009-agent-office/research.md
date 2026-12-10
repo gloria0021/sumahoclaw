@@ -44,7 +44,7 @@
 - Gateway には WebView からつながない。アプリが状態（エージェントごとの 作業中か・未読か・キャラクター）だけを `office.setAgents([...])` で流し込む。トークンは中に入らない
 - タッチは受けない（`pointer-events: none`。触れた操作はそのまま下のパネルへ。サイドパネルを閉じる横のドラッグも邪魔しない）
 - パネルが見えていないあいだは止める（`office.setPaused(true)` ＋ WebView の `onPause`）。WebView はパネルを閉じても破棄せず持ち続ける（開くたびの起動を避ける）
-- 色はアプリのテーマから `office.setTheme({ dark, accent })` で渡す。「アニメーションを削除」は `office.setReducedMotion(true)`
+- 光は `office.setTheme({ mode })`（`auto` は今の時刻で 1 分ごとに移り変わる・`morning`・`night`）か `office.setTheme({ hour })`（記録の再生）で渡す（2026-12-10。前は `{ dark, accent }`）。「アニメーションを削除」は `office.setReducedMotion(true)`
 - 良い点: 見た目をブラウザ（tailnet のプレビュー）で作り込み、スマホで即座に確かめられる。積み木風の 3D をそのまま描ける
 - 試作: `output/preview/agent-office-proto/`（Moonshot のワークスペース。tailnet 内）。上の口（`window.office`）を持った、そのまま WebView に載せられる 1 枚。agent-isometric-office は README に MIT とあるが LICENSE のファイルが無く、作りも合わない（人が寝る・歩くを作れない）ので、参考にして一から書いた
 

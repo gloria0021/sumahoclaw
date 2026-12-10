@@ -35,7 +35,9 @@
   <div id="agents"></div>
   <div class="row"><button id="add">＋ 増やす</button><button id="remove">− 減らす</button></div>
   <h2>表示</h2>
-  <div class="row"><label><input type="checkbox" id="dark"> ダーク（夜のオフィス。既定はシステムに連動）</label>
+  <div class="row">時刻 <select id="sky"><option value="auto" selected>自動（今の時刻）</option><option value="morning">朝</option><option value="night">夜</option><option value="hour">指定</option></select>
+    <input type="range" id="hour" min="0" max="24" step="0.25" value="12"> <span id="hourV">12:00</span></div>
+  <div class="row">
     <label><input type="checkbox" id="reduced"> アニメーションを削除</label></div>
   <div class="row">帯の高さ <input type="range" id="height" min="200" max="480" value="286"> <span id="heightV">286px</span></div>
   <div class="row">描く回数の上限 <select id="fps"><option value="30">30</option><option value="60" selected>60</option><option value="0">上限なし</option></select> 実測 <b id="fpsV">-</b></div>
@@ -51,8 +53,9 @@ import { office, preview } from './office.js';
 
 const hero = document.getElementById('hero');
 office.attach(hero);
-// アプリは window.office の口だけを使う。ダークはページの背景にも付ける
-window.office = { ...office, setTheme(v = {}) { office.setTheme(v); document.body.classList.toggle('dark', !!v.dark); } };
+// アプリは window.office の口だけを使う。夜はページの背景にも付ける
+window.office = office;
+office.onNight((night) => document.body.classList.toggle('dark', night));
 
 // ============================================================
 // プレビューだけの操作盤
@@ -94,17 +97,20 @@ function renderPanel() {
 function push() { window.office.setAgents(demo.map((a) => ({ ...a, session: a.session ?? a.busy }))); renderPanel(); }
 document.getElementById('add').onclick = () => { const n = demo.length; if (n >= preview.SEATS) return; demo.push({ id: `a${n + 1}`, name: NAMES[n], working: false, busy: false, roam: false }); push(); };
 document.getElementById('remove').onclick = () => { demo.pop(); push(); };
-const sysDark = matchMedia('(prefers-color-scheme: dark)');
-document.getElementById('dark').onchange = (e) => window.office.setTheme({ dark: e.target.checked });
+// 光の時刻: 自動・朝・夜と、つまみで決めた時刻（1 日の移り変わりの確かめ）
+const applySky = () => {
+  const mode = document.getElementById('sky').value, hour = Number(document.getElementById('hour').value);
+  document.getElementById('hourV').textContent = `${String(Math.floor(hour)).padStart(2, '0')}:${String(Math.round((hour % 1) * 60)).padStart(2, '0')}`;
+  office.setTheme(mode === 'hour' ? { hour } : { mode });
+};
+document.getElementById('sky').onchange = applySky;
+document.getElementById('hour').oninput = () => { document.getElementById('sky').value = 'hour'; applySky(); };
 document.getElementById('fps').onchange = (e) => { preview.setFps(Number(e.target.value)); };
 document.getElementById('reduced').onchange = (e) => window.office.setReducedMotion(e.target.checked);
 document.getElementById('height').oninput = (e) => { hero.style.height = e.target.value + 'px'; document.getElementById('heightV').textContent = e.target.value + 'px'; };
 document.getElementById('zoom').oninput = (e) => { const zoom = e.target.value / 100; document.getElementById('zoomV').textContent = zoom.toFixed(2); preview.setZoom(zoom); };
-// システムの外観に連動（アプリでは、アプリのテーマから setTheme で渡す）
-sysDark.addEventListener('change', (e) => { window.office.setTheme({ dark: e.matches }); document.getElementById('dark').checked = e.matches; });
-window.office.setTheme({ dark: sysDark.matches });
-document.getElementById('dark').checked = sysDark.matches;
-if (!embed) { push(); }
+// アプリでは、設定から setTheme で渡す（埋め込みでは操作盤の値を当てない）
+if (!embed) { applySky(); push(); }
 // 試作の確かめ用（?debug のときだけ。アプリの埋め込みでは使わない）
 if (params.has('debug')) window.__officeDebug = preview.debug;
 // 描画回数の計測は試作の画面だけ（アプリの中では動かさない。CJ レビュー 2026-11-28）

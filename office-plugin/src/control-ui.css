@@ -190,6 +190,8 @@
 
 .claws-office__picker {
   position: absolute;
+  /* 右の列（顔と名前）より前に出す */
+  z-index: 3;
   top: 16px;
   right: 16px;
   bottom: 16px;
@@ -475,4 +477,31 @@
   font-size: 0.72rem;
   line-height: 1.35;
   opacity: 0.75;
+}
+
+/* 時間帯（自動・朝・夜）とメンバーの見出し */
+.claws-office__section {
+  margin: 8px 0 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.claws-office__segments {
+  display: flex;
+  gap: 2px;
+}
+.claws-office__segment {
+  flex: 1;
+  min-height: 36px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.claws-office__segment:first-child { border-radius: 999px 8px 8px 999px; }
+.claws-office__segment:last-child { border-radius: 8px 999px 999px 8px; }
+.claws-office__segment[aria-checked="true"] {
+  background: var(--accent, #4c7bd9);
+  border-color: var(--accent, #4c7bd9);
+  color: var(--accent-foreground, #fff);
 }

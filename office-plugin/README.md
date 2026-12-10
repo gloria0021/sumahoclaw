@@ -24,7 +24,7 @@ openclaw plugins install "$PWD" --force   # Gateway に写して入れる（入�
 npm run preview   # ビルドして、tailnet のプレビューに書き出す
 ```
 
-`http://server.tail705122.ts.net:8765/architect/claws-office/` で、ビルドした画面を仮の Control UI（`preview/harness.js`）に載せて見られる。オフィスとキャラクターの見本は本物、セッションは仮のデータ、エージェントの名前・説明・アバターは Gateway の agents.list から取る（アバターを含むのでリポジトリには入れない）。左の ◐ でライト／ダーク、▶ で誰かを動かす。
+`http://server.tail705122.ts.net:8765/architect/claws-office/` で、ビルドした画面を仮の Control UI（`preview/harness.js`）に載せて見られる。オフィスとキャラクターの見本は本物、セッションは仮のデータ、エージェントの名前・説明・アバターは Gateway の agents.list から取る（アバターを含むのでリポジトリには入れない）。左の ◐ で Control UI のライト／ダーク（オフィスの光は右上の設定の「時間帯」）、▶ で誰かを動かす。
 
 ## OpenClaw を更新したら
 

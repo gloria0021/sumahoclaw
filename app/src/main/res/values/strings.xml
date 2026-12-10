@@ -408,11 +408,11 @@
     <string name="settings_thinking_phrases_count">%1$d 個</string>
     <string name="settings_virtual_office">バーチャルオフィス（実験機能）</string>
     <string name="settings_virtual_office_details">サイドパネルのエージェントの顔を、エージェントが働く様子を見せるオフィスに替えます。描画に端末の性能を使うため、端末のバッテリー消費が増えます</string>
-    <string name="office_theme">テーマ</string>
+    <string name="office_theme">時間帯</string>
     <string name="office_theme_auto">自動</string>
-    <string name="office_theme_day">昼</string>
+    <string name="office_theme_day">朝</string>
     <string name="office_theme_night">夜</string>
-    <string name="office_theme_desc">自動はアプリの外観（ライト・ダーク）に合わせます。夜は明かりを落としたオフィスになります</string>
+    <string name="office_theme_desc">自動は今の時刻に合わせて、朝・昼・夕方・夜と光が移り変わります。朝と夜はその時間帯の見た目のままにします</string>
     <string name="office_avatars">アバター</string>
     <string name="office_avatars_desc">サイドパネルに出しているエージェントごとに、オフィスのキャラクター（人・犬・猫・ユニーク）を選びます</string>
     <string name="office_avatars_empty">Gateway につながると、エージェントごとにキャラクターを選べます</string>

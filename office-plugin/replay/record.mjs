@@ -17,7 +17,7 @@ const timelineFile = path.resolve(args.timeline ?? 'timeline.json');
 const out = path.resolve(args.out ?? 'office.mp4');
 const [width, height] = (args.size ?? '1080x1920').split('x').map(Number);
 const query = new URLSearchParams({ record: '1', timeline: '/__timeline.json' });
-for (const k of ['seconds', 'fps', 'seed', 'minDesk', 'minUnread']) if (args[k]) query.set(k, args[k]);
+for (const k of ['seconds', 'fps', 'seed', 'minDesk', 'minUnread', 'speed']) if (args[k]) query.set(k, args[k]);
 const limit = args.frames ? Number(args.frames) : Infinity;   // 試しに先頭だけ撮る
 const chromePath = args.chrome ?? '/usr/bin/google-chrome';
 

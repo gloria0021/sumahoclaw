@@ -22,7 +22,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.hideFromAccessibility
@@ -146,13 +145,13 @@ internal fun AgentOffice(
     val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
     val office = LocalOfficeSettings.current
-    // 昼・夜: 自動ならアプリの外観に合わせる
-    val dark = when (office.theme) {
-        OfficeTheme.AUTO -> colors.surface.luminance() < 0.5f
-        OfficeTheme.DAY -> false
-        OfficeTheme.NIGHT -> true
+    // 光: 自動は端末の今の時刻（朝・昼・夕方・夜と移り変わる）、朝・夜は決まった時刻の見た目（マスター指定 2026-12-10。
+    // 前の「自動」はアプリの外観に合わせていた）
+    val sky = when (office.theme) {
+        OfficeTheme.AUTO -> "auto"
+        OfficeTheme.DAY -> "morning"
+        OfficeTheme.NIGHT -> "night"
     }
-    val accent = "#%06X".format(colors.primary.toArgb() and 0xFFFFFF)
     val background = colors.surfaceContainerLow.toArgb()
     // 端末の「アニメーションを削除」は、アプリに戻るたびに読み直す（設定から戻ったときに切り替えを反映する。CJ レビュー 2026-11-28）
     var still by remember(context) { androidx.compose.runtime.mutableStateOf(animationsRemoved(context)) }
@@ -208,8 +207,8 @@ internal fun AgentOffice(
     }
     // 読み込み中・つなぎ直しの途中で一時的に空になった一覧は送らない（全員を消して、戻ったときに一瞬で席に置き直してしまう）
     LaunchedEffect(ready, payload) { if (ready && agents.isNotEmpty()) webView.call("office.setAgents($payload)") }
-    LaunchedEffect(ready, dark, accent) {
-        if (ready) webView.call("office.setTheme(${buildJsonObject { put("dark", dark); put("accent", accent) }})")
+    LaunchedEffect(ready, sky) {
+        if (ready) webView.call("office.setTheme(${buildJsonObject { put("mode", sky) }})")
     }
     // WebView の CSS の 1px は 1dp（端末の密度で拡大される）なので、dp の値をそのまま渡す
     LaunchedEffect(ready, topInset) { if (ready) webView.call("office.setInsets({ top: ${topInset.value} })") }

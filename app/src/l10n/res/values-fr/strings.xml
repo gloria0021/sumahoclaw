@@ -737,10 +737,10 @@
     <string name="office_avatars">Avatars</string>
     <string name="office_avatars_desc">Pour chaque agent affiché dans le panneau latéral, choisissez un personnage du bureau (humain, chien, chat ou unique)</string>
     <string name="office_avatars_empty">Une fois connecté à un Gateway, vous pourrez choisir un personnage pour chaque agent</string>
-    <string name="office_theme">Thème</string>
+    <string name="office_theme">Moment de la journée</string>
     <string name="office_theme_auto">Auto</string>
-    <string name="office_theme_day">Jour</string>
-    <string name="office_theme_desc">Auto suit l\'apparence de l\'app (clair ou sombre). La nuit, le bureau est plongé dans une lumière tamisée</string>
+    <string name="office_theme_day">Matin</string>
+    <string name="office_theme_desc">Auto suit l\'heure actuelle et fait évoluer la lumière du matin à la nuit, en passant par midi et le soir. Matin et Nuit gardent toujours l\'apparence de ce moment de la journée</string>
     <string name="office_theme_night">Nuit</string>
     <string name="offline_agents_failed">Impossible de charger les agents</string>
     <string name="offline_connecting">Connexion au Gateway…</string>

@@ -41,13 +41,50 @@ const COLORS = {
   leaf: '#4f8a4b', leaf2: '#3f7a3c', leaf3: '#6aa35a', leaf4: '#2f6b3a',
   glassFrame: '#9aa0a8',
 };
-const THEMES = {
-  light: { hemiSky: '#ffffff', hemiGround: '#b8ad9a', hemi: 1.55, sun: 1.45, sunColor: '#fff4e2',
-    screenOn: '#8fc1ff', screenOff: '#262a31', ink: '#2a2a33', accent: '#4c7bd9', bg: '#e6e0d5', night: false },
-  // 夜のオフィス: 全体は青みの暗がり。デスクの島の上だけ暗めの蛍光灯、モニターの照り返し、仮眠室とラウンジは暖色
-  dark: { hemiSky: '#8ea2cc', hemiGround: '#2c2f38', hemi: 0.85, sun: 0.22, sunColor: '#9fb4e0',
-    screenOn: '#b9dcff', screenOff: '#1a1c21', ink: '#eef0f6', accent: '#9cb8ff', bg: '#3a3c44', night: true },
-};
+// 1 日の光（マスター指定 2026-12-10）。時刻（時）ごとの空・環境光・日差し・窓の外・夜の明かりの点き具合（night 0〜1）を決め、
+// あいだは混ぜる。夜のオフィスは全体が青みの暗がりで、デスクの島の上だけ暗めの蛍光灯、モニターの照り返し、仮眠室とラウンジは暖色。
+// 日差しは朝は左から低く、昼は高く、夕方は右から低く差す（影が回る）
+const NIGHT_SKY = { hemiSky: '#8ea2cc', hemiGround: '#2c2f38', hemi: 0.85, sun: 0.22, sunColor: '#9fb4e0', bg: '#3a3c44',
+  skyTop: '#0d1630', skyBottom: '#2a3d66', sunX: -8, sunY: 26, night: 1 };
+const NOON_SKY = { hemiSky: '#ffffff', hemiGround: '#b8ad9a', hemi: 1.55, sun: 1.45, sunColor: '#fff4e2', bg: '#e6e0d5',
+  skyTop: '#8fc6ee', skyBottom: '#e2f1fb', sunX: -8, sunY: 26, night: 0 };
+const SKY_KEYS = [
+  [0, NIGHT_SKY],
+  [4.5, NIGHT_SKY],
+  // 夜明け: 紫がかった空の下が橙に染まる。明かりはまだ半分
+  [5.5, { hemiSky: '#c9b8d8', hemiGround: '#5a5048', hemi: 1.0, sun: 0.55, sunColor: '#ffb27a', bg: '#8d8590',
+    skyTop: '#3b4a7a', skyBottom: '#f2a477', sunX: -22, sunY: 9, night: 0.55 }],
+  // 朝: 澄んだ青と、地平の淡い橙。日差しは左から
+  [7.5, { hemiSky: '#fff6ea', hemiGround: '#b8ad9a', hemi: 1.45, sun: 1.35, sunColor: '#ffe6c4', bg: '#e8ded0',
+    skyTop: '#9fd0f0', skyBottom: '#fde9cf', sunX: -18, sunY: 16, night: 0 }],
+  [11, { ...NOON_SKY, sunX: -10, sunY: 26 }],
+  [14, { ...NOON_SKY, sunX: -2, sunY: 25 }],
+  // 夕方: 空の下が茜色に、光は暖かく右から低く
+  [17, { hemiSky: '#ffd2a8', hemiGround: '#7a6656', hemi: 1.2, sun: 1.05, sunColor: '#ff9a55', bg: '#c9a98f',
+    skyTop: '#5b6fa8', skyBottom: '#ffa25e', sunX: 8, sunY: 12, night: 0.15 }],
+  // 日暮れ: 紫の残照。明かりが点き始める
+  [18.3, { hemiSky: '#a9a6c8', hemiGround: '#3a3640', hemi: 0.95, sun: 0.4, sunColor: '#c08aa0', bg: '#5e5866',
+    skyTop: '#1f2a55', skyBottom: '#b0607a', sunX: 10, sunY: 8, night: 0.8 }],
+  [19.3, NIGHT_SKY],
+  [24, NIGHT_SKY],
+];
+/** 決めた見た目の時刻（設定の「朝」「夜」）。 */
+const MORNING_HOUR = 8, NIGHT_HOUR = 22;
+const skyColor = new THREE.Color(), skyColor2 = new THREE.Color();
+/** [hour] 時の光。色は混ぜ、数は線形に。 */
+function skyAt(hour) {
+  const h = ((hour % 24) + 24) % 24;
+  let i = 0;
+  while (i < SKY_KEYS.length - 2 && SKY_KEYS[i + 1][0] <= h) i++;
+  const [h0, a] = SKY_KEYS[i], [h1, b] = SKY_KEYS[i + 1];
+  const k = h1 > h0 ? (h - h0) / (h1 - h0) : 0;
+  const out = {};
+  for (const key of Object.keys(a)) {
+    out[key] = typeof a[key] === 'number' ? a[key] + (b[key] - a[key]) * k
+      : '#' + skyColor.set(a[key]).lerp(skyColor2.set(b[key]), k).getHexString();
+  }
+  return out;
+}
 // キャラクター 16 種（人 8・犬 4・猫 4。マスター指定 2026-11-28）。並びは設定の画面のアバターと同じ（0 始まりの番号で保存する）
 const PRESETS = [
   // 人（男性 4）
@@ -117,7 +154,7 @@ Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, n
 sun.shadow.bias = -0.0015;
 scene.add(sun);
 
-let theme = THEMES.light;
+let theme = skyAt(12), themeKey = '';
 const mats = {};
 const mat = (role) => (mats[role] ??= new THREE.MeshLambertMaterial({ color: COLORS[role], flatShading: true }));
 const GEO = { box: new THREE.BoxGeometry(1, 1, 1), ico: new THREE.IcosahedronGeometry(1, 0) };
@@ -207,21 +244,24 @@ box(room, 'baseboard', 60, 0.12, 0.05, 22.5, 0, WALL_Z + 0.02);
 box(room, 'beam', 0.14, 0.16, 60, WALL_X + 0.07, 3.1, 22.5);
 box(room, 'beam', 60, 0.16, 0.14, 22.5, 3.1, WALL_Z + 0.07);
 
-// --- 窓（左奥の壁。外はライトで昼の空、ダークで夜の街）
+// --- 窓（左奥の壁。外は時刻の空と街。夜はビルの窓に明かりが点る）
 const windowMat = new THREE.MeshBasicMaterial();
-function windowTexture(night) {
+function windowTexture(sky) {
   return canvasTexture(256, 160, (g, w, h) => {
-    const sky = g.createLinearGradient(0, 0, 0, h);
-    if (night) { sky.addColorStop(0, '#0d1630'); sky.addColorStop(1, '#2a3d66'); }
-    else { sky.addColorStop(0, '#8fc6ee'); sky.addColorStop(1, '#e2f1fb'); }
-    g.fillStyle = sky; g.fillRect(0, 0, w, h);
+    const grad = g.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, sky.skyTop); grad.addColorStop(1, sky.skyBottom);
+    g.fillStyle = grad; g.fillRect(0, 0, w, h);
     const r = rng(3);
+    const building = '#' + skyColor.set('#c4d3e0').lerp(skyColor2.set('#161f36'), Math.min(1, sky.night * 1.25)).getHexString();
+    const pane = '#' + skyColor.set('#aebfcf').lerp(skyColor2.set('#ffd98a'), sky.night).getHexString();
     let x = 0;
     while (x < w) {
       const bw = 18 + r() * 34, bh = 40 + r() * 90;
-      g.fillStyle = night ? '#161f36' : '#c4d3e0'; g.fillRect(x, h - bh, bw, bh);
+      g.fillStyle = building; g.fillRect(x, h - bh, bw, bh);
       for (let yy = h - bh + 6; yy < h - 4; yy += 9) for (let xx = x + 4; xx < x + bw - 4; xx += 7) {
-        if (night ? r() < 0.28 : r() < 0.5) { g.fillStyle = night ? '#ffd98a' : '#aebfcf'; g.fillRect(xx, yy, 3, 4); }
+        // 窓ごとの乱数は昼も夜も同じ順に引く（時刻で街並みが変わらない）。夜が深いほど点る窓が増える
+        const lit = r() < 0.5, deep = r();
+        if (lit && (sky.night < 0.2 || deep < 0.28 / 0.5 * sky.night)) { g.fillStyle = pane; g.fillRect(xx, yy, 3, 4); }
       }
       x += bw + 2;
     }
@@ -1692,7 +1732,7 @@ function refreshFurniture() {
     // 座った瞬間に真っ白にならないよう、少し進んだ所（[SCREEN_HEAD_START] 秒）から始める
     if (d.on && d.shown !== d.mode) { d.shown = d.mode; d.since = screenClock - SCREEN_HEAD_START; paintDesk(d, i, screenClock); }
     if (!d.on) d.shown = null;
-    d.glow.intensity = d.on && theme.night ? d.glow.userData.on : 0;
+    d.glow.intensity = d.on ? d.glow.userData.on * theme.night : 0;
   });
   beds.forEach((b) => { b.blanket.position.y = b.used ? 0.7 : 0.49; b.blanket.scale.y = b.used ? 0.12 : 0.06; });
   invalidate();
@@ -1729,16 +1769,40 @@ function setAgents(all) {
   for (const [id, p] of people) if (!seen.has(id)) { release(p); disposeCharacter(p.c); people.delete(id); }
   firstSet = false; refreshFurniture();
 }
-function setTheme({ dark = false, accent } = {}) {
-  theme = { ...(dark ? THEMES.dark : THEMES.light) }; if (accent) theme.accent = accent;
+/**
+ * 光の時刻を決める。[mode] は 'auto'（端末の今の時刻に合わせ、1 分ごとに移り変わる）・'morning'（[MORNING_HOUR]）・
+ * 'night'（[NIGHT_HOUR]）。[hour]（0〜24 の時。分は小数）を渡せばその時刻に決める（記録の再生）。前の口（dark）も受け付ける。
+ * 夜らしいか（明かりが半分以上点いている）を返す。
+ */
+let autoTimer = 0;
+function setTheme({ mode, hour, dark } = {}) {
+  clearInterval(autoTimer); autoTimer = 0;
+  if (mode === 'auto' && !Number.isFinite(hour)) {
+    const now = () => { const d = new Date(); return d.getHours() + d.getMinutes() / 60; };
+    autoTimer = setInterval(() => applySky(now()), 60_000);
+    return applySky(now());
+  }
+  const h = Number.isFinite(hour) ? hour : mode === 'night' || dark === true ? NIGHT_HOUR : mode === 'morning' || dark === false ? MORNING_HOUR : 12;
+  return applySky(h);
+}
+function applySky(h) {
+  // 窓の外は 5 分刻みで描き直す（細かく変えても見分けられない）
+  const key = String(Math.round(h * 12));
+  if (key === themeKey) return theme.night >= 0.5;
+  themeKey = key;
+  theme = skyAt(h);
   scene.background = new THREE.Color(theme.bg);
   hemi.color.set(theme.hemiSky); hemi.groundColor.set(theme.hemiGround); hemi.intensity = theme.hemi;
-  sun.intensity = theme.sun; sun.color.set(theme.sunColor);
-  windowMat.map?.dispose(); windowMat.map = windowTexture(theme.night); windowMat.needsUpdate = true;
-  mat('lampShade').emissive.set(theme.night ? '#ffb45c' : '#000000'); mat('lampShade').emissiveIntensity = 0.8;
-  nightLights.forEach((l) => (l.intensity = theme.night ? l.userData.on : 0));   // 消さずに 0 にする（数を変えると描き直しの準備で引っかかる）
+  sun.intensity = theme.sun; sun.color.set(theme.sunColor); sun.position.set(theme.sunX, theme.sunY, 16);
+  windowMat.map?.dispose(); windowMat.map = windowTexture(theme); windowMat.needsUpdate = true;
+  mat('lampShade').emissive.set('#ffb45c'); mat('lampShade').emissiveIntensity = 0.8 * theme.night;
+  nightLights.forEach((l) => (l.intensity = l.userData.on * theme.night));   // 消さずに強さで変える（数を変えると描き直しの準備で引っかかる）
   refreshFurniture();
+  onSky?.(theme.night >= 0.5);
+  return theme.night >= 0.5;
 }
+/** 夜らしさが変わるたびに呼ぶ（ページの背景を合わせる）。 */
+let onSky = null;
 
 // ============================================================
 // 毎コマ
@@ -2081,6 +2145,10 @@ export const office = {
   attach, detach,
   portraits,
   setAgents, setTheme,
+  /** 設定の「朝」「夜」の時刻。 */
+  MORNING_HOUR, NIGHT_HOUR,
+  /** 夜らしさ（明かりが半分以上点いているか）が変わるたびに呼ぶ。 */
+  onNight(fn) { onSky = fn; fn(theme.night >= 0.5); },
   setReducedMotion(v) { reduced = !!v; setAgents([...people.values()].sort((a, b) => a.slot - b.slot).map((p) => p.agent)); },
   setPaused(v) { paused = !!v; if (running()) { catchUp(false); invalidate(); } else noteStopped(); },
   setInsets(v) { insets = { top: 0, right: 0, bottom: 0, left: 0, ...v }; layout(); },
@@ -2097,11 +2165,17 @@ export const preview = {
   debug: { people, held, desks, SCREEN_DRAW, choose: chooseNext, skip(sec) { simT += sec; }, get simT() { return simT; } },
   /** コマ送りにする（記録からの再生と録画。office-plugin/replay）。オンのあいだは [step] で進めたときだけ描く。 */
   setManual(v) { manual = !!v; if (!manual) { lastTime = performance.now(); invalidate(); } },
-  /** コマ送りで [dt] 秒進めて 1 コマ描く。 */
-  step(dt) {
+  /**
+   * コマ送りで [dt] 秒進めて 1 コマ描く。[speed] 倍で動かすときは、普段の 1 コマ分ずつに刻んで進め（歩きが行き過ぎない）、描くのは 1 回。
+   */
+  step(dt, speed = 1) {
     if (!manual || !hero) return;
-    manualT += dt;
-    update(dt, manualT);
+    let left = dt * speed;
+    while (left > 1e-6) {
+      const d = Math.min(left, 1 / 30);
+      left -= d; manualT += d;
+      update(d, manualT);
+    }
     renderer.render(scene, shotCamera(manualT * 1000));
   },
 };

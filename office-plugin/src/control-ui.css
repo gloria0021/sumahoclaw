@@ -589,3 +589,11 @@
   left: -20000px;
   top: 0;
 }
+
+/* 行動記録のパネル: 中身の高さだけで、右下に出す */
+.claws-office__picker--compact {
+  top: auto;
+  bottom: 16px;
+  max-height: calc(100% - 32px);
+  overflow-y: auto;
+}

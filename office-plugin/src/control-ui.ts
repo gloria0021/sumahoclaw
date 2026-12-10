@@ -618,7 +618,8 @@ const mount: ControlUiView = (container, context) => {
   const openReplay = () => {
     if (!module || replayPanel) return;
     picker?.close();
-    const panel = el("div", "claws-office__picker");
+    // 中身の高さだけの小さなパネルを右下に出す（マスター指定 2026-12-10）
+    const panel = el("div", "claws-office__picker claws-office__picker--compact");
     panel.setAttribute("role", "dialog");
     panel.setAttribute("aria-label", t(host, "replay"));
     const header = el("div", "claws-office__picker-header");

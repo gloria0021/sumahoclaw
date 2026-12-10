@@ -590,6 +590,29 @@ const mount: ControlUiView = (container, context) => {
   };
   open.onclick = openPicker;
 
+  /** 自動化の id → 登録名（Gateway の cron.list。読めなければ空で、会話の記録の名前のまま）。 */
+  const automationNames = async (agentIds: string[], wanted: Set<string>): Promise<Map<string, string>> => {
+    const names = new Map<string, string>();
+    if (!wanted.size) return names;
+    for (const agentId of agentIds) {
+      try {
+        for (let offset = 0, page = 0; page < 20; page++) {
+          const result = await host.request<{ jobs?: { id?: unknown; name?: unknown }[]; nextOffset?: unknown; hasMore?: unknown }>(
+            "cron.list", { agentId, includeDisabled: true, limit: 100, offset },
+          );
+          for (const job of result?.jobs ?? []) {
+            if (typeof job.id === "string" && typeof job.name === "string" && job.name.trim()) names.set(job.id, job.name.trim());
+          }
+          if (typeof result?.nextOffset !== "number" || result.nextOffset <= offset || result.hasMore === false) break;
+          offset = result.nextOffset;
+        }
+      } catch {
+        // 読めなければ、そのエージェントは会話の記録の名前のまま
+      }
+    }
+    return names;
+  };
+
   // ---- 行動記録: 日付を選んでプレビュー・動画にする
   let replayPanel: { close(): void } | null = null;
   const openReplay = () => {
@@ -659,10 +682,13 @@ const mount: ControlUiView = (container, context) => {
       status.textContent = t(host, "replayLoading");
       const timeline = await feature.invoke("replay.timeline", { date: date.value, agentIds: team.map((a) => a.id), tzOffsetMinutes: offset });
       if (!timeline.runs.length) { status.textContent = t(host, "replayEmpty"); return null; }
+      // ジョブの行は、自動化の登録名で出す（会話の記録に名前が残っていないジョブも「ジョブ」ではなく名前になる。マスター指定 2026-12-10）
+      const jobNames = await automationNames(team.map((a) => a.id), new Set(timeline.runs.flatMap((r) => (r.jobId ? [r.jobId] : []))));
+      const runs = timeline.runs.map((r) => (r.jobId && jobNames.has(r.jobId) ? { ...r, title: jobNames.get(r.jobId)! } : r));
       const descriptions = new Map(members.map((m) => [m.id, m.description]));
       const tz = `${offset < 0 ? "-" : "+"}${String(Math.floor(Math.abs(offset) / 60)).padStart(2, "0")}:${String(Math.abs(offset) % 60).padStart(2, "0")}`;
       const data: ReplayData = {
-        ...timeline, tz,
+        ...timeline, runs, tz,
         agents: team.map((a) => ({ id: a.id, name: a.name?.trim() || a.id, description: descriptions.get(a.id) ?? "", preset: avatars[a.id] ?? loaded.preview.defaultPreset(a.id) })),
       };
       const css = getComputedStyle(root);

@@ -28,7 +28,7 @@ const Span = { agentId: AgentId, start: Type.Number(), end: Type.Number() };
 const ReplayTimeline = Type.Object({
   start: Type.Number(),
   end: Type.Number(),
-  runs: Type.Array(Type.Object({ ...Span, kind: Type.Union([Type.Literal("session"), Type.Literal("job")]), title: Type.String({ maxLength: 200 }) }, { additionalProperties: false })),
+  runs: Type.Array(Type.Object({ ...Span, kind: Type.Union([Type.Literal("session"), Type.Literal("job")]), title: Type.String({ maxLength: 200 }), jobId: Type.Optional(Type.String({ minLength: 1, maxLength: 128 })) }, { additionalProperties: false })),
   unread: Type.Array(Type.Object(Span, { additionalProperties: false })),
 }, { additionalProperties: false });
 

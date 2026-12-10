@@ -9,7 +9,7 @@ export type ReplayAgent = { id: string; name: string; description: string; prese
 export type ReplayData = {
   start: number; end: number; tz: string;
   agents: ReplayAgent[];
-  runs: { agentId: string; kind: "session" | "job"; title: string; start: number; end: number }[];
+  runs: { agentId: string; kind: "session" | "job"; title: string; jobId?: string; start: number; end: number }[];
   unread: { agentId: string; start: number; end: number }[];
 };
 /** office.js のうち、再生で使う口。 */

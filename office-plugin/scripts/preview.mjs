@@ -31,5 +31,10 @@ fs.writeFileSync(path.join(out, 'data.js'), `export const AGENTS = ${JSON.string
   const ids = ['oracle', 'blue', 'architect', 'codeholder'];
   const dbs = Object.fromEntries(ids.map((id) => [id, path.join(process.env.HOME, '.openclaw/agents', id, 'agent/openclaw-agent.sqlite')]).filter(([, f]) => fs.existsSync(f)));
   fs.writeFileSync(path.join(out, 'replay.json'), JSON.stringify(readTimeline(dbs, start, end)));
+  const jobs = ids.flatMap((agentId) => {
+    const r = JSON.parse(execFileSync('openclaw', ['gateway', 'call', 'cron.list', '--params', JSON.stringify({ agentId, includeDisabled: true, limit: 100, offset: 0 }), '--json'], { encoding: 'utf8' }));
+    return (r.jobs ?? []).map((j) => ({ id: j.id, name: j.name, agentId }));
+  });
+  fs.writeFileSync(path.join(out, 'jobs.json'), JSON.stringify(jobs));
 }
 console.log(`preview: ${out}`);

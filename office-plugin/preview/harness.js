@@ -27,6 +27,8 @@ const host = {
       if (params.actionId === 'replay.timeline') return { ok: true, result: await (await fetch('./replay.json')).json() };
       return { ok: true, result: String(params.actionId).startsWith('layout.') ? { layout: null } : { avatars: {} } };
     }
+    // 自動化の登録名（プレビューを作ったときに Gateway から読んだ id と名前だけ）
+    if (method === 'cron.list') return { jobs: params.offset ? [] : (await (await fetch('./jobs.json')).json()).filter((j) => j.agentId === params.agentId) };
     throw new Error(`preview: ${method}`);
   },
   onEvent: () => () => {},

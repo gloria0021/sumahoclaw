@@ -7,7 +7,8 @@ import { DatabaseSync } from "node:sqlite";
 import { brotliDecompressSync, zstdDecompressSync } from "node:zlib";
 
 /** [title] はログの行に出す会話・ジョブの名前（ページのアクティビティと同じ。中身は返さない）。 */
-export type ReplayRun = { agentId: string; kind: "session" | "job"; title: string; start: number; end: number };
+/** [jobId] はジョブの実行だけ（ページが自動化の登録名を引いて、名前の無い行を補う）。 */
+export type ReplayRun = { agentId: string; kind: "session" | "job"; title: string; jobId?: string; start: number; end: number };
 export type ReplaySpan = { agentId: string; start: number; end: number };
 export type ReplayTimeline = { start: number; end: number; runs: ReplayRun[]; unread: ReplaySpan[] };
 
@@ -91,7 +92,8 @@ export function readTimeline(databases: Record<string, string>, start: number, e
         if (!r.start || !r.end || r.end < start || r.start >= end) continue;
         const job = isJob(r.key);
         const user = !job && byUser({ trigger: r.trigger, sessionId: r.sessionId, start: r.start });
-        runs.push({ agentId, kind: job ? "job" : "session", title: titleOf(r.key), start: r.start, end: r.end, user });
+        const jobId = job ? r.key?.split(":")[3] : undefined;
+        runs.push({ agentId, kind: job ? "job" : "session", title: titleOf(r.key), ...(jobId ? { jobId } : {}), start: r.start, end: r.end, user });
         if (job || user) continue;
         // 利用者が起こしたものでない実行（ほかの会話からの依頼など）が返事を残したら、未読ができる
         const said = (replies.all(r.sessionId ?? "", r.start, r.end + 5_000) as Row[]).some((m) => {

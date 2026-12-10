@@ -13,7 +13,7 @@ import type { contract } from "./contract.js";
 import { ActivityLog, type LogLine } from "./activity.js";
 import { ICONS, type IconName } from "./icons.generated.js";
 import { DeskTracker, moved, officeAgents, officePayload, orderedAgents, teamAgents, visibleAgents, withVisibility, type Layout } from "./office-state.js";
-import { play, record, startReplay, storedReplayOptions, type ReplayData, type ReplayPreview, type ReplaySession } from "./replay-player.js";
+import { play, record, startReplay, type ReplayData, type ReplayPreview, type ReplaySession } from "./replay-player.js";
 import "./control-ui.css";
 
 const PLUGIN_ID = "claws-office";
@@ -39,7 +39,7 @@ type Messages = {
   activity: string; start: string; progress: string; done: string; failed: string; info: string; session: string; job: string;
   openSession: string; focusAgent: string; activityEmpty: string;
   sky: string; skyAuto: string; skyMorning: string; skyNight: string; skyNote: string;
-  replay: string; replayNote: string; replayDate: string; replayPreview: string; replayRecord: string; replayStop: string;
+  replay: string; replayNote: string; replayDate: string; replayFrom: string; replayTo: string; replayLength: string; replayPreview: string; replayRecord: string; replayStop: string;
   replayLoading: string; replayRecording: string; replaySaved: string; replayFailed: string; replayUnsupported: string; replayInsecure: string; replayEmpty: string;
 };
 const MESSAGES: Record<string, Messages> = {
@@ -72,8 +72,11 @@ const MESSAGES: Record<string, Messages> = {
     skyNight: "夜",
     skyNote: "自動は今の時刻に合わせて、朝・昼・夕方・夜と光が移り変わります。このブラウザに保存します。",
     replay: "行動記録",
-    replayNote: "選んだ日の朝 7 時から 24 時間の動きを、記録から作り直して 2 分に縮めます。ログには会話・ジョブの名前と開始・終了だけを出し、中身は出しません。",
+    replayNote: "選んだ日の時間帯の動きを、記録から作り直して 720 倍（1 時間が 5 秒）に縮めます。1 日は朝 7 時から翌朝 7 時までで、終了が開始より前なら翌日の時刻です。ログには会話・ジョブの名前と開始・終了だけを出し、中身は出しません。",
     replayDate: "日付",
+    replayFrom: "開始",
+    replayTo: "終了",
+    replayLength: "{h} 時間ぶん → 動画 {s}",
     replayPreview: "プレビュー",
     replayRecord: "動画にする",
     replayStop: "止める",
@@ -114,8 +117,11 @@ const MESSAGES: Record<string, Messages> = {
     skyNight: "Night",
     skyNote: "Auto follows the current time, from morning through midday, evening, and night. Saved in this browser.",
     replay: "Activity replay",
-    replayNote: "Rebuilds 24 hours from 7:00 on the chosen day from the records and compresses it into 2 minutes. The log shows only chat and job names with start and end, never their content.",
+    replayNote: "Rebuilds the chosen hours of the day from the records at 720× (one hour becomes 5 seconds). A day runs from 7:00 to 7:00 the next morning; an end before the start means the next day. The log shows only chat and job names with start and end, never their content.",
     replayDate: "Date",
+    replayFrom: "From",
+    replayTo: "To",
+    replayLength: "{h} h → {s} video",
     replayPreview: "Preview",
     replayRecord: "Make video",
     replayStop: "Stop",
@@ -607,6 +613,31 @@ const mount: ControlUiView = (container, context) => {
     date.max = ymd(today);
     date.value = ymd(new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1));
     dateLabel.append(el("span", undefined, t(host, "replayDate")), date);
+    // 時間帯（720 倍で固定。1 日は朝 7 時から翌朝 7 時。終了が開始より前・同じ時刻なら翌日の時刻）
+    const RANGE_KEY = "claws-office:replay-range";
+    const savedRange = (() => { try { return JSON.parse(localStorage.getItem(RANGE_KEY) ?? "null"); } catch { return null; } })();
+    const timeInput = (value: string) => { const input = el("input", "claws-office__date"); input.type = "time"; input.step = "60"; input.value = value; return input; };
+    const fromInput = timeInput(typeof savedRange?.from === "string" ? savedRange.from : "07:00");
+    const toInput = timeInput(typeof savedRange?.to === "string" ? savedRange.to : "07:00");
+    const rangeRow = el("div", "claws-office__field");
+    rangeRow.append(el("span", undefined, t(host, "replayFrom")), fromInput, el("span", undefined, t(host, "replayTo")), toInput);
+    const lengthNote = el("p", "claws-office__note");
+    const minutesOf = (value: string) => { const [h, m] = value.split(":").map(Number); return ((h * 60 + m) - 7 * 60 + 1440) % 1440; };
+    /** 朝 7 時からの分（開始・終了）。終了が開始以下なら翌日まで。 */
+    const range = () => {
+      const from = minutesOf(fromInput.value || "07:00");
+      let to = minutesOf(toInput.value || "07:00");
+      if (to <= from) to += 1440;
+      return { from, to: Math.min(to, from + 1440) };
+    };
+    const showLength = () => {
+      const { from, to } = range();
+      const seconds = Math.round(((to - from) * 60) / 720);
+      lengthNote.textContent = t(host, "replayLength", { h: String(Math.round((to - from) / 6) / 10), s: seconds >= 60 ? `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}` : `${seconds}s` });
+      try { localStorage.setItem(RANGE_KEY, JSON.stringify({ from: fromInput.value, to: toInput.value })); } catch { /* 保存できなくてもよい */ }
+    };
+    fromInput.oninput = toInput.oninput = showLength;
+    showLength();
     const actions = el("div", "claws-office__actions");
     const previewButton = el("button", "claws-office__action", t(host, "replayPreview"));
     previewButton.type = "button";
@@ -615,9 +646,9 @@ const mount: ControlUiView = (container, context) => {
     actions.append(previewButton, recordButton);
     const status = el("p", "claws-office__note");
     status.setAttribute("aria-live", "polite");
-    panel.append(header, note, dateLabel, actions, status);
+    panel.append(header, note, dateLabel, rangeRow, lengthNote, actions, status);
     root.append(panel);
-    const busy = (on: boolean) => { previewButton.disabled = recordButton.disabled = date.disabled = on; };
+    const busy = (on: boolean) => { previewButton.disabled = recordButton.disabled = date.disabled = fromInput.disabled = toInput.disabled = on; };
 
     /** 選んだ日の記録を読み、ページの見た目を集めて、裏の枠で流す準備をする。 */
     const prepare = async (): Promise<ReplaySession | null> => {
@@ -661,7 +692,7 @@ const mount: ControlUiView = (container, context) => {
         // 記録の位置から今の位置へは歩かせず、その場に置き直す
         office?.setReducedMotion(true);
         applyMotion();
-      }, storedReplayOptions());
+      }, timeline.start + range().from * 60_000, timeline.start + range().to * 60_000);
     };
 
     /** 流しているあいだの画面（作っている絵をそのまま出す）。止めるか終われば閉じる。 */
@@ -720,7 +751,8 @@ const mount: ControlUiView = (container, context) => {
         const url = URL.createObjectURL(blob);
         const a = el("a");
         a.href = url;
-        a.download = `claws-office-${date.value}.mp4`;
+        const hhmm = (v: string) => (v || "07:00").replace(":", "");
+        a.download = `claws-office-${date.value}-${hhmm(fromInput.value)}-${hhmm(toInput.value)}.mp4`;
         a.click();
         setTimeout(() => URL.revokeObjectURL(url), 60_000);
         status.textContent = t(host, "replaySaved");

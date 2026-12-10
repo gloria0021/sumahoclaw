@@ -2,7 +2,7 @@
 // ページと同じ並び（上の帯にログ・左下にオフィス・右の列にエージェントの紹介・右上の角に時計）を 1920×1080 の絵に描いて組み立てる。
 // 画面を撮るのではなく、裏の枠でオフィスを描き、ほかは 2D で描く（マスター指定 2026-12-10）。プレビューは同じ絵を 2 分で流し、
 // 動画は 1 コマずつ描いて MP4 にする（WebCodecs ＋ mp4-muxer。案 B）。1 コマずつ進めるので、別のタブへ移っても抜けや止まりは出ない。
-import { clipTimeline, createReplay, replayOptions, seededRandom, tzMinutes } from "./replay-tracks.js";
+import { clipTimeline, createReplay, REPLAY_DEFAULTS, replaySeconds, seededRandom, tzMinutes } from "./replay-tracks.js";
 import { ArrayBufferTarget, Muxer } from "mp4-muxer";
 
 export type ReplayAgent = { id: string; name: string; description: string; preset: number };
@@ -82,22 +82,11 @@ function readable(img: HTMLImageElement): boolean {
  * 裏の枠 [frame] にオフィスを付け替え、コマ送りで流す準備をする。終わったら end() で元に戻す（[restore] でページの枠へ付け直す）。
  * 乱数は終わるまで固定の種に置き換える（何度作っても同じ動き）。
  */
-export type ReplayOptions = { hours?: number; timeScale?: number; speed?: number };
-/** 速さを試すための上書き（このブラウザの localStorage の claws-office:replay-options。例 {"hours":3,"timeScale":15,"speed":15}）。 */
-export function storedReplayOptions(): ReplayOptions {
-  try {
-    const value = JSON.parse(localStorage.getItem("claws-office:replay-options") ?? "{}");
-    const pick = (k: string, min: number, max: number) => (typeof value?.[k] === "number" && value[k] >= min && value[k] <= max ? { [k]: value[k] } : {});
-    return { ...pick("hours", 0.25, 24), ...pick("timeScale", 1, 3600), ...pick("speed", 1, 3600) };
-  } catch {
-    return {};
-  }
-}
-
-export async function startReplay(full: ReplayData, look: ReplayLook, office: ReplayOffice, preview: ReplayPreview, frame: HTMLElement, restore: () => void, options: ReplayOptions = {}): Promise<ReplaySession> {
-  const { fps, speed, seed, seconds, hours } = replayOptions(options);
-  const data: ReplayData = clipTimeline(full, hours);
-  const replay = createReplay(data, { seconds });
+/** [from]〜[to]（ミリ秒）の時間帯を流す。 */
+export async function startReplay(full: ReplayData, look: ReplayLook, office: ReplayOffice, preview: ReplayPreview, frame: HTMLElement, restore: () => void, from: number, to: number): Promise<ReplaySession> {
+  const { fps, speed, seed } = REPLAY_DEFAULTS;
+  const data: ReplayData = clipTimeline(full, from, to);
+  const replay = createReplay(data, { seconds: replaySeconds(data.start, data.end) });
   const frames = Math.ceil(replay.seconds * fps);
   const faces = await Promise.all(look.portraits.map(loadImage));
   const photos = new Map([...look.photos].filter(([, img]) => img.complete && img.naturalWidth > 0 && readable(img)));

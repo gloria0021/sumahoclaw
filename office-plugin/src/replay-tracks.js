@@ -3,23 +3,20 @@
 //   { start, end, tz?: '+09:00', agents: [{ id, name, preset? }], runs: [{ agentId, kind: 'session'|'job', start, end }], unread: [{ agentId, start, end }] }
 
 /**
- * 既定: 朝 7 時から 24 時間を 720 倍（120 秒）に縮め、人は 30 倍で走る。短い実行・未読も、机に着いて戻れるだけ（0.3 秒）は残す
- * （マスター指定 2026-12-10）。[hours] は流す長さ（時間）、[timeScale] は時計の速さ、[speed] は人の動きの速さ。
+ * 時計は 720 倍で固定（24 時間が 2 分。動画の 1 秒が 12 分）、人は 30 倍で走る。短い実行・未読も、机に着いて戻れるだけ（0.3 秒）は残す
+ * （マスター指定 2026-12-10）。動画の長さは、選んだ時間帯 ÷ 720。
  */
-export const REPLAY_DEFAULTS = Object.freeze({ hours: 24, timeScale: 720, fps: 30, speed: 30, minDesk: 0.3, minUnread: 0.3, seed: 8 });
+export const REPLAY_DEFAULTS = Object.freeze({ timeScale: 720, fps: 30, speed: 30, minDesk: 0.3, minUnread: 0.3, seed: 8 });
 
-/** 流す長さと速さ（既定に [options] を重ねる）。動画の秒数は 流す時間 ÷ 時計の速さ。 */
-export function replayOptions(options = {}) {
-  const o = { ...REPLAY_DEFAULTS, ...options };
-  return { ...o, seconds: (o.hours * 3600) / o.timeScale };
-}
+/** 動画の秒数（[from]〜[to] のミリ秒を 720 倍に縮めた長さ）。 */
+export const replaySeconds = (from, to) => (to - from) / 1000 / REPLAY_DEFAULTS.timeScale;
 
-/** タイムラインを、始まりから [hours] 時間だけに切る。 */
-export function clipTimeline(timeline, hours) {
-  const end = Math.min(timeline.end, timeline.start + hours * 3_600_000);
-  const keep = (x) => x.start < end && x.end > timeline.start;
-  const clip = (x) => ({ ...x, end: Math.min(x.end, end) });
-  return { ...timeline, end, runs: timeline.runs.filter(keep).map(clip), unread: timeline.unread.filter(keep).map(clip) };
+/** タイムラインを [from]〜[to]（ミリ秒）の時間帯に切る。またぐ実行・未読は端で切る。 */
+export function clipTimeline(timeline, from, to) {
+  const start = Math.max(timeline.start, from), end = Math.min(timeline.end, to);
+  const keep = (x) => x.start < end && x.end > start;
+  const clip = (x) => ({ ...x, start: Math.max(x.start, start), end: Math.min(x.end, end) });
+  return { ...timeline, start, end, runs: timeline.runs.filter(keep).map(clip), unread: timeline.unread.filter(keep).map(clip) };
 }
 
 /** 同じ種から同じ並びを出す乱数（mulberry32）。動画を何度作っても同じ動きにする。 */
@@ -45,7 +42,8 @@ export function tzMinutes(tz) {
  *   localAt は現地の時刻を UTC の欄に入れた Date（getUTC* で読む）。
  */
 export function createReplay(timeline, options = {}) {
-  const { seconds, minDesk, minUnread } = { ...replayOptions(), ...options };
+  const { minDesk, minUnread } = REPLAY_DEFAULTS;
+  const seconds = options.seconds ?? replaySeconds(timeline.start, timeline.end);
   const day = timeline.end - timeline.start;
   const toVideo = (ms) => ((ms - timeline.start) / day) * seconds;
   /** 区間を動画の秒にし、最短の長さを守って、重なり・接したものをまとめる。 */

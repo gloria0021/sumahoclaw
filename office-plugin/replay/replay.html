@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Claws Office replay</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #000; }
+  #stage { position: fixed; inset: 0; }
+  #stage canvas { display: block; width: 100%; height: 100%; }
+  /* 上の時計（SNS 向けの書き出しで重ねる。部屋はこの下に収める） */
+  #clock { position: fixed; left: 0; right: 0; top: 0; padding: 6vh 0 0; text-align: center; pointer-events: none;
+    font-family: "Inter", "Roboto", "Noto Sans", system-ui, sans-serif; color: #fff; text-shadow: 0 2px 12px rgba(0,0,0,.35); }
+  #clock .date { font-size: 2.4vh; letter-spacing: .3em; opacity: .85; }
+  #clock .time { font-size: 9vh; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: .04em; line-height: 1.1; }
+  #clock .title { font-size: 2vh; letter-spacing: .4em; opacity: .7; margin-top: .6vh; }
+  body.light #clock { color: #2b2b2b; text-shadow: 0 2px 12px rgba(255,255,255,.5); }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div id="clock"><div class="date"></div><div class="time"></div><div class="title">CLAWS OFFICE</div></div>
+<script type="module" src="./replay.js"></script>
+</body>
+</html>

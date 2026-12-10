@@ -1919,7 +1919,7 @@ function advanceWalk(p, seconds) {
 }
 // 止まっていたあいだの分を進める。[stillStopped] なら、続けて止まっているので数え直しの起点を今にする
 function catchUp(stillStopped) {
-  if (stoppedAt === null) return;
+  if (manual || stoppedAt === null) return;
   const now = performance.now(), seconds = (now - stoppedAt) / 1000;
   stoppedAt = stillStopped ? now : null;
   lastTime = now;   // 次のコマで同じ時間をもう一度進めない
@@ -1932,7 +1932,9 @@ function catchUp(stillStopped) {
 // あいだと、動く物が無く描き直しも要らないあいだは予約しない。再開は schedule() で必ず入れ直す（setPaused(false)・
 // 見えるようになった・状態が変わった＝invalidate）。止める条件にウィンドウのフォーカスは使わない（通知の欄を下ろしただけで止めない）
 let rafId = 0;
-const running = () => !!hero && !paused && !document.hidden;
+// コマ送り（録画用。preview.step で 1 コマずつ進める）。このあいだは requestAnimationFrame で描かず、止めていた分も足さない
+let manual = false, manualT = 0;
+const running = () => !!hero && !paused && !manual && !document.hidden;
 function schedule() { if (!rafId && running()) rafId = requestAnimationFrame(frame); }
 function invalidate() { dirty = true; schedule(); }
 document.addEventListener('visibilitychange', () => { if (running()) { catchUp(false); schedule(); } else noteStopped(); });
@@ -2093,4 +2095,13 @@ export const preview = {
   setZoom(v) { zoom = v; layout(); },
   takeFps() { const n = fpsCount; fpsCount = 0; return n; },
   debug: { people, held, desks, SCREEN_DRAW, choose: chooseNext, skip(sec) { simT += sec; }, get simT() { return simT; } },
+  /** コマ送りにする（記録からの再生と録画。office-plugin/replay）。オンのあいだは [step] で進めたときだけ描く。 */
+  setManual(v) { manual = !!v; if (!manual) { lastTime = performance.now(); invalidate(); } },
+  /** コマ送りで [dt] 秒進めて 1 コマ描く。 */
+  step(dt) {
+    if (!manual || !hero) return;
+    manualT += dt;
+    update(dt, manualT);
+    renderer.render(scene, shotCamera(manualT * 1000));
+  },
 };

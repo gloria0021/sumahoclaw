@@ -13,7 +13,7 @@ import type { contract } from "./contract.js";
 import { ActivityLog, type LogLine } from "./activity.js";
 import { ICONS, type IconName } from "./icons.generated.js";
 import { DeskTracker, moved, officeAgents, officePayload, orderedAgents, teamAgents, visibleAgents, withVisibility, type Layout } from "./office-state.js";
-import { play, record, startReplay, type ReplayData, type ReplayPreview, type ReplaySession } from "./replay-player.js";
+import { play, record, startReplay, storedReplayOptions, type ReplayData, type ReplayPreview, type ReplaySession } from "./replay-player.js";
 import "./control-ui.css";
 
 const PLUGIN_ID = "claws-office";
@@ -661,7 +661,7 @@ const mount: ControlUiView = (container, context) => {
         // 記録の位置から今の位置へは歩かせず、その場に置き直す
         office?.setReducedMotion(true);
         applyMotion();
-      });
+      }, storedReplayOptions());
     };
 
     /** 流しているあいだの画面（作っている絵をそのまま出す）。止めるか終われば閉じる。 */

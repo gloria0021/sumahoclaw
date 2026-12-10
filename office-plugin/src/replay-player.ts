@@ -2,7 +2,7 @@
 // ページと同じ並び（上の帯にログ・左下にオフィス・右の列にエージェントの紹介・右上の角に時計）を 1920×1080 の絵に描いて組み立てる。
 // 画面を撮るのではなく、裏の枠でオフィスを描き、ほかは 2D で描く（マスター指定 2026-12-10）。プレビューは同じ絵を 2 分で流し、
 // 動画は 1 コマずつ描いて MP4 にする（WebCodecs ＋ mp4-muxer。案 B）。1 コマずつ進めるので、別のタブへ移っても抜けや止まりは出ない。
-import { createReplay, REPLAY_DEFAULTS, seededRandom, tzMinutes } from "./replay-tracks.js";
+import { clipTimeline, createReplay, replayOptions, seededRandom, tzMinutes } from "./replay-tracks.js";
 import { ArrayBufferTarget, Muxer } from "mp4-muxer";
 
 export type ReplayAgent = { id: string; name: string; description: string; preset: number };
@@ -82,9 +82,22 @@ function readable(img: HTMLImageElement): boolean {
  * 裏の枠 [frame] にオフィスを付け替え、コマ送りで流す準備をする。終わったら end() で元に戻す（[restore] でページの枠へ付け直す）。
  * 乱数は終わるまで固定の種に置き換える（何度作っても同じ動き）。
  */
-export async function startReplay(data: ReplayData, look: ReplayLook, office: ReplayOffice, preview: ReplayPreview, frame: HTMLElement, restore: () => void): Promise<ReplaySession> {
-  const { fps, speed, seed } = REPLAY_DEFAULTS;
-  const replay = createReplay(data);
+export type ReplayOptions = { hours?: number; timeScale?: number; speed?: number };
+/** 速さを試すための上書き（このブラウザの localStorage の claws-office:replay-options。例 {"hours":3,"timeScale":15,"speed":15}）。 */
+export function storedReplayOptions(): ReplayOptions {
+  try {
+    const value = JSON.parse(localStorage.getItem("claws-office:replay-options") ?? "{}");
+    const pick = (k: string, min: number, max: number) => (typeof value?.[k] === "number" && value[k] >= min && value[k] <= max ? { [k]: value[k] } : {});
+    return { ...pick("hours", 0.25, 24), ...pick("timeScale", 1, 3600), ...pick("speed", 1, 3600) };
+  } catch {
+    return {};
+  }
+}
+
+export async function startReplay(full: ReplayData, look: ReplayLook, office: ReplayOffice, preview: ReplayPreview, frame: HTMLElement, restore: () => void, options: ReplayOptions = {}): Promise<ReplaySession> {
+  const { fps, speed, seed, seconds, hours } = replayOptions(options);
+  const data: ReplayData = clipTimeline(full, hours);
+  const replay = createReplay(data, { seconds });
   const frames = Math.ceil(replay.seconds * fps);
   const faces = await Promise.all(look.portraits.map(loadImage));
   const photos = new Map([...look.photos].filter(([, img]) => img.complete && img.naturalWidth > 0 && readable(img)));
@@ -344,13 +357,15 @@ export function play(session: ReplaySession, onTick: (progress: number) => void,
 
 /** 動画に使える H.264 の設定（上から順に試す。1080p は level 4.0 で足りる）。 */
 const CODECS = ["avc1.640028", "avc1.4d0028", "avc1.42e028"];
-const BITRATE = 10_000_000;
+/** 2 分までは 10 Mbps。長い動画はブラウザの中に持てる大きさに収めるため 5 Mbps（12 分で約 450MB）。 */
+const bitrateFor = (seconds: number) => (seconds > 300 ? 5_000_000 : 10_000_000);
 /** 裏のタブでも遅らされない「ひと息」（setTimeout は裏で 1 秒に 1 回まで絞られる）。 */
 const breathe = () => new Promise<void>((resolve) => { const c = new MessageChannel(); c.port1.onmessage = () => resolve(); c.port2.postMessage(null); });
 
 /** 動画にする: 1 コマずつ描いて MP4 に組み立てる。[signal] で中止できる。H.264 を作れないブラウザでは Error("unsupported")。 */
 export async function record(session: ReplaySession, onProgress: (progress: number) => void, signal: AbortSignal): Promise<Blob> {
   const fps = session.fps;
+  const BITRATE = bitrateFor(session.frames / fps);
   // WebCodecs は安全な接続（https・localhost）でしか使えない
   if (!window.isSecureContext) throw new Error("insecure");
   if (typeof VideoEncoder === "undefined") throw new Error("unsupported");

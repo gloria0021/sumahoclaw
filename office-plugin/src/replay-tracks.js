@@ -2,8 +2,25 @@
 // タイムラインは Gateway の replay.timeline（または replay/extract.mjs）が返す形:
 //   { start, end, tz?: '+09:00', agents: [{ id, name, preset? }], runs: [{ agentId, kind: 'session'|'job', start, end }], unread: [{ agentId, start, end }] }
 
-/** 既定: 1 日を 120 秒に縮め、人は 30 倍で走る。短い実行・未読も、机に着いて戻れるだけ（0.3 秒）は残す（マスター指定 2026-12-10）。 */
-export const REPLAY_DEFAULTS = Object.freeze({ seconds: 120, fps: 30, speed: 30, minDesk: 0.3, minUnread: 0.3, seed: 8 });
+/**
+ * 既定: 朝 7 時から 24 時間を 720 倍（120 秒）に縮め、人は 30 倍で走る。短い実行・未読も、机に着いて戻れるだけ（0.3 秒）は残す
+ * （マスター指定 2026-12-10）。[hours] は流す長さ（時間）、[timeScale] は時計の速さ、[speed] は人の動きの速さ。
+ */
+export const REPLAY_DEFAULTS = Object.freeze({ hours: 24, timeScale: 720, fps: 30, speed: 30, minDesk: 0.3, minUnread: 0.3, seed: 8 });
+
+/** 流す長さと速さ（既定に [options] を重ねる）。動画の秒数は 流す時間 ÷ 時計の速さ。 */
+export function replayOptions(options = {}) {
+  const o = { ...REPLAY_DEFAULTS, ...options };
+  return { ...o, seconds: (o.hours * 3600) / o.timeScale };
+}
+
+/** タイムラインを、始まりから [hours] 時間だけに切る。 */
+export function clipTimeline(timeline, hours) {
+  const end = Math.min(timeline.end, timeline.start + hours * 3_600_000);
+  const keep = (x) => x.start < end && x.end > timeline.start;
+  const clip = (x) => ({ ...x, end: Math.min(x.end, end) });
+  return { ...timeline, end, runs: timeline.runs.filter(keep).map(clip), unread: timeline.unread.filter(keep).map(clip) };
+}
 
 /** 同じ種から同じ並びを出す乱数（mulberry32）。動画を何度作っても同じ動きにする。 */
 export function seededRandom(seed) {
@@ -28,7 +45,7 @@ export function tzMinutes(tz) {
  *   localAt は現地の時刻を UTC の欄に入れた Date（getUTC* で読む）。
  */
 export function createReplay(timeline, options = {}) {
-  const { seconds, minDesk, minUnread } = { ...REPLAY_DEFAULTS, ...options };
+  const { seconds, minDesk, minUnread } = { ...replayOptions(), ...options };
   const day = timeline.end - timeline.start;
   const toVideo = (ms) => ((ms - timeline.start) / day) * seconds;
   /** 区間を動画の秒にし、最短の長さを守って、重なり・接したものをまとめる。 */

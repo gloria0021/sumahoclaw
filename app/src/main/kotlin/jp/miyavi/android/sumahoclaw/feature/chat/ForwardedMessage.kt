@@ -58,29 +58,62 @@ internal fun ForwardedMessage(
     modifier: Modifier = Modifier,
     reply: (@Composable (topInset: Dp) -> Unit)? = null,
 ) {
-    val agent = notice.agentId?.takeUnless { notice.automation }?.let(agents::get)
-    val name = notice.label
-        ?: agent?.name
-        ?: notice.agentId?.takeUnless { notice.automation }
-        ?: stringResource(if (notice.automation) R.string.chat_notice_forwarded_automation else R.string.chat_notice_forwarded_other)
     Column(modifier.fillMaxWidth()) {
-        Row(
-            Modifier.padding(start = FORWARDED_INDENT, bottom = Spacing.xs).semantics(mergeDescendants = true) { heading() },
-            horizontalArrangement = Arrangement.spacedBy(Spacing.s),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            SenderFace(notice, agents)
-            Text(name, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (timeLabel != null) {
-                Text(timeLabel, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-            }
-        }
+        SenderRow(notice, timeLabel, agents)
         OverlapColumn(overlap = FORWARDED_OVERLAP) {
             ForwardedBubble(text, messageId)
             reply?.invoke(FORWARDED_OVERLAP)
         }
     }
 }
+
+/**
+ * 自動化の結果が会話に直接届いたもの（announce の配信）。見回り（`sessions_send`）と同じ送り元の行（持ち主の顔とジョブのアイコン・
+ * ジョブの名前・時刻）を上に出し、吹き出しは届いたメッセージと同じ明るい面にして、普段の会話の応答と見分けられるようにする
+ * （マスター指定 2026-12-10）。中身は利用者に宛てた結果なので、畳まずに Markdown のまま全文を出す（[bubble] に任せる）。
+ */
+@Composable
+internal fun AutomationResultMessage(
+    label: AutomationLabel?,
+    sessionAgentId: String?,
+    timeLabel: String?,
+    agents: Map<String, Agent>,
+    modifier: Modifier = Modifier,
+    bubble: @Composable () -> Unit,
+) {
+    val notice = SystemNotice.Forwarded(label = label?.name, agentId = label?.agentId ?: sessionAgentId, automation = true)
+    Column(modifier.fillMaxWidth()) {
+        SenderRow(notice, timeLabel, agents)
+        bubble()
+    }
+}
+
+/** 送り元の行（顔・名前・時刻）。見出しとして読み上げる。 */
+@Composable
+private fun SenderRow(notice: SystemNotice.Forwarded, timeLabel: String?, agents: Map<String, Agent>) {
+    val agent = notice.agentId?.takeUnless { notice.automation }?.let(agents::get)
+    val name = notice.label
+        ?: agent?.name
+        ?: notice.agentId?.takeUnless { notice.automation }
+        ?: stringResource(if (notice.automation) R.string.chat_notice_forwarded_automation else R.string.chat_notice_forwarded_other)
+    Row(
+        Modifier.padding(start = FORWARDED_INDENT, bottom = Spacing.xs).semantics(mergeDescendants = true) { heading() },
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SenderFace(notice, agents)
+        Text(name, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (timeLabel != null) {
+            Text(timeLabel, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        }
+    }
+}
+
+/** 自動化の id → 名前と持ち主（[AutomationResultMessage] の送り元）。 */
+internal val LocalAutomationLabels = androidx.compose.runtime.compositionLocalOf<Map<String, AutomationLabel>> { emptyMap() }
+
+/** 会話に出ている自動化の結果の送り元を読む（エージェントの id と、自動化の id）。 */
+internal val LocalAutomationLabelLoader = androidx.compose.runtime.staticCompositionLocalOf<(String, Set<String>) -> Unit> { { _, _ -> } }
 
 /**
  * 送り元の顔。エージェントならその顔、自動化なら持ち主のエージェントの顔とジョブのアイコンを半分ずつ重ねて並べる

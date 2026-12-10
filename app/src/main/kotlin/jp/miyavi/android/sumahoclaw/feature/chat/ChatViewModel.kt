@@ -82,6 +82,9 @@ import kotlinx.serialization.json.put
 
 /** 会話の画面に出す 1 行（表示の準備を済ませたもの。AGENTS.md 1: 項目の中で整形しない）。 */
 @androidx.compose.runtime.Immutable
+/** 自動化の名前と持ち主（announce で届いた結果の送り元に出す）。 */
+data class AutomationLabel(val name: String, val agentId: String?)
+
 data class MessageUi(
     val message: ChatMessage,
     val timeLabel: String?,
@@ -270,19 +273,40 @@ class ChatViewModel(
     val automationBusy: kotlinx.coroutines.flow.StateFlow<Set<String>> get() = sessions.automationBusy
     private val automationCountJobs = mutableMapOf<String, kotlinx.coroutines.Job>()
 
+    /** 自動化の id → 名前と持ち主（会話に announce で届いた結果の送り元。件数を数えるときに一緒に覚える）。 */
+    private val _automationLabels = MutableStateFlow<Map<String, AutomationLabel>>(emptyMap())
+    val automationLabels: StateFlow<Map<String, AutomationLabel>> get() = _automationLabels
+    /** 名前を頼んだ自動化（無くなったジョブを何度も頼み直さない）。 */
+    private val requestedAutomationLabels = mutableSetOf<String>()
+
     /** パネルを開いたときに、そのエージェントの自動化の件数を数え直す（読めなければ前の値のまま。重ねて頼まない）。 */
     fun refreshAutomationCount(agentId: String) {
         if (automationCountJobs[agentId]?.isActive == true) return
+        automationCountJobs[agentId] = viewModelScope.launch { loadAutomations(agentId) }
+    }
+
+    /** 会話に届いた自動化の結果の送り元（ジョブの名前）を、まだ知らないものだけ読む。 */
+    fun loadAutomationLabels(agentId: String, jobIds: Set<String>) {
+        val missing = jobIds.filter { it !in _automationLabels.value && it !in requestedAutomationLabels }
+        if (missing.isEmpty() || automationCountJobs[agentId]?.isActive == true) return
+        requestedAutomationLabels += missing
         automationCountJobs[agentId] = viewModelScope.launch {
-            val count = try {
-                jp.miyavi.android.sumahoclaw.core.data.listAutomations(agentId) { gateway.request("cron.list", it) }.count { it.enabled }
-            } catch (error: CancellationException) {
-                throw error
-            } catch (_: Exception) {
-                null
-            }
-            if (count != null) _automationCounts.update { it + (agentId to count) }
+            if (!loadAutomations(agentId)) requestedAutomationLabels -= missing.toSet()
         }
+    }
+
+    /** エージェントの自動化を読み、件数と名前を覚える。読めなければ false（前の値のまま）。 */
+    private suspend fun loadAutomations(agentId: String): Boolean {
+        val jobs = try {
+            jp.miyavi.android.sumahoclaw.core.data.listAutomations(agentId) { gateway.request("cron.list", it) }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            return false
+        }
+        _automationCounts.update { it + (agentId to jobs.count { job -> job.enabled }) }
+        _automationLabels.update { it + jobs.associate { job -> job.id to AutomationLabel(job.name, job.agentId ?: agentId) } }
+        return true
     }
 
     private val selectedAgentId = MutableStateFlow<String?>(null)

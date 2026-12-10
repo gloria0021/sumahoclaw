@@ -177,6 +177,8 @@ fun AssistantMessage(
     chain: jp.miyavi.android.sumahoclaw.feature.chat.ReplyChain = jp.miyavi.android.sumahoclaw.feature.chat.ReplyChain.NONE,
     /** 吹き出しの上端に重なるもの（ほかの会話から届いた吹き出し）の高さ。そのぶん本文を下げて隠れないようにする。 */
     topInset: Dp = 0.dp,
+    /** 吹き出しの面。自動化の結果は届いたメッセージと同じ明るい面（`forwardedBubbleColor()`）。無ければ応答の面。 */
+    bubbleColor: androidx.compose.ui.graphics.Color? = null,
 ) {
     // 続いた応答では、あいだのツールの実行をまとめて最後の吹き出しの下の 1 行に出す
     // （吹き出しのあいだに挟むとつながって見えなかった。マスター指定 2026-12-08）
@@ -193,7 +195,7 @@ fun AssistantMessage(
         // ツールの実行だけのメッセージでは、空の吹き出しを出さない
         val hasBody = remember(blocks) { blocks.any { !(it is PartBlock.Single && it.part is MessagePart.ToolCall) } }
         // 文字を選んだメニューの「リアクション」と、下の 1 行が無い吹き出しの右下の絵文字（つながった途中の応答に付けるため）
-        if (hasBody || message.truncated && onShowFull != null) BubbleReactions(message.id, badge = chain.after) { ReplyBubble(continued = chain.before, continues = chain.after, topInset = topInset) {
+        if (hasBody || message.truncated && onShowFull != null) BubbleReactions(message.id, badge = chain.after) { ReplyBubble(continued = chain.before, continues = chain.after, topInset = topInset, color = bubbleColor) {
         blocks.forEach { block ->
             when (block) {
                 is PartBlock.Images -> MessageImages(block.images, { gallery ->
@@ -467,9 +469,15 @@ private fun ReplyLayout(
  * 左に寄せ、右に [ASSISTANT_BUBBLE_END_INSET] だけ余分に空ける（`Spacing.xl`。マスター指定 2026-12-07。0・8dp・16dp を試して戻した）。角は [assistantBubbleShape]。
  */
 @Composable
-private fun ReplyBubble(continued: Boolean = false, continues: Boolean = false, topInset: Dp = 0.dp, content: @Composable ColumnScope.() -> Unit) {
+private fun ReplyBubble(
+    continued: Boolean = false,
+    continues: Boolean = false,
+    topInset: Dp = 0.dp,
+    color: androidx.compose.ui.graphics.Color? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     Surface(
-        color = jp.miyavi.android.sumahoclaw.core.designsystem.assistantBubbleColor(),
+        color = color ?: jp.miyavi.android.sumahoclaw.core.designsystem.assistantBubbleColor(),
         shape = assistantBubbleShape(continued, continues),
         modifier = Modifier.fillMaxWidth().padding(end = ASSISTANT_BUBBLE_END_INSET),
     ) {

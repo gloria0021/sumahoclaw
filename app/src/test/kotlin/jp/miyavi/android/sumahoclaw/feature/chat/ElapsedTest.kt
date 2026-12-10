@@ -40,4 +40,12 @@ class ElapsedTest {
         // 実行の始まり（runId の末尾）から届くまで。形が違えば出さない（前の発言からは測らない）
         assertEquals(listOf(null, 5_000L, 25_000L, null), formatMessages(messages) { "" }.map { it.elapsedMs })
     }
+
+    @Test fun automationResult_knowsItsJob() {
+        val withJob = message("""{"role":"assistant","content":"x","timestamp":1,"openclawAutomation":{"kind":"cron","jobId":"j1","runId":"cron:j1:1"}}""", 0)
+        val fromRunId = message("""{"role":"assistant","content":"x","timestamp":1,"openclawAutomation":{"kind":"cron","runId":"cron:j2:1"}}""", 1)
+        val plain = message("""{"role":"assistant","content":"x","timestamp":1}""", 2)
+        // 送り元のジョブは jobId から、無ければ runId（cron:<jobId>:<開始>）から。普段の応答には無い
+        assertEquals(listOf("j1", "j2", null), listOf(withJob, fromRunId, plain).map { it.automationJobId })
+    }
 }

@@ -160,6 +160,11 @@ data class ChatMessage(
      * 回答までの時間の代わりに、実行の始まりから届くまでを出す（マスター指定 2026-12-09）。形が違えば null。
      */
     val automationStartedAt: Long? = null,
+    /**
+     * 結果を届けた自動化の id（`openclawAutomation.jobId`。無ければ runId の `cron:<jobId>:…` から）。
+     * 見回り（`sessions_send`）と同じく、送り元のジョブの名前と顔を上に出すのに使う（マスター指定 2026-12-10）。
+     */
+    val automationJobId: String? = null,
 ) {
     enum class Role { USER, ASSISTANT, TOOL_RESULT, SYSTEM }
 
@@ -456,6 +461,10 @@ internal object Parse {
             automationResult = obj.obj("openclawAutomation")?.string("kind") == "cron",
             automationStartedAt = obj.obj("openclawAutomation")?.takeIf { it.string("kind") == "cron" }
                 ?.string("runId")?.substringAfterLast(':')?.toLongOrNull(),
+            automationJobId = obj.obj("openclawAutomation")?.takeIf { it.string("kind") == "cron" }?.let { automation ->
+                automation.string("jobId")?.takeIf(String::isNotBlank)
+                    ?: automation.string("runId")?.split(':')?.takeIf { it.size >= 3 && it[0] == "cron" }?.get(1)?.takeIf(String::isNotBlank)
+            },
         )
     }
 

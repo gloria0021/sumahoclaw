@@ -248,11 +248,14 @@ internal fun ChatScreen(
     val folderDiffs by viewModel.folderDiffs.collectAsStateWithLifecycle()
     val automationCounts by viewModel.automationCounts.collectAsStateWithLifecycle()
     val automationBusy by viewModel.automationBusy.collectAsStateWithLifecycle()
+    val automationLabels by viewModel.automationLabels.collectAsStateWithLifecycle()
     val reactionsSupported by viewModel.reactionsSupported.collectAsStateWithLifecycle()
     CompositionLocalProvider(
         jp.miyavi.android.sumahoclaw.feature.chat.sidebar.LocalAutomationBusy provides automationBusy,
         jp.miyavi.android.sumahoclaw.feature.chat.sidebar.LocalAutomationCounts provides automationCounts,
         jp.miyavi.android.sumahoclaw.feature.chat.sidebar.LocalAutomationCountLoader provides viewModel::refreshAutomationCount,
+        LocalAutomationLabels provides automationLabels,
+        LocalAutomationLabelLoader provides viewModel::loadAutomationLabels,
         jp.miyavi.android.sumahoclaw.feature.chat.sidebar.LocalHeadBranches provides headBranches,
         jp.miyavi.android.sumahoclaw.feature.chat.sidebar.LocalFolderDiffs provides folderDiffs,
         jp.miyavi.android.sumahoclaw.feature.chat.sidebar.LocalDiffLoader provides viewModel::diffSummary,
@@ -1368,6 +1371,16 @@ private fun MessageList(
     val oldestKey = rows.firstOrNull()?.key
     // ほかの会話から届いた吹き出しの送り元は、エージェントの顔と表示名で出す
     val agentsById = remember(state.agents.agents) { state.agents.agents.associateBy { it.id } }
+    // 自動化の結果（announce）の送り元は、ジョブの名前で出す。会話に出ている自動化の名前を、知らなければ読む
+    val sessionAgentId = remember(state.currentSessionKey) {
+        state.currentSessionKey?.split(':')?.takeIf { it.size >= 2 && it[0] == "agent" }?.get(1)
+    }
+    val automationLabels = LocalAutomationLabels.current
+    val loadAutomationLabels = LocalAutomationLabelLoader.current
+    val resultJobs = remember(rows) { rows.flatMap { row -> row.items.mapNotNull { it.message.automationJobId } }.toSet() }
+    LaunchedEffect(sessionAgentId, resultJobs) {
+        if (sessionAgentId != null && resultJobs.isNotEmpty()) loadAutomationLabels(sessionAgentId, resultJobs)
+    }
     val live = chat?.live
     val liveText = live?.text.orEmpty()
     when {
@@ -1557,7 +1570,30 @@ private fun MessageList(
                         if (modelChange != null) ModelChangeDivider(modelChange, Modifier.padding(bottom = Spacing.l))
                         UserMessage(message, item.timeLabel, onOpenImage, onOpenVideo, onCopy = onCopy, onReuse = onReuse)
                     }
-                    ChatMessage.Role.ASSISTANT, ChatMessage.Role.SYSTEM -> AssistantMessage(
+                    ChatMessage.Role.ASSISTANT, ChatMessage.Role.SYSTEM -> if (message.automationResult) {
+                        // 自動化の結果（announce）: 見回りと同じく、ジョブからの連絡と分かる形で出す（マスター指定 2026-12-10）
+                        AutomationResultMessage(
+                            label = message.automationJobId?.let(automationLabels::get),
+                            sessionAgentId = sessionAgentId,
+                            timeLabel = item.timeLabel,
+                            agents = agentsById,
+                            modifier = itemModifier,
+                        ) {
+                            AssistantMessage(
+                                message = message,
+                                markdown = item.markdown,
+                                precedingTools = row.tools,
+                                timeLabel = item.timeLabel,
+                                elapsedMs = item.elapsedMs,
+                                onCopy = onCopy,
+                                onOpenImage = onOpenImage,
+                                onOpenVideo = onOpenVideo,
+                                onShowFull = null,
+                                chain = row.chain,
+                                bubbleColor = jp.miyavi.android.sumahoclaw.core.designsystem.forwardedBubbleColor(),
+                            )
+                        }
+                    } else AssistantMessage(
                         message = message,
                         markdown = item.markdown,
                         precedingTools = row.tools,

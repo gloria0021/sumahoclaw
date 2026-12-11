@@ -108,8 +108,8 @@ private fun UsageLine(provider: ProviderUsage, windows: List<UsageWindow>, perce
 }
 
 /**
- * 1 本の細い線に 2 つの枠を重ねる（マスター指定 2026-12-11）: 下に 1週間（[back]。同じテーマ色を地へ寄せた明るい色）、
- * 上に 5時間（[front]。テーマの色）。% は線のすぐ右に「5時間 / 1週間」。線の長さは数字を除いた幅で 100%。
+ * 2 本の細い線を上下に並べる（マスター指定 2026-12-11）: 上に 5時間（[front]。テーマの色）、下に 1週間（[back]。同じテーマ色を
+ * 地へ寄せた明るい色）。% は線のすぐ右に「5時間 / 1週間」。線の長さは数字を除いた幅で 100%。
  * 上限に近い（80% 以上）枠はその層を error 寄りにする。線の伸びはばねで動かし、描くときに読む（毎フレームの再構成をしない）。
  */
 @Composable
@@ -126,22 +126,11 @@ private fun UsageBar(front: Float, back: Float?, text: String, modifier: Modifie
     val backShown by animateFloatAsState((back ?: 0f).coerceIn(0f, 1f), spec, label = "panelUsageBack")
     // 線は数字の左の幅だけで 0〜100% を表す（数字の後ろまで含めて測ると、隠れた分だけ多く塗って見えた。マスター指摘 2026-12-11）
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            Modifier
-                .weight(1f)
-                .height(lineHeight)
-                .drawBehind {
-                    val h = size.height
-                    val radius = CornerRadius(h / 2, h / 2)
-                    fun layer(color: androidx.compose.ui.graphics.Color, fraction: Float) {
-                        val width = size.width * fraction
-                        if (width > 0f) drawRoundRect(color, size = Size(width.coerceAtLeast(h), h), cornerRadius = radius)
-                    }
-                    drawRoundRect(track, cornerRadius = radius)
-                    if (back != null) layer(backColor, backShown)
-                    layer(frontColor, frontShown)
-                },
-        )
+        // 上に 5時間、下に 1週間の 2 本の細い線（重ねると数字より細く見えたので上下に並べた。マスター指定 2026-12-11）
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            UsageLineTrack({ frontShown }, frontColor, track, lineHeight)
+            if (back != null) UsageLineTrack({ backShown }, backColor, track, lineHeight)
+        }
         Text(
             text,
             style = MaterialTheme.typography.labelSmall,
@@ -149,6 +138,23 @@ private fun UsageBar(front: Float, back: Float?, text: String, modifier: Modifie
             maxLines = 1,
         )
     }
+}
+
+/** 1 本の細い線（地の上に使った割合だけ塗る）。[fraction] は描くときに読む（伸びるあいだ再構成しない）。 */
+@Composable
+private fun UsageLineTrack(fraction: () -> Float, color: androidx.compose.ui.graphics.Color, track: androidx.compose.ui.graphics.Color, height: androidx.compose.ui.unit.Dp) {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(height)
+            .drawBehind {
+                val h = size.height
+                val radius = CornerRadius(h / 2, h / 2)
+                drawRoundRect(track, cornerRadius = radius)
+                val width = size.width * fraction()
+                if (width > 0f) drawRoundRect(color, size = Size(width.coerceAtLeast(h), h), cornerRadius = radius)
+            },
+    )
 }
 
 /** 1週間の層を、テーマの色から地の色へ寄せる割合（5時間の層より明るく見せる）。 */

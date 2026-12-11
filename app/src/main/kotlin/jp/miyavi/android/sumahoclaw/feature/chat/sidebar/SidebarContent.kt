@@ -18,6 +18,10 @@ import androidx.compose.ui.layout.layout
 import jp.miyavi.android.sumahoclaw.core.designsystem.FloatingIconButton
 import androidx.compose.foundation.layout.height
 import androidx.compose.ui.unit.dp
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.ui.layout.onSizeChanged
+import jp.miyavi.android.sumahoclaw.core.designsystem.expandEnter
+import jp.miyavi.android.sumahoclaw.core.designsystem.shrinkExit
 import androidx.compose.ui.unit.TextUnitType
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.text.TextStyle
@@ -231,6 +235,16 @@ fun SidePanel(
     }
     val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val grouping = currentAgent?.id?.let { groupingByAgent[it] } ?: SessionGrouping.UPDATED
+    // 下端の使用枠（マスター指定 2026-12-11）。パネルが見えたら、古くなっていれば読み直す
+    val usage = LocalPanelUsage.current?.filter { stripWindows(it.windows).isNotEmpty() }.orEmpty()
+    val refreshUsage = LocalPanelUsageRefresh.current
+    val panelConnected = connection is ConnectionState.Connected
+    LaunchedEffect(panelVisible, panelConnected) { if (panelVisible && panelConnected) refreshUsage() }
+    val showUsage = panelConnected && usage.isNotEmpty()
+    // 使用枠の帯の高さ（ナビゲーションバーの分を含む）。タブをその上に浮かせ、一覧の末尾をタブの分だけ空ける
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    var usageHeight by remember { mutableStateOf(0.dp) }
+    val listBottom = if (showUsage) 0.dp else bottomInset
     ProvideScreenHaze(hazeState) {
         // 会話（surface）より一段沈んだ面にして、会話の下にある引き出しに見せる（Gemini 型。マスター指定 2026-11-26）
         Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = modifier.fillMaxSize()) {
@@ -414,7 +428,7 @@ fun SidePanel(
                                         state = sessionsByAgent[currentAgent.id] ?: SessionListState(),
                                         selectedSessionKey = selectedSessionKey,
                                         timeLabel = timeLabel,
-                                        contentPadding = PaddingValues(bottom = bottomInset + Dimens.minTouchTarget + Spacing.xxl),
+                                        contentPadding = PaddingValues(bottom = listBottom + Dimens.minTouchTarget + Spacing.xxl),
                                         onSelect = { commitAgent(); onSelectSession(it) },
                                         onRename = onRename,
                                         onArchive = onArchive,
@@ -426,6 +440,17 @@ fun SidePanel(
                                     )
                                 }
                             }
+                        }
+                        // 一覧の下に、プロバイダの使用枠を細い線で（マスター指定 2026-12-11）。タブはこの上に浮かせる
+                        AnimatedVisibility(visible = showUsage, enter = expandEnter(), exit = shrinkExit()) {
+                            PanelUsageStrip(
+                                usage,
+                                Modifier
+                                    .onSizeChanged { usageHeight = with(density) { it.height.toDp() } }
+                                    .padding(horizontal = Spacing.xl)
+                                    .padding(top = Spacing.s, bottom = Spacing.m)
+                                    .navigationBarsPadding(),
+                            )
                         }
                     }
                 }
@@ -447,8 +472,9 @@ fun SidePanel(
                         hazeState = hazeState,
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
-                            .windowInsetsPadding(WindowInsets.navigationBars)
-                            .padding(horizontal = Spacing.l, vertical = Spacing.l),
+                            // 使用枠を出しているときはその上に浮かせる（重ならないように。マスター指定 2026-12-11）
+                            .then(if (showUsage) Modifier.padding(bottom = usageHeight) else Modifier.windowInsetsPadding(WindowInsets.navigationBars))
+                            .padding(horizontal = Spacing.l, vertical = if (showUsage) Spacing.s else Spacing.l),
                     ) {
                         Row(Modifier.horizontalScroll(rememberScrollState())) {
                             PillTabs(

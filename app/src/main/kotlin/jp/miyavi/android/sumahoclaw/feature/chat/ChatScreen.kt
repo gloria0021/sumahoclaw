@@ -250,6 +250,9 @@ internal fun ChatScreen(
     val automationBusy by viewModel.automationBusy.collectAsStateWithLifecycle()
     val automationLabels by viewModel.automationLabels.collectAsStateWithLifecycle()
     val reactionsSupported by viewModel.reactionsSupported.collectAsStateWithLifecycle()
+    // サイドパネルの下の使用枠（マスター指定 2026-12-11）
+    val panelUsage by viewModel.panelUsage.collectAsStateWithLifecycle()
+    val usageLocation by viewModel.usageLocation.collectAsStateWithLifecycle()
     CompositionLocalProvider(
         jp.miyavi.android.sumahoclaw.feature.chat.sidebar.LocalAutomationBusy provides automationBusy,
         jp.miyavi.android.sumahoclaw.feature.chat.sidebar.LocalAutomationCounts provides automationCounts,
@@ -259,6 +262,9 @@ internal fun ChatScreen(
         jp.miyavi.android.sumahoclaw.feature.chat.sidebar.LocalHeadBranches provides headBranches,
         jp.miyavi.android.sumahoclaw.feature.chat.sidebar.LocalFolderDiffs provides folderDiffs,
         jp.miyavi.android.sumahoclaw.feature.chat.sidebar.LocalDiffLoader provides viewModel::diffSummary,
+        jp.miyavi.android.sumahoclaw.feature.chat.sidebar.LocalPanelUsage provides panelUsage,
+        LocalUsageInSheet provides (usageLocation == jp.miyavi.android.sumahoclaw.core.settings.UsageLocation.SESSION_SHEET),
+        jp.miyavi.android.sumahoclaw.feature.chat.sidebar.LocalPanelUsageRefresh provides viewModel::refreshPanelUsage,
         // メッセージの下の「見た」のリアクション（マスター指定 2026-12-08）
         jp.miyavi.android.sumahoclaw.feature.chat.message.LocalReactions provides
             if (!reactionsSupported) null
@@ -1068,6 +1074,7 @@ fun ChatContent(
                 loadContext = actions.loadContext,
                 loadHostStats = actions.loadHostStats,
                 cache = actions.sheetCache,
+                showProviderUsage = LocalUsageInSheet.current,
                 saving = pendingSetting?.first,
                 savedTick = ::savedTick,
                 onSelect = { setting, value -> actions.updateSetting(setting, value) },
@@ -1841,3 +1848,6 @@ private fun TextAttachmentSheet(
         }
     }
 }
+
+/** プロバイダの使用枠をセッションのシートに出すか（出す場所の設定。マスター指定 2026-12-11）。 */
+internal val LocalUsageInSheet = androidx.compose.runtime.compositionLocalOf { false }

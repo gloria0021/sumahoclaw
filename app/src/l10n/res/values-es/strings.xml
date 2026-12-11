@@ -913,7 +913,7 @@
     <string name="settings_notify_replies">Respuesta completada</string>
     <string name="settings_notify_test">Enviar notificación de prueba</string>
     <string name="settings_provider_usage">Mostrar límites de uso de proveedores</string>
-    <string name="settings_provider_usage_details">Elige qué proveedores muestran sus límites de uso en la hoja de la sesión. Los proveedores que desactives no se consultarán para obtener el uso.</string>
+    <string name="settings_provider_usage_details">Elige dónde se muestran los límites de uso y qué proveedores incluir. Los proveedores desactivados no se consultan para obtener su uso.</string>
     <string name="settings_provider_usage_value">Mostrando %1$d de %2$d</string>
     <string name="settings_push_failed_forbidden">El remitente la rechazó. Toca para registrar de nuevo</string>
     <string name="settings_push_failed_gateway">El remitente no está conectado al Gateway</string>
@@ -954,6 +954,9 @@
     <string name="settings_uptime_days">%1$d d %2$d h %3$d min</string>
     <string name="settings_uptime_hours">%1$d h %2$d min</string>
     <string name="settings_uptime_minutes">%1$d min</string>
+    <string name="settings_usage_location">Dónde mostrar</string>
+    <string name="settings_usage_location_panel">Panel lateral</string>
+    <string name="settings_usage_location_sheet">Hoja de la sesión</string>
     <string name="settings_usage_source_gateway">Valor del Gateway</string>
     <string name="settings_version">Versión %1$s</string>
     <string name="settings_virtual_office">Oficina virtual (función experimental)</string>

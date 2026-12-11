@@ -155,6 +155,8 @@ fun ComposerSessionSheet(
     loadHostStats: suspend () -> HostStats?,
     /** 前回の値。あれば 1 フレーム目からそれで組む。 */
     cache: SheetUsageCache,
+    /** プロバイダの使用枠をこのシートに出すか（出す場所をサイドパネルにしていれば false。マスター指定 2026-12-11）。 */
+    showProviderUsage: Boolean = true,
     /** 保存中の設定（その場所で読み込み表示）。 */
     saving: SessionSetting? = null,
     /** 設定ごとの保存できた回数（増えたら一瞬チェック）。 */
@@ -176,7 +178,7 @@ fun ComposerSessionSheet(
     val providers by produceState(cache.providers) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             kotlinx.coroutines.coroutineScope {
-                launch { cache.providers = loadUsage() }
+                if (showProviderUsage) launch { cache.providers = loadUsage() }
                 cache.providerUpdates.collect { loaded ->
                     awaitOpened()
                     value = loaded
@@ -277,7 +279,11 @@ fun ComposerSessionSheet(
                         }
                     },
                 )
-                Usage(session = session, breakdown = breakdown, providers = providers, host = host, collapseEmptyProviders = cache.anyProviderHidden)
+                Usage(
+                    session = session, breakdown = breakdown,
+                    providers = if (showProviderUsage) providers else emptyList(), host = host,
+                    collapseEmptyProviders = cache.anyProviderHidden || !showProviderUsage,
+                )
             }
         }
     }
@@ -803,7 +809,7 @@ private fun windowKind(label: String): WindowKind? = when (label.trim().lowercas
 
 /** Gateway の窓の名前（5h・Week など）を、分かるものだけ訳す。 */
 @Composable
-private fun windowLabel(label: String): String = when (windowKind(label)) {
+internal fun windowLabel(label: String): String = when (windowKind(label)) {
     WindowKind.FIVE_HOURS -> stringResource(R.string.usage_window_5h)
     WindowKind.WEEK -> stringResource(R.string.usage_window_week)
     WindowKind.DAY -> stringResource(R.string.usage_window_day)

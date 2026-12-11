@@ -903,7 +903,7 @@
     <string name="settings_notify_replies">回复完成</string>
     <string name="settings_notify_test">发送测试通知</string>
     <string name="settings_provider_usage">显示提供商用量额度</string>
-    <string name="settings_provider_usage_details">选择在会话面板中显示用量额度的提供商。已关闭的提供商不会查询用量。</string>
+    <string name="settings_provider_usage_details">选择用量额度的显示位置，以及要显示的提供商。已关闭的提供商不会查询用量。</string>
     <string name="settings_provider_usage_value">显示 %1$d / %2$d 条</string>
     <string name="settings_push_failed_forbidden">发送端拒绝了请求。点按可重新注册</string>
     <string name="settings_push_failed_gateway">发送端未连接到 Gateway</string>
@@ -944,6 +944,9 @@
     <string name="settings_uptime_days">%1$d天%2$d小时%3$d分钟</string>
     <string name="settings_uptime_hours">%1$d小时%2$d分钟</string>
     <string name="settings_uptime_minutes">%1$d分钟</string>
+    <string name="settings_usage_location">显示位置</string>
+    <string name="settings_usage_location_panel">侧边栏</string>
+    <string name="settings_usage_location_sheet">会话面板</string>
     <string name="settings_usage_source_gateway">来自 Gateway 的值</string>
     <string name="settings_version">版本 %1$s</string>
     <string name="settings_virtual_office">虚拟办公室（实验功能）</string>

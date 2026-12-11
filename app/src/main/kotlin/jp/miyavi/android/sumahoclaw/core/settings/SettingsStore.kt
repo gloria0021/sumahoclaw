@@ -272,6 +272,13 @@ class SettingsStore(context: Context) {
         p[HIDDEN_USAGE_PROVIDERS] = if (shown) current - provider.name else current + provider.name
     }
 
+    /** プロバイダの使用枠を出す場所（マスター指定 2026-12-11）。既定はサイドパネルの下。 */
+    val usageLocation: Flow<UsageLocation> = store.data.map { p ->
+        UsageLocation.entries.firstOrNull { it.name == p[USAGE_LOCATION] } ?: UsageLocation.SIDE_PANEL
+    }.distinctUntilChanged()
+
+    suspend fun setUsageLocation(location: UsageLocation) = store.edit { it[USAGE_LOCATION] = location.name }
+
     /** 触感フィードバック（設定 → 機能）。 */
     val haptics: Flow<HapticSettings> = store.data.map { p ->
         HapticSettings(
@@ -392,6 +399,7 @@ class SettingsStore(context: Context) {
         val THINKING_PHRASES = stringPreferencesKey("thinking_phrases")
         val VIRTUAL_OFFICE = booleanPreferencesKey("virtual_office")
         val HIDDEN_USAGE_PROVIDERS = stringSetPreferencesKey("hidden_usage_providers")
+        val USAGE_LOCATION = stringPreferencesKey("usage_location")
         val OFFICE_THEME = stringPreferencesKey("office_theme")
         val OFFICE_AVATARS = stringPreferencesKey("office_avatars")
         val HAPTICS_ENABLED = booleanPreferencesKey("haptics_enabled")
@@ -404,3 +412,6 @@ private inline fun <reified T : Enum<T>> String?.toEnum(default: T): T =
 
 /** 使用枠の表示を設定で切り替えられるプロバイダ（設定の並びの順）。 */
 enum class UsageProvider { CHATGPT, CLAUDE, ANTIGRAVITY }
+
+/** プロバイダの使用枠を出す場所: サイドパネルの下（細い線）か、セッションのシート（液面の帯）。 */
+enum class UsageLocation { SIDE_PANEL, SESSION_SHEET }

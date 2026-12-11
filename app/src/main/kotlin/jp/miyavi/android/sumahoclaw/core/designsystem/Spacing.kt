@@ -110,6 +110,10 @@ object Dimens {
     val replySourceFace = 16.dp
     /** 応答の下の操作（コピー・返信・リアクション）の押せる範囲を重ねる幅。48dp の範囲どうしを重ね、18dp のアイコンの間を 14dp にする。 */
     val footerActionOverlap = 16.dp
+    /** サイドパネルの下の使用枠の線の太さ（場所を取らない細い線。マスター指定 2026-12-11）。 */
+    val panelUsageLine = 2.dp
+    /** サイドパネルの下の使用枠の、プロバイダ名の幅の上限（長い名前は省略記号で切る）。 */
+    val panelUsageName = 72.dp
     /** 入力欄の上に出すスラッシュコマンドの候補の最大の高さ（超えると候補の中でスクロール）。 */
     val slashMenuMaxHeight = 280.dp
     /** 聞き取り中の声の波形の高さ・線の太さ・間隔。 */

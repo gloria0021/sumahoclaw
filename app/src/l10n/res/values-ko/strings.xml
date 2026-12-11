@@ -903,7 +903,7 @@
     <string name="settings_notify_replies">응답 완료</string>
     <string name="settings_notify_test">테스트 알림 보내기</string>
     <string name="settings_provider_usage">제공업체 사용 한도 표시</string>
-    <string name="settings_provider_usage_details">세션 시트에 사용 한도를 표시할 제공업체를 선택합니다. 끈 제공업체는 사용량을 조회하지 않습니다.</string>
+    <string name="settings_provider_usage_details">사용 한도를 표시할 위치와 표시할 프로바이더를 선택합니다. 끈 프로바이더는 사용량을 조회하지 않습니다.</string>
     <string name="settings_provider_usage_value">%2$d개 중 %1$d개 표시</string>
     <string name="settings_push_failed_forbidden">발신 측에서 거부했어요. 누르면 다시 등록해요</string>
     <string name="settings_push_failed_gateway">발신 측이 Gateway에 연결되어 있지 않아요</string>
@@ -944,6 +944,9 @@
     <string name="settings_uptime_days">%1$d일 %2$d시간 %3$d분</string>
     <string name="settings_uptime_hours">%1$d시간 %2$d분</string>
     <string name="settings_uptime_minutes">%1$d분</string>
+    <string name="settings_usage_location">표시 위치</string>
+    <string name="settings_usage_location_panel">사이드 패널</string>
+    <string name="settings_usage_location_sheet">세션 시트</string>
     <string name="settings_usage_source_gateway">Gateway 값</string>
     <string name="settings_version">버전 %1$s</string>
     <string name="settings_virtual_office">가상 오피스(실험 기능)</string>

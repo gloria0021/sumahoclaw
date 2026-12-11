@@ -903,7 +903,7 @@
     <string name="settings_notify_replies">応答の完了</string>
     <string name="settings_notify_test">テスト通知を送る</string>
     <string name="settings_provider_usage">プロバイダの使用枠を表示</string>
-    <string name="settings_provider_usage_details">セッションのシートに使用枠を出すプロバイダを選びます。オフにしたプロバイダは使用量を取りに行きません。</string>
+    <string name="settings_provider_usage_details">使用枠を出す場所と、出すプロバイダを選びます。オフにしたプロバイダは使用量を取りに行きません。</string>
     <string name="settings_provider_usage_value">%1$d / %2$d 件を表示</string>
     <string name="settings_push_failed_forbidden">送り手に断られました。押すともう一度登録します</string>
     <string name="settings_push_failed_gateway">送り手が Gateway につながっていません</string>
@@ -944,6 +944,9 @@
     <string name="settings_uptime_days">%1$d日%2$d時間%3$d分</string>
     <string name="settings_uptime_hours">%1$d時間%2$d分</string>
     <string name="settings_uptime_minutes">%1$d分</string>
+    <string name="settings_usage_location">表示する場所</string>
+    <string name="settings_usage_location_panel">サイドパネル</string>
+    <string name="settings_usage_location_sheet">セッションのシート</string>
     <string name="settings_usage_source_gateway">Gateway の値</string>
     <string name="settings_version">バージョン %1$s</string>
     <string name="settings_virtual_office">バーチャルオフィス（実験機能）</string>

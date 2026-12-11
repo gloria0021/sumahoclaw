@@ -951,7 +951,7 @@
     <string name="settings_uptime_minutes">%1$d Min.</string>
     <string name="settings_usage_location">Anzeigeort</string>
     <string name="settings_usage_location_panel">Seitenleiste</string>
-    <string name="settings_usage_location_sheet">Sitzungs-Sheet</string>
+    <string name="settings_usage_location_sheet">In der Sitzung</string>
     <string name="settings_usage_source_gateway">Wert vom Gateway</string>
     <string name="settings_version">Version %1$s</string>
     <string name="settings_virtual_office">Virtuelles Büro (experimentell)</string>

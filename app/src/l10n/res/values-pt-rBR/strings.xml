@@ -956,7 +956,7 @@
     <string name="settings_uptime_minutes">%1$dmin</string>
     <string name="settings_usage_location">Onde mostrar</string>
     <string name="settings_usage_location_panel">Painel lateral</string>
-    <string name="settings_usage_location_sheet">Planilha da sessão</string>
+    <string name="settings_usage_location_sheet">Na sessão</string>
     <string name="settings_usage_source_gateway">Valor do Gateway</string>
     <string name="settings_version">Versão %1$s</string>
     <string name="settings_virtual_office">Escritório virtual (experimental)</string>

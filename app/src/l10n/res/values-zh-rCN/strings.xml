@@ -946,7 +946,7 @@
     <string name="settings_uptime_minutes">%1$d分钟</string>
     <string name="settings_usage_location">显示位置</string>
     <string name="settings_usage_location_panel">侧边栏</string>
-    <string name="settings_usage_location_sheet">会话面板</string>
+    <string name="settings_usage_location_sheet">会话内</string>
     <string name="settings_usage_source_gateway">来自 Gateway 的值</string>
     <string name="settings_version">版本 %1$s</string>
     <string name="settings_virtual_office">虚拟办公室（实验功能）</string>

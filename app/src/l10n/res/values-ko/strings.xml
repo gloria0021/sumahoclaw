@@ -946,7 +946,7 @@
     <string name="settings_uptime_minutes">%1$d분</string>
     <string name="settings_usage_location">표시 위치</string>
     <string name="settings_usage_location_panel">사이드 패널</string>
-    <string name="settings_usage_location_sheet">세션 시트</string>
+    <string name="settings_usage_location_sheet">세션 내</string>
     <string name="settings_usage_source_gateway">Gateway 값</string>
     <string name="settings_version">버전 %1$s</string>
     <string name="settings_virtual_office">가상 오피스(실험 기능)</string>

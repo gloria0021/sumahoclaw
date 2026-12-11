@@ -951,7 +951,7 @@
     <string name="settings_uptime_minutes">%1$dm</string>
     <string name="settings_usage_location">Where to show</string>
     <string name="settings_usage_location_panel">Side panel</string>
-    <string name="settings_usage_location_sheet">Session sheet</string>
+    <string name="settings_usage_location_sheet">In session</string>
     <string name="settings_usage_source_gateway">Value from Gateway</string>
     <string name="settings_version">Version %1$s</string>
     <string name="settings_virtual_office">Virtual office (experimental)</string>

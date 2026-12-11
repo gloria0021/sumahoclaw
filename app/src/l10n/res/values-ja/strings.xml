@@ -946,7 +946,7 @@
     <string name="settings_uptime_minutes">%1$d分</string>
     <string name="settings_usage_location">表示する場所</string>
     <string name="settings_usage_location_panel">サイドパネル</string>
-    <string name="settings_usage_location_sheet">セッションのシート</string>
+    <string name="settings_usage_location_sheet">セッション内</string>
     <string name="settings_usage_source_gateway">Gateway の値</string>
     <string name="settings_version">バージョン %1$s</string>
     <string name="settings_virtual_office">バーチャルオフィス（実験機能）</string>

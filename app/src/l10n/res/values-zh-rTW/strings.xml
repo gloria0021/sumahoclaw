@@ -946,7 +946,7 @@
     <string name="settings_uptime_minutes">%1$d 分鐘</string>
     <string name="settings_usage_location">顯示位置</string>
     <string name="settings_usage_location_panel">側邊面板</string>
-    <string name="settings_usage_location_sheet">工作階段面板</string>
+    <string name="settings_usage_location_sheet">工作階段內</string>
     <string name="settings_usage_source_gateway">來自 Gateway 的值</string>
     <string name="settings_version">版本 %1$s</string>
     <string name="settings_virtual_office">虛擬辦公室（實驗性功能）</string>

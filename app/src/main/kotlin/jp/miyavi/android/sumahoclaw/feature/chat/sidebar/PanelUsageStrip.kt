@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import jp.miyavi.android.sumahoclaw.R
@@ -60,12 +62,13 @@ internal val LocalPanelUsageRefresh = staticCompositionLocalOf<() -> Unit> { {} 
 @Composable
 internal fun PanelUsageStrip(providers: List<ProviderUsage>, modifier: Modifier = Modifier) {
     val percent = remember { NumberFormat.getPercentInstance() }
+    val integer = remember { NumberFormat.getIntegerInstance() }
     // 1 行に 2 つのプロバイダを並べる（マスター指定 2026-12-11）。奇数なら最後の行の右は空けて、幅をそろえる
     val shown = remember(providers) { providers.map { it to stripWindows(it.windows) }.filter { it.second.isNotEmpty() } }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         shown.chunked(STRIP_PROVIDERS_PER_ROW).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.l)) {
-                row.forEach { (provider, windows) -> UsageLine(provider, windows, percent, Modifier.weight(1f)) }
+                row.forEach { (provider, windows) -> UsageLine(provider, windows, percent, integer, Modifier.weight(1f)) }
                 repeat(STRIP_PROVIDERS_PER_ROW - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
@@ -80,7 +83,7 @@ internal fun stripWindows(windows: List<UsageWindow>): List<UsageWindow> {
 }
 
 @Composable
-private fun UsageLine(provider: ProviderUsage, windows: List<UsageWindow>, percent: NumberFormat, modifier: Modifier = Modifier) {
+private fun UsageLine(provider: ProviderUsage, windows: List<UsageWindow>, percent: NumberFormat, integer: NumberFormat, modifier: Modifier = Modifier) {
     val brand = remember(provider) { providerBrand(provider.ids, provider.name) }
     val name = if (brand == ProviderBrand.OPENAI) "ChatGPT" else provider.name
     val labels = windows.map { windowLabel(it.label) }
@@ -102,7 +105,7 @@ private fun UsageLine(provider: ProviderUsage, windows: List<UsageWindow>, perce
         UsageBar(
             front = windows[0].usedFraction,
             back = windows.getOrNull(1)?.usedFraction,
-            text = windows.joinToString(" / ") { percent.format(it.usedFraction) },
+            numbers = remember(windows) { windows.map { integer.format(Math.round(it.usedFraction * 100)) } },
             modifier = Modifier.weight(1f),
         )
     }
@@ -114,7 +117,7 @@ private fun UsageLine(provider: ProviderUsage, windows: List<UsageWindow>, perce
  * 上限に近い（80% 以上）枠はその層を error 寄りにする。線の伸びはばねで動かし、描くときに読む（毎フレームの再構成をしない）。
  */
 @Composable
-private fun UsageBar(front: Float, back: Float?, text: String, modifier: Modifier = Modifier) {
+private fun UsageBar(front: Float, back: Float?, numbers: List<String>, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     val frontWarn = contextLevel(front) == ContextLevel.HIGH
     val backWarn = back != null && contextLevel(back) == ContextLevel.HIGH
@@ -136,12 +139,22 @@ private fun UsageBar(front: Float, back: Float?, text: String, modifier: Modifie
             UsageLineTrack({ frontShown }, frontColor, track, Modifier.height(Dimens.panelUsageLine))
             if (back != null) UsageLineTrack({ backShown }, backColor, track, Modifier.height(Dimens.panelUsageLine))
         }
-        Text(
-            text,
-            style = MaterialTheme.typography.labelSmall,
-            color = if (frontWarn || backWarn) colors.error else colors.onSurfaceVariant,
-            maxLines = 1,
-        )
+        // 数字は線と同じ色で対応させ、% は最後に 1 つだけ（マスター指定 2026-12-11。「47% / 58%」は冗長、「47/58」は分数に見える）。
+        // 1週間の数字は線と同じ明るい色から始め、地との文字のコントラストが WCAG AA に届くまで濃くする
+        val frontText = frontColor
+        val backText = remember(backColor, colors.surfaceContainerLow) { readableOn(backColor, if (backWarn) colors.error else colors.primary, colors.surfaceContainerLow) }
+        val muted = colors.onSurfaceVariant
+        val styled = remember(numbers, frontText, backText, muted) {
+            androidx.compose.ui.text.buildAnnotatedString {
+                withStyle(androidx.compose.ui.text.SpanStyle(color = frontText)) { append(numbers[0]) }
+                numbers.getOrNull(1)?.let { second ->
+                    append(" ")
+                    withStyle(androidx.compose.ui.text.SpanStyle(color = backText)) { append(second) }
+                }
+                withStyle(androidx.compose.ui.text.SpanStyle(color = muted)) { append("%") }
+            }
+        }
+        Text(styled, style = MaterialTheme.typography.labelSmall, maxLines = 1)
     }
 }
 
@@ -159,6 +172,28 @@ private fun UsageLineTrack(fraction: () -> Float, color: androidx.compose.ui.gra
             },
     )
 }
+
+/**
+ * [light]（線と同じ明るい色）を、地 [background] の上で文字として読める濃さ（コントラスト比 4.5 以上。WCAG AA）になるまで
+ * [strong]（元のテーマの色）へ寄せる。
+ */
+internal fun readableOn(light: androidx.compose.ui.graphics.Color, strong: androidx.compose.ui.graphics.Color, background: androidx.compose.ui.graphics.Color): androidx.compose.ui.graphics.Color {
+    fun contrast(a: androidx.compose.ui.graphics.Color): Float {
+        val la = a.luminance() + 0.05f
+        val lb = background.luminance() + 0.05f
+        return maxOf(la, lb) / minOf(la, lb)
+    }
+    var t = 0f
+    var color = light
+    while (contrast(color) < READABLE_CONTRAST && t < 1f) {
+        t = (t + READABLE_STEP).coerceAtMost(1f)
+        color = lerp(light, strong, t)
+    }
+    return color
+}
+
+private const val READABLE_CONTRAST = 4.5f
+private const val READABLE_STEP = 0.1f
 
 /** 1週間の層を、テーマの色から地の色へ寄せる割合（5時間の層より明るく見せる）。 */
 private const val BACK_LAYER_MIX = 0.55f

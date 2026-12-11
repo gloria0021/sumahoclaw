@@ -285,6 +285,11 @@
     <string name="chat_reaction_pick_cd">React with %1$s</string>
     <string name="chat_reaction_remove_cd">Remove %1$s reaction</string>
     <string name="chat_remove_attachment_cd">Remove attachment</string>
+    <string name="chat_reply_cancel_cd">Cancel reply</string>
+    <string name="chat_reply_cd">Reply</string>
+    <string name="chat_reply_source_open">Go to original message</string>
+    <string name="chat_reply_source_unknown">Agent</string>
+    <string name="chat_reply_to">Reply to %1$s</string>
     <string name="chat_resources_title">Resources</string>
     <string name="chat_reuse_cd">Copy to input</string>
     <string name="chat_scroll_bottom_cd">Jump to latest</string>

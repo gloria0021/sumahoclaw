@@ -123,6 +123,8 @@ data class ComposerState(
     val images: List<PendingImage> = emptyList(),
     /** 引用とコピーしたテキスト（添付の列にタイルで並べる。マスター指定 2026-11-26）。 */
     val texts: List<PendingText> = emptyList(),
+    /** 返信先のエージェントの発言（入力欄の上の端に帯で出し、送るときに引用にする。マスター指定 2026-12-11）。 */
+    val replyTo: ReplyTarget? = null,
     val sending: Boolean = false,
     val sessionOptions: Map<SessionSetting, String> = emptyMap(),
     val updatingSettings: Boolean = false,
@@ -880,6 +882,15 @@ class ChatViewModel(
         _composer.update { it.copy(texts = it.texts + PendingText(java.util.UUID.randomUUID().toString(), PendingText.Kind.QUOTE, trimmed)) }
     }
 
+    /** エージェントの発言に返信する（応答の下の 1 行の返信ボタン）。[text] はつながった応答なら全文。 */
+    fun startReply(messageId: String, text: String) {
+        val excerpt = replyExcerpt(text)
+        if (excerpt.isBlank()) return
+        _composer.update { it.copy(replyTo = ReplyTarget(messageId, excerpt)) }
+    }
+
+    fun cancelReply() = _composer.update { it.copy(replyTo = null) }
+
     /** 長い貼り付けを、コピーしたテキストのタイルにする。 */
     fun addPastedText(text: String) {
         val id = java.util.UUID.randomUUID().toString()
@@ -908,7 +919,7 @@ class ChatViewModel(
         val typed = composer.text.trim()
         if (composer.updatingSettings || (typed.isEmpty() && composer.images.isEmpty() && composer.texts.isEmpty())) return
         val pastes = composer.texts.filter { it.kind == PendingText.Kind.PASTE }
-        val quoted = withQuotes(typed, composer.texts.filter { it.kind == PendingText.Kind.QUOTE }.map { it.text })
+        val quoted = withReply(typed, composer.replyTo, composer.texts.filter { it.kind == PendingText.Kind.QUOTE }.map { it.text })
         // コピーしたテキストは .txt の添付で送る。新しいチャットの最初の 1 通は添付を運べないので本文の後ろに入れる
         val text = if (currentChat.value == null && pastes.isNotEmpty()) {
             (listOf(quoted) + pastes.map { it.text }).filter(String::isNotBlank).joinToString("\n\n")

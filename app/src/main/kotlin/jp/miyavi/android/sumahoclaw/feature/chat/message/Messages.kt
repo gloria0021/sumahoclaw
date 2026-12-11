@@ -94,6 +94,10 @@ fun UserMessage(
     onCopy: ((String) -> Unit)? = null,
     /** 文を入力欄へ写す（送り直し・手直し用）。送れないときは null。 */
     onReuse: ((String) -> Unit)? = null,
+    /** 見せる本文（返信なら先頭の引用を外したもの）。null なら記録のまま。 */
+    bodyText: String? = null,
+    /** 吹き出しの上端に重なるもの（返信先の元の発言）の高さ。そのぶん本文を下げる。 */
+    topInset: Dp = 0.dp,
 ) {
     androidx.compose.runtime.CompositionLocalProvider(jp.miyavi.android.sumahoclaw.core.data.LocalMessageScope provides message.id) {
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
@@ -104,7 +108,7 @@ fun UserMessage(
         val files = remember(message.parts) { message.parts.filterIsInstance<MessagePart.File>() }
         files.forEach { FileAttachment(it, message.id, Modifier.padding(bottom = Spacing.s)) }
         message.parts.filterIsInstance<MessagePart.Video>().forEach { MessageVideo(it.url, onOpenVideo) }
-        val text = message.text
+        val text = bodyText ?: message.text
         if (text.isNotBlank()) {
             // 利用者のメッセージの面はテーマの濃い色（OpenClaw なら赤み）。背景のオフホワイトと見分けやすくする
             val accent = accentContainer()
@@ -121,9 +125,9 @@ fun UserMessage(
                         val decorate = rememberSearchDecorator(LocalSearchHighlight.current)
                         if (decorate != null) {
                             // 検索で当たった行は、一致に色を付けた素の文字で（リンクの飾りより一致を見せる）
-                            Text(decorate(AnnotatedString(text)), style = bodyTextStyle(), modifier = Modifier.padding(horizontal = Spacing.l, vertical = Spacing.s))
+                            Text(decorate(AnnotatedString(text)), style = bodyTextStyle(), modifier = Modifier.padding(horizontal = Spacing.l).padding(top = Spacing.s + topInset, bottom = Spacing.s))
                         } else {
-                            LinkText(text, style = bodyTextStyle(), modifier = Modifier.padding(horizontal = Spacing.l, vertical = Spacing.s))
+                            LinkText(text, style = bodyTextStyle(), modifier = Modifier.padding(horizontal = Spacing.l).padding(top = Spacing.s + topInset, bottom = Spacing.s))
                         }
                     }
                 }
@@ -179,6 +183,8 @@ fun AssistantMessage(
     topInset: Dp = 0.dp,
     /** 吹き出しの面。自動化の結果は届いたメッセージと同じ明るい面（`forwardedBubbleColor()`）。無ければ応答の面。 */
     bubbleColor: androidx.compose.ui.graphics.Color? = null,
+    /** この発言に返信する（コピーの右のボタン。マスター指定 2026-12-11）。[String] はつながった応答なら全文。返信できなければ null。 */
+    onReply: ((String) -> Unit)? = null,
 ) {
     // 続いた応答では、あいだのツールの実行をまとめて最後の吹き出しの下の 1 行に出す
     // （吹き出しのあいだに挟むとつながって見えなかった。マスター指定 2026-12-08）
@@ -242,13 +248,18 @@ fun AssistantMessage(
                 }
                 elapsedMs?.let { ElapsedLabel(it, automation = message.automationResult) }
                 if (footerTools) ToolToggle(tools, toolsOpen, compact = true) { toolsOpen = !toolsOpen }
-                // 返信（入力欄へ引用）は外した。文字を選んで「プロンプトに入力」で足す（マスター指定 2026-11-25）
                 if (text.isNotBlank()) {
                     IconButton(onClick = { onCopy(copyText) }, modifier = Modifier.offset(x = -Spacing.s)) {
                         Icon(painterResource(R.drawable.ic_huge_copy), contentDescription = stringResource(R.string.action_copy), tint = metadataColor, modifier = Modifier.size(Dimens.smallIcon))
                     }
+                    // 返信（入力欄の上の端に返信先の帯を出す。マスター指定 2026-12-11）。コピーとのあいだはリアクションと同じく詰める
+                    onReply?.let { reply ->
+                        IconButton(onClick = { reply(copyText) }, modifier = Modifier.offset(x = -Spacing.l)) {
+                            Icon(painterResource(R.drawable.ic_huge_reply), contentDescription = stringResource(R.string.chat_reply_cd), tint = metadataColor, modifier = Modifier.size(Dimens.smallIcon))
+                        }
+                    }
                     // リアクション（マスター指定 2026-12-08。Control UI のリアクションに倣う）
-                    MessageReactionControls(message.id, metadataColor, Modifier.offset(x = -Spacing.l))
+                    MessageReactionControls(message.id, metadataColor, Modifier.offset(x = if (onReply != null) -(Spacing.l + Spacing.s) else -Spacing.l))
                 }
             }
         }

@@ -250,6 +250,11 @@
     <string name="session_menu_history">履歴</string>
     <string name="session_menu_search">メッセージを検索</string>
     <string name="session_menu_agent_settings">エージェント設定</string>
+    <string name="chat_reply_cd">返信</string>
+    <string name="chat_reply_to">%1$s への返信</string>
+    <string name="chat_reply_cancel_cd">返信をやめる</string>
+    <string name="chat_reply_source_open">元のメッセージへ移動</string>
+    <string name="chat_reply_source_unknown">エージェント</string>
     <string name="panel_search">会話検索</string>
     <plurals name="panel_automations_enabled">
         <item quantity="other">有効 %1$d 件</item>

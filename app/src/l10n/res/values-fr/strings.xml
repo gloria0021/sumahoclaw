@@ -286,6 +286,11 @@
     <string name="chat_reaction_pick_cd">Réagir avec %1$s</string>
     <string name="chat_reaction_remove_cd">Retirer la réaction %1$s</string>
     <string name="chat_remove_attachment_cd">Retirer la pièce jointe</string>
+    <string name="chat_reply_cancel_cd">Annuler la réponse</string>
+    <string name="chat_reply_cd">Répondre</string>
+    <string name="chat_reply_source_open">Aller au message d\'origine</string>
+    <string name="chat_reply_source_unknown">Agent</string>
+    <string name="chat_reply_to">En réponse à %1$s</string>
     <string name="chat_resources_title">Ressources</string>
     <string name="chat_reuse_cd">Copier dans la saisie</string>
     <string name="chat_scroll_bottom_cd">Aller au dernier message</string>

@@ -18,6 +18,8 @@ data class ChatRow(
     val tools: List<MessagePart.ToolCall>,
     /** 同じ実行の応答が続くときのつながり（連結して見せる。マスター指定 2026-12-08）。 */
     val chain: ReplyChain = ReplyChain.NONE,
+    /** 自分の発言がエージェントの発言への返信なら、その返信（元の発言を上端に重ねて見せる。マスター指定 2026-12-11）。 */
+    val reply: ReplyRef? = null,
 ) {
     val last: MessageUi get() = items.last()
 
@@ -88,10 +90,31 @@ internal fun buildChatRows(
     val rowKeys = chatRowKeys(groups.map { it.first().message.id })
     val oldRows = previous.associateBy { it.key }
     val chains = replyChains(groups)
+    val replies = replyRefs(groups)
     return groups.mapIndexed { i, group ->
         val old = oldRows[rowKeys[i]]
-        if (old != null && old.chain == chains[i] && old.items.size == group.size && old.items.indices.all { old.items[it] === group[it] }) old
-        else ChatRow(rowKeys[i], group, rowTools(group), chains[i])
+        if (old != null && old.chain == chains[i] && old.reply == replies[i] && old.items.size == group.size && old.items.indices.all { old.items[it] === group[it] }) old
+        else ChatRow(rowKeys[i], group, rowTools(group), chains[i], replies[i])
+    }
+}
+
+/**
+ * 行ごとの返信（自分の発言の行だけ）。行は古い順なので、それまでのエージェントの発言を新しい順に [REPLY_SEARCH_LIMIT] 件まで持って比べる。
+ * ほかの会話から届いたもの・お知らせは返信先にしない
+ */
+internal fun replyRefs(groups: List<List<MessageUi>>): List<ReplyRef?> {
+    val recent = ArrayDeque<ChatMessage>()
+    return groups.map { group ->
+        val last = group.last().message
+        val reply = if (last.role == ChatMessage.Role.USER && last.text.startsWith(">")) resolveReply(last, recent) else null
+        group.forEach { ui ->
+            val m = ui.message
+            if (m.role == ChatMessage.Role.ASSISTANT && m.notice == null && !m.interSession && m.text.isNotBlank()) {
+                recent.addFirst(m)
+                if (recent.size > REPLY_SEARCH_LIMIT) recent.removeLast()
+            }
+        }
+        reply
     }
 }
 

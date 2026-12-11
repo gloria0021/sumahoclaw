@@ -284,6 +284,11 @@
     <string name="chat_reaction_pick_cd">%1$s 리액션 추가</string>
     <string name="chat_reaction_remove_cd">%1$s 리액션 제거</string>
     <string name="chat_remove_attachment_cd">첨부 제거</string>
+    <string name="chat_reply_cancel_cd">답장 취소</string>
+    <string name="chat_reply_cd">답장</string>
+    <string name="chat_reply_source_open">원본 메시지로 이동</string>
+    <string name="chat_reply_source_unknown">에이전트</string>
+    <string name="chat_reply_to">%1$s에게 답장</string>
     <string name="chat_resources_title">리소스</string>
     <string name="chat_reuse_cd">입력란에 복사</string>
     <string name="chat_scroll_bottom_cd">최신 메시지로 이동</string>

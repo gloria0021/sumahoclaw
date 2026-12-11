@@ -48,6 +48,13 @@
 - Skill Workshop の「💾 Learned: …」は吹き出しにせず、リセット・圧縮と同じ線のあいだの 1 行にする。見分けるのは記録の印（`openclawDeliveryMirror` の `plugin-notice` / `skill-workshop` / `skills-changed`）だけで、本文は見ない
 - 電球のアイコン・「学習済み · 更新 スキル名」（`labelMedium`・`onSurfaceVariant`、2 行まで）・右に「元に戻す」（`skills.workshop.undo`。戻しているあいだは小さな輪、戻したらチェックと「元に戻しました」、失敗したら下に `error` の一言と触感の failure）。説明があれば、一言を押すと下に開く。スキルの名前は押せない（アプリに Skill Workshop の画面が無い）
 
+**返信**（マスター指定 2026-12-11。プレビューで案 A〜C を並べて C に決めた。`ReplyQuote.kt`・`ForwardedMessage.kt` の `ReplyToMessage`）
+- 応答の下の 1 行の、コピーの右に返信のボタン（`ic_huge_reply`）。押すと入力欄にフォーカスし、入力欄の白い面の上の端に返信先の帯を出す（左に `primary` の縦線 `Dimens.quoteBar`、「〜への返信」`labelMedium`・`primary` と相手の顔、元の発言の書き出し 1 行 `onSurfaceVariant`、右に ×）。帯は `expandEnter` / `shrinkExit`。引用のタイル（文字の一部を材料として渡す）とは役割が違うので形を変える
+- Gateway には返信先の欄が無いので、送るときは元の発言の書き出し（行頭の Markdown の印を外した先頭 2 行・200 字まで。切ったら「…」）を Markdown の引用にして本文の先頭に付ける（ほかの引用より前）
+- 会話の中: 自分の発言が引用で始まり、その中身がそれより前のエージェントの発言（新しい方から 200 件まで）の書き出しと同じなら返信として見せる。元の発言の小さな吹き出し（応答の面 `assistantBubbleColor()`、`shapes.large`、会話の背景の色の縁 2dp。顔 `Dimens.replySourceFace`・名前 `labelLarge`・書き出し 1 行 `labelMedium`）を、自分の吹き出しの上端に 16dp 重ねて右に寄せる（右は 32dp 空ける。届いたメッセージの重ね方の右寄せ）。自分の吹き出しは引用を外した本文だけを出す
+- 元の吹き出しを押すと、その発言へ動いて移り、行を `primary` で一瞬薄く光らせる（`slowEffectsSpec` で消す）。読み込んでいない古い発言なら何もしない
+- 文の途中を「プロンプトに入力」で引用したもの・元が見つからないものは、今までどおりの引用
+
 **ほかの会話から届いたメッセージ**（2026-12-09。マスター指定。エージェントも人として、話しかけてきたように見せる。`ForwardedMessage.kt`）
 - `provenance.kind = inter_session`（自動化の `sessions_send` の指示、ほかのエージェントの依頼）は、線の 1 行ではなく吹き出しで出す。線のあいだの 1 行はシステムのお知らせ（リセット・圧縮・学習済み）だけ
 - グループチャットの形: 左に寄せ、上に送り元の顔（`Dimens.avatar`）・名前（`labelLarge`）・時刻（`labelMedium`）。エージェントなら顔と表示名（一覧の名前）、自動化なら持ち主のエージェントの顔と自動化のアイコンを半分ずつ重ねて並べ（顔が前、アイコンは右に半分見せる。間を会話の背景の色の縁 2dp で切る。持ち主が一覧にいなければアイコンだけ）、ジョブ名（`senderSession.label`）。分からなければ「自動化」「ほかの会話」

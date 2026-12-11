@@ -26,11 +26,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import jp.miyavi.android.sumahoclaw.R
@@ -178,10 +181,69 @@ private fun ForwardedBubble(text: String, messageId: String) {
     }
 }
 
-/** 1 つ目（届いた吹き出し）を前に、2 つ目（返事）をその下端に [overlap] だけ重ねて縦に並べる。 */
+/**
+ * 自分の発言がエージェントの発言への返信なら、元の発言の小さな吹き出しを自分の吹き出しの上端に重ねる（マスター指定 2026-12-11。
+ * プレビューで案 A〜C を並べて C に決めた。届いたメッセージの見せ方と同じ重ね方を、右寄せで）。元の吹き出しを押すとそこへ移る。
+ * [bubble] は自分の吹き出し。重なる高さを受け取り、そのぶん本文を下げる。
+ */
 @Composable
-private fun OverlapColumn(overlap: Dp, content: @Composable () -> Unit) {
-    Layout(content) { measurables, constraints ->
+internal fun ReplyToMessage(
+    reply: ReplyRef,
+    agent: Agent?,
+    onOpenSource: () -> Unit,
+    modifier: Modifier = Modifier,
+    bubble: @Composable (topInset: Dp) -> Unit,
+) {
+    OverlapColumn(overlap = FORWARDED_OVERLAP, alignEnd = true, modifier = modifier) {
+        ReplySourceBubble(reply, agent, onOpenSource)
+        bubble(FORWARDED_OVERLAP)
+    }
+}
+
+/** 返信先の元の発言（顔・名前・書き出し 1 行）。応答の吹き出しと同じ面で、相手の発言の切れ端と分かるようにする。 */
+@Composable
+private fun ReplySourceBubble(reply: ReplyRef, agent: Agent?, onOpen: () -> Unit) {
+    val shape = MaterialTheme.shapes.large
+    val openLabel = stringResource(R.string.chat_reply_source_open)
+    Surface(
+        onClick = onOpen,
+        color = jp.miyavi.android.sumahoclaw.core.designsystem.assistantBubbleColor(),
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        shape = shape,
+        // 自分の吹き出しとの境目を、会話の背景の色の縁で切る（届いたメッセージの顔と同じ切り方）
+        border = androidx.compose.foundation.BorderStroke(Dimens.avatarStackGap, chatBackgroundColor()),
+        modifier = Modifier
+            .padding(start = Dimens.userBubbleStartInset + Spacing.l, end = REPLY_SOURCE_END_INSET)
+            .semantics { onClick(label = openLabel) { onOpen(); true } },
+    ) {
+        Column(Modifier.padding(horizontal = Spacing.m, vertical = Spacing.s)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+                if (agent != null) AgentAvatar(agent, size = Dimens.replySourceFace)
+                Text(
+                    agent?.name ?: stringResource(R.string.chat_reply_source_unknown),
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Text(
+                reply.excerpt,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/**
+ * 1 つ目（届いた吹き出し・返信先）を前に、2 つ目（返事・自分の吹き出し）をその下端に [overlap] だけ重ねて縦に並べる。
+ * [alignEnd] なら右に寄せる（自分の発言は右寄せ）。
+ */
+@Composable
+internal fun OverlapColumn(overlap: Dp, alignEnd: Boolean = false, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Layout(content, modifier) { measurables, constraints ->
         val loose = constraints.copy(minHeight = 0)
         val placeables = measurables.map { it.measure(loose) }
         val first = placeables.getOrNull(0)
@@ -190,9 +252,11 @@ private fun OverlapColumn(overlap: Dp, content: @Composable () -> Unit) {
         val secondY = (first?.height ?: 0) - if (second != null) shift else 0
         val height = if (second != null) (secondY + second.height).coerceAtLeast(first?.height ?: 0) else first?.height ?: 0
         val width = placeables.maxOfOrNull { it.width } ?: 0
-        layout(width.coerceIn(constraints.minWidth, constraints.maxWidth), height.coerceIn(constraints.minHeight, constraints.maxHeight)) {
-            second?.place(0, secondY, zIndex = 0f)
-            first?.place(0, 0, zIndex = 1f)
+        val layoutWidth = width.coerceIn(constraints.minWidth, constraints.maxWidth)
+        layout(layoutWidth, height.coerceIn(constraints.minHeight, constraints.maxHeight)) {
+            fun x(w: Int) = if (alignEnd) layoutWidth - w else 0
+            second?.place(x(second.width), secondY, zIndex = 0f)
+            first?.place(x(first.width), 0, zIndex = 1f)
         }
     }
 }
@@ -205,7 +269,39 @@ internal fun plainForwardedText(text: String): String =
 private val FORWARDED_INDENT = Spacing.l
 /** 届いた吹き出しの右の空き（返事の吹き出しの右の空き 24dp より広く）。 */
 private val FORWARDED_END_INSET = Spacing.xxl + Spacing.l
+/** 返信先の吹き出しの右の空き（自分の吹き出しの右端より内側に寄せ、重なりを見せる）。 */
+private val REPLY_SOURCE_END_INSET = Spacing.xxl
 /** 届いた吹き出しを返事の吹き出しに重ねる高さ。 */
 private val FORWARDED_OVERLAP = Spacing.l
 /** 畳んだときの行数。 */
 private const val FORWARDED_COLLAPSED_LINES = 3
+
+/**
+ * 返信先へ移ったとき、元の発言の行を一瞬だけ `primary` で薄く光らせる（どれへ移ったかを見せる）。[trigger] が変わるたびに 1 回。
+ * 不透明度は描くときに読む（毎フレームの再構成をしない。AGENTS.md 1）。色の変化なので effects のトークンで消す。
+ */
+@Composable
+internal fun Modifier.replyFlash(trigger: Int?): Modifier {
+    val alpha = remember { androidx.compose.animation.core.Animatable(0f) }
+    val spec = MaterialTheme.motionScheme.slowEffectsSpec<Float>()
+    androidx.compose.runtime.LaunchedEffect(trigger) {
+        if (trigger == null) return@LaunchedEffect
+        alpha.snapTo(1f)
+        alpha.animateTo(0f, spec)
+    }
+    val color = MaterialTheme.colorScheme.primary
+    val shape = MaterialTheme.shapes.large
+    return this.then(
+        Modifier.drawWithContent {
+            drawContent()
+            val a = alpha.value
+            if (a > 0f) {
+                val outline = shape.createOutline(size, layoutDirection, this)
+                drawOutline(outline, color.copy(alpha = REPLY_FLASH_ALPHA * a))
+            }
+        },
+    )
+}
+
+/** 返信先を光らせるときの濃さ（いちばん濃いとき）。 */
+private const val REPLY_FLASH_ALPHA = 0.18f

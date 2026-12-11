@@ -284,6 +284,11 @@
     <string name="chat_reaction_pick_cd">添加 %1$s 回应</string>
     <string name="chat_reaction_remove_cd">移除 %1$s 回应</string>
     <string name="chat_remove_attachment_cd">移除附件</string>
+    <string name="chat_reply_cancel_cd">取消回复</string>
+    <string name="chat_reply_cd">回复</string>
+    <string name="chat_reply_source_open">跳转到原消息</string>
+    <string name="chat_reply_source_unknown">智能体</string>
+    <string name="chat_reply_to">回复 %1$s</string>
     <string name="chat_resources_title">资源</string>
     <string name="chat_reuse_cd">复制到输入框</string>
     <string name="chat_scroll_bottom_cd">跳到最新消息</string>

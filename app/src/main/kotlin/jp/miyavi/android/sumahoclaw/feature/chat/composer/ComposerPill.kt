@@ -15,6 +15,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.StrokeCap
@@ -126,6 +128,9 @@ internal fun ComposerPill(
     running: Boolean,
     enabled: Boolean,
     focusRequester: FocusRequester,
+    /** 返信先の発言のエージェント（帯の顔と名前）。 */
+    replyAgent: jp.miyavi.android.sumahoclaw.core.data.Agent? = null,
+    onCancelReply: () -> Unit = {},
     voice: VoiceInputState,
     model: String?,
     contextFraction: Float?,
@@ -216,6 +221,12 @@ internal fun ComposerPill(
             fixedOpacity = FIELD_OPACITY,
             tint = GlassTint.FIELD,
         ) {
+            // 返信先の帯（マスター指定 2026-12-11）。入力欄の面の上の端から伸ばす。消える間も中身を残すため、最後の返信先を覚えておく
+            var shownReply by remember { androidx.compose.runtime.mutableStateOf(state.replyTo) }
+            if (state.replyTo != null) shownReply = state.replyTo
+            AnimatedVisibility(visible = state.replyTo != null, enter = expandEnter(), exit = shrinkExit()) {
+                shownReply?.let { ReplyBar(it, replyAgent, onCancelReply) }
+            }
             // 添付は入力欄の中、文字の上に並べる（マスター指定 2026-11-24。外に浮かせると背景と同化する）。
             // 押すと全画面のプレビュー、右上の × で外す
             AnimatedVisibility(visible = state.images.isNotEmpty() || state.texts.isNotEmpty(), enter = expandEnter(), exit = shrinkExit()) {
@@ -417,6 +428,57 @@ private fun PermissionButton(control: PermissionControl, onOpen: () -> Unit, mod
  * 引用・コピーしたテキストのタイル。画像の添付と同じ大きさ・形・影・右上の ×（マスター指定 2026-11-26）。
  * 中に先頭の数行を小さく薄く、下に種類と文字数。押すと全文のプレビュー。
  */
+/**
+ * 入力中の返信先（左に `primary` の縦線、「〜への返信」と元の発言の書き出し 1 行、右に ×）。
+ * 引用のタイル（文字の一部を材料として渡す）とは役割が違うので、形を変えて帯にする（マスター指定 2026-12-11）。
+ */
+@Composable
+private fun ReplyBar(
+    reply: jp.miyavi.android.sumahoclaw.feature.chat.ReplyTarget,
+    agent: jp.miyavi.android.sumahoclaw.core.data.Agent?,
+    onCancel: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(androidx.compose.foundation.layout.IntrinsicSize.Min)
+            .padding(start = Spacing.l, end = Spacing.xs, top = Spacing.m),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier
+                .width(Dimens.quoteBar)
+                .fillMaxHeight()
+                .padding(vertical = Spacing.xs)
+                .background(colors.primary, androidx.compose.foundation.shape.CircleShape),
+        )
+        Column(Modifier.weight(1f)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+                if (agent != null) jp.miyavi.android.sumahoclaw.feature.chat.AgentAvatar(agent, size = Dimens.replySourceFace)
+                Text(
+                    stringResource(R.string.chat_reply_to, agent?.name ?: stringResource(R.string.chat_reply_source_unknown)),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = colors.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Text(
+                reply.excerpt.replace('\n', ' '),
+                style = MaterialTheme.typography.labelMedium,
+                color = colors.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        IconButton(onClick = onCancel) {
+            Icon(painterResource(R.drawable.ic_huge_close), contentDescription = stringResource(R.string.chat_reply_cancel_cd), modifier = Modifier.size(Dimens.smallIcon))
+        }
+    }
+}
+
 @Composable
 private fun TextAttachmentTile(item: jp.miyavi.android.sumahoclaw.feature.chat.PendingText, onOpen: () -> Unit, onRemove: () -> Unit) {
     val quote = item.kind == jp.miyavi.android.sumahoclaw.feature.chat.PendingText.Kind.QUOTE

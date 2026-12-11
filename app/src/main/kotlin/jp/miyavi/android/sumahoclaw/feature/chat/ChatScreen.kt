@@ -312,6 +312,8 @@ internal fun ChatScreen(
             delete = viewModel::delete,
             textChange = viewModel::onTextChange,
             reuse = viewModel::reuse,
+            reply = viewModel::startReply,
+            cancelReply = viewModel::cancelReply,
             addQuote = viewModel::addQuote,
             addPastedText = viewModel::addPastedText,
             removeText = viewModel::removeText,
@@ -362,6 +364,8 @@ data class ChatActions(
     val delete: (jp.miyavi.android.sumahoclaw.core.data.SessionSummary) -> Unit,
     val textChange: (String) -> Unit,
     val reuse: (String) -> Unit = {},
+    val reply: (messageId: String, text: String) -> Unit = { _, _ -> },
+    val cancelReply: () -> Unit = {},
     val addQuote: (String) -> Unit = {},
     val addPastedText: (String) -> Unit = {},
     val removeText: (String) -> Unit = {},
@@ -812,6 +816,8 @@ fun ChatContent(
                                 running = state.chat?.running == true,
                                 enabled = canReply,
                                 focusRequester = composerFocus,
+                                replyAgent = (state.currentSession?.agentId ?: state.selectedAgentId)?.let { id -> state.agents.agents.firstOrNull { it.id == id } },
+                                onCancelReply = actions.cancelReply,
                                 voice = voice,
                                 model = model,
                                 contextFraction = state.currentSession?.contextFraction,
@@ -916,6 +922,11 @@ fun ChatContent(
                             },
                             onReuse = if (canReply) { text ->
                                 actions.reuse(text)
+                                if (composerFocus.requestFocus()) keyboard?.show()
+                            } else null,
+                            // 返信（マスター指定 2026-12-11）: 入力欄の上の端に返信先の帯を出し、入力欄へ
+                            onReply = if (canReply) { id, text ->
+                                actions.reply(id, text)
                                 if (composerFocus.requestFocus()) keyboard?.show()
                             } else null,
                             onOpenImage = { openedImage = it },
@@ -1346,6 +1357,8 @@ private fun MessageList(
     contentPadding: PaddingValues,
     onCopy: (String) -> Unit,
     onReuse: ((String) -> Unit)? = null,
+    /** エージェントの発言に返信する（元の発言の id と、つながった応答なら全文）。返信できなければ null。 */
+    onReply: ((String, String) -> Unit)? = null,
     onOpenImage: (jp.miyavi.android.sumahoclaw.feature.chat.message.ImageGallery) -> Unit,
     onOpenVideo: (String) -> Unit,
     onRetry: () -> Unit,
@@ -1457,6 +1470,16 @@ private fun MessageList(
             scrolledTick = searchRevealTick
             listState.animateScrollToItem(index + 1)
         }
+        // 返信先の元の発言へ移り、一瞬光らせる（押した移動なので動かす）。読み込んでいない古い発言なら何もしない
+        val listScope = rememberCoroutineScope()
+        var flash by remember(listState) { mutableStateOf<Pair<String, Int>?>(null) }
+        val openReplySource: (String) -> Unit = { id ->
+            val index = latestFirst.indexOfFirst { row -> row.items.any { it.message.id == id } }
+            if (index >= 0) {
+                flash = id to ((flash?.second ?: 0) + 1)
+                listScope.launch { listState.animateScrollToItem(index + 1) }
+            }
+        }
         FastScroller(
             listState = listState,
             itemCount = latestFirst.size + 1 + (if (chat.hasOlder) 1 else 0),
@@ -1529,6 +1552,7 @@ private fun MessageList(
                 // 続いた応答は、前の吹き出しとの間を詰める（マスター指定 2026-12-08）
                 val itemModifier = Modifier.widthIn(max = Dimens.maxReadingWidth).fillMaxWidth()
                     .padding(top = if (row.key == oldestKey) 0.dp else if (row.chain.before) Spacing.xs else Spacing.l)
+                    .replyFlash(flash?.takeIf { (id, _) -> row.items.any { it.message.id == id } }?.second)
                 val modelChange = item.modelChange
                 val notice = message.notice
                 // ほかの会話から届いたメッセージ（行の先頭）。返事があれば、その吹き出しに重ねて出す
@@ -1555,6 +1579,7 @@ private fun MessageList(
                                 onShowFull = null,
                                 chain = if (row === liveContinuedRow) row.chain.copy(after = true, copyText = null) else row.chain,
                                 topInset = inset,
+                                onReply = onReply?.let { r -> { text -> r(message.id, text) } },
                             )
                         },
                     )
@@ -1577,7 +1602,18 @@ private fun MessageList(
                     ChatMessage.Role.USER -> Column(itemModifier) {
                         // この送信から別のモデルが答える
                         if (modelChange != null) ModelChangeDivider(modelChange, Modifier.padding(bottom = Spacing.l))
-                        UserMessage(message, item.timeLabel, onOpenImage, onOpenVideo, onCopy = onCopy, onReuse = onReuse)
+                        val reply = row.reply
+                        if (reply != null) {
+                            // 返信: 元の発言の小さな吹き出しを上端に重ねる（マスター指定 2026-12-11）
+                            ReplyToMessage(reply, sessionAgentId?.let(agentsById::get), onOpenSource = { openReplySource(reply.sourceId) }) { inset ->
+                                UserMessage(
+                                    message, item.timeLabel, onOpenImage, onOpenVideo, onCopy = onCopy, onReuse = onReuse,
+                                    bodyText = reply.body, topInset = inset,
+                                )
+                            }
+                        } else {
+                            UserMessage(message, item.timeLabel, onOpenImage, onOpenVideo, onCopy = onCopy, onReuse = onReuse)
+                        }
                     }
                     ChatMessage.Role.ASSISTANT, ChatMessage.Role.SYSTEM -> if (message.automationResult) {
                         // 自動化の結果（announce）: 見回りと同じく、ジョブからの連絡と分かる形で出す（マスター指定 2026-12-10）
@@ -1600,6 +1636,7 @@ private fun MessageList(
                                 onShowFull = null,
                                 chain = row.chain,
                                 bubbleColor = jp.miyavi.android.sumahoclaw.core.designsystem.forwardedBubbleColor(),
+                                onReply = onReply?.let { r -> { text -> r(message.id, text) } },
                             )
                         }
                     } else AssistantMessage(
@@ -1615,6 +1652,7 @@ private fun MessageList(
                         modifier = itemModifier,
                         // 生成中の応答が続くなら、下の 1 行はその後ろに回す
                         chain = if (row === liveContinuedRow) row.chain.copy(after = true, copyText = null) else row.chain,
+                        onReply = onReply?.let { r -> { text -> r(message.id, text) } },
                     )
                     ChatMessage.Role.TOOL_RESULT -> Unit
                 }

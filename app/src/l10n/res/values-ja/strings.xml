@@ -284,6 +284,11 @@
     <string name="chat_reaction_pick_cd">%1$s を付ける</string>
     <string name="chat_reaction_remove_cd">%1$s を外す</string>
     <string name="chat_remove_attachment_cd">添付を外す</string>
+    <string name="chat_reply_cancel_cd">返信をやめる</string>
+    <string name="chat_reply_cd">返信</string>
+    <string name="chat_reply_source_open">元のメッセージへ移動</string>
+    <string name="chat_reply_source_unknown">エージェント</string>
+    <string name="chat_reply_to">%1$s への返信</string>
     <string name="chat_resources_title">リソース</string>
     <string name="chat_reuse_cd">入力欄に写す</string>
     <string name="chat_scroll_bottom_cd">最新のメッセージへ</string>

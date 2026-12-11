@@ -298,6 +298,10 @@ fun SystemNoticeDivider(
     body: String,
     parsed: com.mikepenz.markdown.model.State?,
     modifier: Modifier = Modifier,
+    /** 押せるお知らせ（日次リセットの継ぎ目: 続きを読む）。 */
+    onClick: (() -> Unit)? = null,
+    /** 押したあと読み込み中（印の代わりに小さな輪を出す）。 */
+    loading: Boolean = false,
 ) {
     if (notice is SystemNotice.SkillsLearned) {
         SkillLearnedNotice(notice, modifier)
@@ -344,7 +348,11 @@ fun SystemNoticeDivider(
                 .fillMaxWidth()
                 .heightIn(min = Dimens.compactTouchTarget)
                 .then(
-                    if (hasBody) Modifier.clip(MaterialTheme.shapes.medium).clickable(
+                    if (onClick != null) Modifier.clip(MaterialTheme.shapes.medium).clickable(
+                        enabled = !loading,
+                        onClickLabel = stringResource(R.string.chat_notice_history_gap_load),
+                        onClick = onClick,
+                    ) else if (hasBody) Modifier.clip(MaterialTheme.shapes.medium).clickable(
                         onClickLabel = stringResource(if (expanded) R.string.chat_notice_hide else R.string.chat_notice_show),
                     ) { expanded = !expanded } else Modifier,
                 ),
@@ -352,7 +360,11 @@ fun SystemNoticeDivider(
             horizontalArrangement = Arrangement.spacedBy(Spacing.s),
         ) {
             HorizontalDivider(Modifier.weight(1f))
-            Icon(painterResource(icon), contentDescription = null, tint = color, modifier = Modifier.size(Spacing.l))
+            if (loading) {
+                androidx.compose.material3.CircularProgressIndicator(Modifier.size(Spacing.l), color = color, strokeWidth = Dimens.hairline)
+            } else {
+                Icon(painterResource(icon), contentDescription = null, tint = color, modifier = Modifier.size(Spacing.l))
+            }
             Text(label, style = MaterialTheme.typography.labelMedium, color = color, textAlign = TextAlign.Center)
             if (hasBody) {
                 Icon(

@@ -90,9 +90,10 @@ export default defineFeaturePlugin({
       "layout.seed": async ({ layout }) =>
         (await openLayout().registerIfAbsent(LAYOUT_KEY, { order: [...layout.order], hidden: [...layout.hidden] })) ? layoutChanged() : readLayout(),
       // 行動記録: その日の実行と未読を各エージェントの DB から読む（worker で。終わった日は覚えておく）
-      "replay.timeline": async ({ date, agentIds, tzOffsetMinutes }) => {
-        const { start, end } = dayWindow(date, tzOffsetMinutes);
-        const key = JSON.stringify([start, [...agentIds].sort()]);
+      "replay.timeline": async ({ date, agentIds, tzOffsetMinutes, days }) => {
+        // 翌朝 7 時をまたぐ時間帯は 2 日分を 1 回で読む（つなぎ合わせると、7 時の前に始まった未読が 7 時で切れる。コードレビュー 2026-12-11）
+        const { start, end } = dayWindow(date, tzOffsetMinutes, days ?? 1);
+        const key = JSON.stringify([start, end, [...agentIds].sort()]);
         const cached = replayCache.get(key);
         if (cached) return cached;
         // 設定は読むだけ（エージェントの場所を引く）。読み取り専用の写しを、場所を引く口の型に合わせて渡す

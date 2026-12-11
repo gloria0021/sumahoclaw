@@ -43,6 +43,7 @@ class ChatHistoryBridgeTest {
 
     /** 前の記録: old-1〜old-9。目印から後ろは [newerPages] ページに分けて返す。 */
     @Volatile private var failAnchor = false
+    @Volatile private var rejectAnchor = false
     @Volatile private var newerPages = 1
     @Volatile private var failNewer = false
 
@@ -63,6 +64,7 @@ class ChatHistoryBridgeTest {
         gateway.handlers["chat.history"] = { params ->
             when {
                 params?.string("messageId") == anchor.messageId -> {
+                    if (rejectAnchor) throw FakeGateway.RpcError("UNAVAILABLE")
                     if (failAnchor) {
                         gateway.closeAll()
                         null
@@ -73,9 +75,14 @@ class ChatHistoryBridgeTest {
                     newerPages > 1 -> page(7..7, newer = "n2")
                     else -> page(7..9, newer = null)
                 }
-                params?.string("cursor") == "n2" -> page(8..8, newer = "n3")
-                params?.string("cursor") == "n3" -> page(9..9, newer = "n4")
-                params?.string("cursor") != null -> page(9..9, newer = "n4")
+                // 長い前の記録: n<k> は 1 件ずつ、n30 で今の記録の先頭（new-1）と重なる
+                params?.string("cursor")?.startsWith("n") == true -> {
+                    val k = params.string("cursor")!!.drop(1).toInt()
+                    if (k >= 30) buildJsonObject {
+                        put("sessionId", "sid")
+                        put("messages", buildJsonArray { add(msg("old-${6 + k}", (6 + k) * 1_000L)); add(msg("new-1", 20_000)) })
+                    } else page(6 + k..6 + k, newer = "n${k + 1}")
+                }
                 // 末尾の窓: リセット後の記録（それより前へはつながらない）
                 else -> buildJsonObject {
                     put("sessionId", "sid")
@@ -136,7 +143,7 @@ class ChatHistoryBridgeTest {
         chat.close()
     }
 
-    @Test fun notReadToTheEnd_leavesGapRow() {
+    @Test fun notReadToTheEnd_leavesGapRow_andTapReadsTheRest() {
         val chat = openChat()
         // 前の記録の終わりまでページが続き、上限で止まる
         newerPages = 99
@@ -146,6 +153,20 @@ class ChatHistoryBridgeTest {
         assertNotNull(gap)
         // 継ぎ目は読めた前の記録と今の記録のあいだ
         assertEquals(ids.indexOf("new-1") - 1, ids.indexOf(gap!!.id))
+        // 継ぎ目を押すと続きを読み、今の記録と重なったら継ぎ目を消す
+        await { chat.fillGap(gap.id) }
+        val after = chat.state.value.messages.map { it.id }
+        assertTrue(after.none { it == gap.id })
+        assertEquals((4..36).map { "old-$it" } + listOf("new-1", "new-2"), after)
+        chat.close()
+    }
+
+    @Test fun gatewayError_keepsAnchor() {
+        val chat = openChat()
+        rejectAnchor = true
+        await { chat.loadOlder() }
+        assertTrue(chat.state.value.olderFailed)
+        assertEquals(listOf(anchor), store.value?.bridges)
         chat.close()
     }
 }

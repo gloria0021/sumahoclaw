@@ -253,7 +253,8 @@
     <string name="chat_notice_forwarded_automation">Automatisation</string>
     <string name="chat_notice_forwarded_other">Autre discussion</string>
     <string name="chat_notice_hide">Masquer le contenu</string>
-    <string name="chat_notice_history_gap">Certains messages de cette période n\'ont pas pu être entièrement chargés. Ouvrez-les avec la recherche dans la conversation.</string>
+    <string name="chat_notice_history_gap">Vous n\'avez pas encore lu les messages de cette période. Touchez pour lire la suite.</string>
+    <string name="chat_notice_history_gap_load">Lire la suite</string>
     <string name="chat_notice_injected_context">Le système a ajouté du contexte</string>
     <string name="chat_notice_new_session">Nouvelle session démarrée</string>
     <string name="chat_notice_reset">Session réinitialisée</string>
@@ -911,7 +912,7 @@
     <string name="settings_provider_usage_value">%1$d sur %2$d affichés</string>
     <string name="settings_push_failed_forbidden">L\'expéditeur a refusé. Touchez pour vous réinscrire</string>
     <string name="settings_push_failed_gateway">L\'expéditeur n\'est pas connecté au Gateway</string>
-    <string name="settings_push_failed_insecure">L\'URL de l\'expéditeur n\'est pas chiffrée. Utilisez https ou une adresse tailnet.</string>
+    <string name="settings_push_failed_insecure">L\'URL de l\'expéditeur n\'est pas en https (seul https est accepté, car une clé est envoyée)</string>
     <string name="settings_push_failed_token">Impossible d\'obtenir le jeton FCM. Vérifiez les services Google Play</string>
     <string name="settings_push_failed_unreachable">Expéditeur injoignable. Touchez pour vous réinscrire</string>
     <string name="settings_push_failed_url">L\'adresse de l\'expéditeur est inconnue</string>

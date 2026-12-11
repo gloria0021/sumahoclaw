@@ -90,22 +90,21 @@ class PushTest {
     @Test fun defaultSenderUrlFollowsTheGateway() {
         assertEquals("https://server.tail705122.ts.net:18791/", defaultSenderUrl("wss://server.tail705122.ts.net"))
         assertEquals("https://h:18791/", defaultSenderUrl("wss://h:8443/ws"))
-        // 暗号化されない LAN の http には鍵を送らないので、既定の送り手を決めない。tailnet の http はよい
+        // 鍵を送るので https だけ。ws:// の Gateway では既定の送り手を決めない
         assertNull(defaultSenderUrl("ws://192.168.1.5:18789"))
-        assertEquals("http://100.90.72.83:18791/", defaultSenderUrl("ws://100.90.72.83:18789"))
-        assertEquals("http://server.tail705122.ts.net:18791/", defaultSenderUrl("ws://server.tail705122.ts.net:18789"))
+        assertNull(defaultSenderUrl("ws://100.90.72.83:18789"))
+        // IPv6 の住所も組める
+        assertEquals("https://[fd7a:115c:a1e0::1]:18791/", defaultSenderUrl("wss://[fd7a:115c:a1e0::1]:443/"))
         assertNull(defaultSenderUrl("nope"))
         assertEquals("https://h/sumahoclaw-push/register", senderEndpoint("https://h/sumahoclaw-push/", "register"))
     }
 
     @Test fun senderTransportMustBeEncrypted() {
         assertTrue(senderTransportSafe("https://example.com:18791/"))
-        assertTrue(senderTransportSafe("http://100.64.0.1:18791/"))
-        assertTrue(senderTransportSafe("http://[fd7a:115c:a1e0::1]:18791/"))
-        assertTrue(senderTransportSafe("http://server.tail705122.ts.net:18791/"))
+        assertTrue(senderTransportSafe("https://[fd7a:115c:a1e0::1]:18791/"))
+        assertFalse(senderTransportSafe("http://100.64.0.1:18791/"))
+        assertFalse(senderTransportSafe("http://server.tail705122.ts.net:18791/"))
         assertFalse(senderTransportSafe("http://192.168.1.5:18791/"))
-        assertFalse(senderTransportSafe("http://100.128.0.1:18791/"))
-        assertFalse(senderTransportSafe("http://example.com/"))
         assertFalse(senderTransportSafe("nope"))
     }
 }

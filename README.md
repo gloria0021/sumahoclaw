@@ -198,7 +198,7 @@ The app registers with port 18791 on the same host name as the Gateway (`https:/
 tailscale serve --bg --https=18791 http://127.0.0.1:18791
 ```
 
-To protect the content key, the app registers only over an encrypted path (HTTPS, or an address inside your tailnet). It refuses plain `http://` on a LAN and shows the reason in Settings.
+To protect the content key, the app registers only with a sender served over HTTPS with a valid certificate. It refuses `http://` and shows the reason in Settings. Even if you connect to the Gateway over `ws://`, serve the sender over HTTPS.
 
 Turn on "Notification settings" in the app's Settings; it tries to register when it connects to the Gateway. The sender rejects a device it has not seen before and logs `add "<id>" to the config` (`journalctl --user -u sumahoclaw-push`). Add that id to `allowedDevices`, restart the sender, and register again from the instant notification row on the same screen. You can send a test notification from that row too.
 

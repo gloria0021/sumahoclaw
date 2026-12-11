@@ -199,7 +199,7 @@ systemctl --user daemon-reload && systemctl --user enable --now sumahoclaw-push
 tailscale serve --bg --https=18791 http://127.0.0.1:18791
 ```
 
-本文の鍵を守るため、アプリは暗号化された道（https、または tailnet の中の住所）にしか登録しません。暗号化されない LAN の `http://` では登録せず、設定の画面に理由を出します。
+本文の鍵を守るため、アプリは証明書を確かめられる https の送り手にしか登録しません（`http://` では登録せず、設定の画面に理由を出します）。Gateway に `ws://` でつないでいる場合も、送り手は https で出してください。
 
 アプリの設定で「通知設定」をオンにすると、Gateway につながったときに登録を試みます。初めての端末は送り手に断られ、送り手の記録（`journalctl --user -u sumahoclaw-push`）に `add "<id>" to the config` と出ます。その id を `allowedDevices` に足して送り手を再起動し、同じ画面の即時通知の行から登録し直してください。同じ行からテストの通知を送れます。
 

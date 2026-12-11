@@ -73,11 +73,13 @@ export const contract = defineFeatureContract({
     },
     "replay.timeline": {
       kind: "query",
-      description: "Read when each agent was working and had unread replies on one day (7:00 to 7:00 local time), for the office replay.",
+      description: "Read when each agent was working and had unread replies on one or two days (from 7:00 local time), for the office replay.",
       input: Type.Object({
         date: Type.String({ pattern: "^\\d{4}-\\d{2}-\\d{2}$" }),
         agentIds: Type.Array(AgentId, { minItems: 1, maxItems: 4, uniqueItems: true }),
         tzOffsetMinutes: Type.Integer({ minimum: -14 * 60, maximum: 14 * 60 }),
+        /** 読む日数（翌朝 7 時をまたぐ時間帯は 2。未読も 7 時で切らずに続けて数える）。既定は 1。 */
+        days: Type.Optional(Type.Integer({ minimum: 1, maximum: 2 })),
       }, { additionalProperties: false }),
       output: ReplayTimeline,
     },

@@ -92,6 +92,13 @@ export function createHandler({ allowed = () => false, presence, registry, sendT
       log(`http: ${action} refused for ${who} (not in allowedDevices; add "${body.deviceId}" to the config to allow it)`);
       return reply(403, { ok: false, error: 'forbidden' });
     }
+    // 外すのは、その機器の鍵の署名だけで受ける（機器の id は公開鍵の SHA-256 なので、ほかの機器の登録は消せない）。
+    // Gateway へのつながりを求めると、別の Gateway に移った端末・止まった Gateway からは外せなくなる（コードレビュー 2026-12-11）
+    if (action === 'unregister') {
+      await registry.remove(body.deviceId);
+      log(`http: unregistered ${who}`);
+      return reply(200, { ok: true });
+    }
     let rows;
     try {
       rows = await presence();
@@ -109,11 +116,6 @@ export function createHandler({ allowed = () => false, presence, registry, sendT
       }
       await registry.upsert({ deviceId: body.deviceId, fcmToken: body.fcmToken, contentKey: body.contentKey, label: typeof body.label === 'string' ? body.label.slice(0, 80) : null });
       log(`http: registered ${who}`);
-      return reply(200, { ok: true });
-    }
-    if (action === 'unregister') {
-      await registry.remove(body.deviceId);
-      log(`http: unregistered ${who}`);
       return reply(200, { ok: true });
     }
     const entry = registry.find(body.deviceId);

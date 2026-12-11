@@ -107,11 +107,13 @@ internal class PushManager(
     private suspend fun register(force: Boolean) = lock.withLock {
         val base = senderUrl() ?: return@withLock fail(PushFailure.NO_SENDER_URL)
         if (!senderTransportSafe(base)) return@withLock fail(PushFailure.INSECURE_SENDER)
-        // 送り手を替えたら、前の送り手の登録を外す（外さないと前の Gateway の通知で起こされ続ける）。外せなければ覚えて、つながるたびにやり直す
+        // 送り手を替えたら、前の送り手の登録を外す（外さないと前の Gateway の通知で起こされ続ける）。外すのは新しい登録のあと、裏で
+        // （前の送り手が止まっていても、新しい登録を待たせない）。外せなければ覚えて、間を空けてやり直す
         prefs.getString(KEY_SENDER, null)?.takeIf { it != base }?.let { previous ->
-            prefs.edit().putStringSet(KEY_STALE, staleSenders() + previous).remove(KEY_SENDER).remove(KEY_TOKEN).apply()
+            prefs.edit().putStringSet(KEY_STALE, (staleSenders() + previous).take(MAX_STALE).toSet()).remove(KEY_SENDER).remove(KEY_TOKEN)
+                .remove(KEY_STALE_NEXT).apply()
         }
-        retireStaleSenders()
+        retireStaleSendersLater()
         val token = platform.token() ?: return@withLock fail(PushFailure.NO_TOKEN)
         val now = System.currentTimeMillis()
         // 同じ宛先・同じ送り手に 1 日以内に登録済みなら、送り直さない
@@ -133,7 +135,7 @@ internal class PushManager(
     }
 
     private suspend fun unregister() = lock.withLock {
-        retireStaleSenders()
+        retireStaleSendersLater()
         val base = prefs.getString(KEY_SENDER, null) ?: senderUrl() ?: return@withLock
         // 解除できたときだけ記録を消す。断られた（署名の時刻・Gateway の接続の確かめ）・届かなかったときは残し、つながるたびにやり直す
         // （解除は何度送っても同じ結果。CJ 再レビュー 2026-12-06）
@@ -144,12 +146,20 @@ internal class PushManager(
 
     private fun staleSenders(): Set<String> = prefs.getStringSet(KEY_STALE, null).orEmpty()
 
-    /** 前に登録していた送り手の登録を外す。外せたものだけ忘れる（鍵は送らないので、道の安全は問わない）。 */
-    private suspend fun retireStaleSenders() {
+    /**
+     * 前に登録していた送り手の登録を、裏で外す。外せたものだけ忘れる（鍵は送らないので、道の安全は問わない）。
+     * 外せなかったら [STALE_RETRY_MS] は試さない（止まった送り手に、つながるたびに待たされないように。電池と通信）。
+     */
+    private fun retireStaleSendersLater() {
         val stale = staleSenders()
-        if (stale.isEmpty()) return
-        val retired = stale.filter { post(it, SenderAction.UNREGISTER, null, null) == null }.toSet()
-        if (retired.isNotEmpty()) prefs.edit().putStringSet(KEY_STALE, stale - retired).apply()
+        if (stale.isEmpty() || System.currentTimeMillis() < prefs.getLong(KEY_STALE_NEXT, 0L)) return
+        prefs.edit().putLong(KEY_STALE_NEXT, System.currentTimeMillis() + STALE_RETRY_MS).apply()
+        scope.launch {
+            val retired = stale.filter { post(it, SenderAction.UNREGISTER, null, null) == null }.toSet()
+            if (retired.isEmpty()) return@launch
+            val left = staleSenders() - retired
+            prefs.edit().putStringSet(KEY_STALE, left).apply { if (left.isEmpty()) remove(KEY_STALE_NEXT) }.apply()
+        }
     }
 
     /** 送り手にテストの通知を頼む。成功したら true。 */
@@ -293,6 +303,10 @@ internal class PushManager(
         const val KEY_AT = "registeredAt"
         /** 前に登録していて、まだ外せていない送り手。 */
         const val KEY_STALE = "staleSenders"
+        /** 外せなかった送り手を次に試す時刻。 */
+        const val KEY_STALE_NEXT = "staleSendersNextAt"
+        const val STALE_RETRY_MS = 6 * 60 * 60 * 1000L
+        const val MAX_STALE = 4
         const val REREGISTER_MS = 24 * 60 * 60 * 1000L
         const val HTTP_TIMEOUT_S = 10L
         /** FCM の受け取りは約 20 秒で打ち切られうる。全体を 15 秒で区切る（research R9）。 */

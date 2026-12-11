@@ -251,7 +251,8 @@
     <string name="chat_notice_forwarded_automation">自動化</string>
     <string name="chat_notice_forwarded_other">其他對話</string>
     <string name="chat_notice_hide">收合內容</string>
-    <string name="chat_notice_history_gap">這段期間的訊息尚未完整載入。可透過對話中的搜尋開啟。</string>
+    <string name="chat_notice_history_gap">尚有這段期間的訊息未讀取，點一下即可繼續讀取</string>
+    <string name="chat_notice_history_gap_load">繼續讀取</string>
     <string name="chat_notice_injected_context">系統已新增脈絡</string>
     <string name="chat_notice_new_session">已開始新的工作階段</string>
     <string name="chat_notice_reset">已重設工作階段</string>
@@ -901,7 +902,7 @@
     <string name="settings_provider_usage_value">顯示 %1$d / %2$d 筆</string>
     <string name="settings_push_failed_forbidden">傳送端拒絕了請求。點一下即可重新註冊</string>
     <string name="settings_push_failed_gateway">傳送端未連線到 Gateway</string>
-    <string name="settings_push_failed_insecure">傳送端的 URL 未加密（請使用 https 或 tailnet 位址）</string>
+    <string name="settings_push_failed_insecure">傳送端的 URL 不是 https（因為會傳送金鑰，所以僅允許 https）</string>
     <string name="settings_push_failed_token">無法取得 FCM 權杖。請檢查 Google Play 服務</string>
     <string name="settings_push_failed_unreachable">無法連線到傳送端。點一下即可重新註冊</string>
     <string name="settings_push_failed_url">找不到傳送端的位址</string>

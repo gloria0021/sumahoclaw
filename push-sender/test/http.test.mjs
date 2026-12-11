@@ -61,9 +61,13 @@ test('register, test and unregister over HTTP', async () => {
     assert.equal((await post('/register', { ...signed('register'), signature: 'AAAA' })).status, 403);
     connected = [];
     assert.equal((await post('/register', signed('register'))).status, 403);
-    connected = [{ deviceId: device.deviceId, roles: ['operator'] }];
+    // 外すのは Gateway につながっていなくても（別の Gateway に移った・Gateway が止まった端末）、署名だけで受ける
     assert.equal((await post('/unregister', signed('unregister', { fcmToken: '', contentKey: undefined }))).status, 200);
     assert.equal(registry.devices.length, 0);
+    // 何度送っても同じ結果
+    assert.equal((await post('/unregister', signed('unregister', { fcmToken: '', contentKey: undefined }))).status, 200);
+    assert.equal((await post('/unregister', { ...signed('unregister', { fcmToken: '', contentKey: undefined }), signature: 'AAAA' })).status, 403);
+    connected = [{ deviceId: device.deviceId, roles: ['operator'] }];
     assert.equal((await post('/nope', {})).status, 404);
   } finally {
     server.close();

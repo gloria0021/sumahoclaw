@@ -251,7 +251,8 @@
     <string name="chat_notice_forwarded_automation">自動化</string>
     <string name="chat_notice_forwarded_other">ほかの会話</string>
     <string name="chat_notice_hide">中身を閉じる</string>
-    <string name="chat_notice_history_gap">この間のメッセージを読み切れていません。会話の中の検索から開けます</string>
+    <string name="chat_notice_history_gap">この間のメッセージをまだ読んでいません。押すと続きを読みます</string>
+    <string name="chat_notice_history_gap_load">続きを読む</string>
     <string name="chat_notice_injected_context">システムが文脈を追加しました</string>
     <string name="chat_notice_new_session">新しいセッションを始めました</string>
     <string name="chat_notice_reset">セッションをリセットしました</string>
@@ -901,7 +902,7 @@
     <string name="settings_provider_usage_value">%1$d / %2$d 件を表示</string>
     <string name="settings_push_failed_forbidden">送り手に断られました。押すともう一度登録します</string>
     <string name="settings_push_failed_gateway">送り手が Gateway につながっていません</string>
-    <string name="settings_push_failed_insecure">送り手の URL が暗号化されていません（https か tailnet の住所にしてください）</string>
+    <string name="settings_push_failed_insecure">送り手の URL が https ではありません（鍵を送るため https だけにしています）</string>
     <string name="settings_push_failed_token">FCM の宛先を取れません。Google Play 開発者サービスを確かめてください</string>
     <string name="settings_push_failed_unreachable">送り手に届きません。押すともう一度登録します</string>
     <string name="settings_push_failed_url">送り手の場所が分かりません</string>

@@ -34,7 +34,7 @@ sumahoclaw-push-v1|register|<deviceId>|<fcmToken>|<sha256(contentKey) の 16 進
 2. 署名が正しい
 3. `|now - signedAt| <= 5 分`
 4. その `deviceId` が設定の `allowedDevices` にある（`unregister` は除く。書いていなければ誰も登録できない。2026-12-06。CJ レビュー）
-5. `system-presence` に、その `deviceId` で `operator` の役割の行がある（送り手が Gateway につながっていなければ 503 `{"ok":false,"error":"gateway-unavailable"}`）
+5. `system-presence` に、その `deviceId` で `operator` の役割の行がある（送り手が Gateway につながっていなければ 503 `{"ok":false,"error":"gateway-unavailable"}`）。`unregister` は除く（機器の id は公開鍵の SHA-256 なので、署名だけで本人と分かる。別の Gateway に移った・Gateway が止まった端末からも外せるように。2026-12-11 コードレビュー）
 
 成功: `200 {"ok": true}`
 

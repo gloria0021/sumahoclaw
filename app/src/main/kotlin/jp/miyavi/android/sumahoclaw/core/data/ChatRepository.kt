@@ -54,6 +54,10 @@ data class ChatState(
     val olderFailed: Boolean = false,
     /** 古い方へ続きを読む目印（`chat.history` の `olderCursor`）。 */
     internal val olderCursor: String? = null,
+    /** 日次リセットをまたいだ継ぎ目の行（[SystemNotice.HistoryGap] の id）→ そこから続きを読む目印（newerCursor）。 */
+    internal val gapCursors: Map<String, String> = emptyMap(),
+    /** 続きを読んでいる継ぎ目の行の id。 */
+    val loadingGap: String? = null,
     /** 古い分を読み足したか（取り直しで末尾の窓が動いても、つながる所までは読み足した分を残す）。 */
     internal val extended: Boolean = false,
     /**
@@ -391,10 +395,12 @@ class ChatSession(
                     var page = 0
                     // 記録の先頭で行き止まり: 日次リセットの向こう側（前の記録）を目印から読む
                     val bridge = if (cursor == null && !_state.value.detached) bridges?.next(oldestTimestamp()) else null
+                    var gap: Pair<String, String>? = null
                     if (bridge != null) {
                         val read = bridgePage(bridge, indexBase = -(++olderPages) * OLDER_INDEX_STRIDE)
                         older.addAll(read.messages)
                         cursor = read.cursor
+                        gap = read.gap
                     }
                     while (bridge == null || (older.isEmpty() && cursor != null)) {
                         val read = olderPage(cursor, indexBase = -(++olderPages) * OLDER_INDEX_STRIDE)
@@ -402,17 +408,18 @@ class ChatSession(
                         cursor = read.cursor
                         if (older.isNotEmpty() || cursor == null || ++page >= OLDER_EMPTY_PAGES) break
                     }
-                    older to cursor
+                    Triple(older, cursor, gap)
                 }
                 _state.update { current ->
                     result.fold(
-                        onSuccess = { (older, cursor) ->
+                        onSuccess = { (older, cursor, gap) ->
                             val known = current.messages.mapTo(HashSet()) { it.id }
                             val combined = withoutTranscriptEchoes(withoutDuplicateResets(older.filterNot { it.id in known } + current.messages))
                             val beyond = !current.detached && bridges?.next(combined.firstOrNull { it.timestamp != null }?.timestamp) != null
                             current.copy(
                                 messages = combined,
                                 olderCursor = cursor,
+                                gapCursors = gap?.let { current.gapCursors + it } ?: current.gapCursors,
                                 hasOlder = cursor != null || beyond,
                                 extended = true,
                                 loadingOlder = false,
@@ -538,73 +545,96 @@ class ChatSession(
         }
     }
 
-    private class OlderPage(val messages: List<ChatMessage>, val cursor: String?)
+    private class OlderPage(val messages: List<ChatMessage>, val cursor: String?, val gap: Pair<String, String>? = null)
 
     private fun oldestTimestamp(): Long? = _state.value.messages.firstOrNull { it.timestamp != null }?.timestamp
 
     /**
      * 日次リセットの向こう側を、目印のメッセージから読む。目印の前後と、そこから前の記録の終わりまで（今の一覧と重なる所まで）を返し、
      * 続きは目印の `olderCursor` で遡る。
-     * - Gateway が答えたうえで目印が読めない（消えた・別の記録に移った・窓が切れた）ときだけ、目印を捨てて空を返す
-     * - 通信の失敗（切断・待ち切れ）は投げる。目印は残し、呼び出し側が再試行を出す（一度の失敗で前の記録へ戻れなくしない）
-     * - 前の記録の終わりまで読み切れなかったら、継ぎ目に [SystemNotice.HistoryGap] の行を置き、続いて見えないようにする
+     * - Gateway が正常に答えたうえで目印が読めない（消えた・別の記録に移った・窓が切れた）ときだけ、目印を捨てて空を返す
+     * - 失敗（切断・待ち切れ・Gateway の一時的な不調や権限の失敗）は投げる。目印は残し、呼び出し側が再試行を出す
+     * - 前の記録の終わりまで [BRIDGE_NEWER_PAGES] ページで届かなければ、継ぎ目に [SystemNotice.HistoryGap] の行を置き、
+     *   続きの目印（newerCursor）を [OlderPage.gap] で返す（行を押すと [fillGap] で続きを読む）
      */
     private suspend fun bridgePage(anchor: BridgeAnchor, indexBase: Int): OlderPage {
         val stored = bridges
-        val root = historyOrNullOnRejection {
+        val root = gateway.request("chat.history", buildJsonObject {
             put("sessionKey", sessionKey)
             put("agentId", agentId)
             put("messageId", anchor.messageId)
             stored?.sessionId?.let { put("sessionId", it) }
             put("limit", OLDER_PAGE_LIMIT)
-        }
+        }).asObject()
         val parsed = if (root == null || root.bool("windowReset") == true) emptyList() else parseMessages(root, indexBase)
         if (parsed.none { it.id == anchor.messageId }) {
             bridges = stored?.without(anchor).also { bridgeStore.save(sessionKey, it) }
             return OlderPage(emptyList(), null)
         }
         val known = _state.value.messages.mapTo(HashSet()) { it.id }
-        val collected = parsed.toMutableList()
-        var newer = root?.string("newerCursor")
+        val read = readTowardsKnown(root?.string("newerCursor"), parsed, known, indexBase)
+        val messages = read.messages.filterNot { it.id in known }
+        val gapId = "$HISTORY_GAP_ID_PREFIX${anchor.messageId}"
+        val gap = read.cursor?.let { historyGap(gapId, messages.lastOrNull { m -> m.timestamp != null }?.timestamp ?: anchor.timestamp) }
+        return OlderPage(messages + listOfNotNull(gap), root?.string("olderCursor"), read.cursor?.let { gapId to it })
+    }
+
+    /** [first] に続けて、[newer] から今の一覧（[known]）と重なる所まで読む。届かなければ残りの目印（[OlderPage.cursor]）を返す。失敗は投げる。 */
+    private suspend fun readTowardsKnown(newer: String?, first: List<ChatMessage>, known: Set<String>, indexBase: Int): OlderPage {
+        val collected = first.toMutableList()
+        var cursor = newer
         var pages = 0
-        // 目印より後ろ（前の記録の終わりまで）を読む。今の一覧と重なったら（引き継がれた行）そこで止める。
-        // 通信の失敗は投げる。Gateway が断った・窓が切れた・ページの上限なら継ぎ目を残す
-        var closed = newer == null || collected.any { it.id in known }
-        while (!closed && pages++ < BRIDGE_NEWER_PAGES) {
-            val cursor = newer ?: break
-            val next = historyOrNullOnRejection {
+        while (cursor != null && collected.none { it.id in known }) {
+            if (pages++ >= BRIDGE_NEWER_PAGES) return OlderPage(collected.distinctBy { it.id }, cursor)
+            val next = gateway.request("chat.history", buildJsonObject {
                 put("sessionKey", sessionKey)
                 put("agentId", agentId)
                 put("cursor", cursor)
                 put("limit", OLDER_PAGE_LIMIT)
-            }
+            }).asObject()
+            // 窓が切れた（記録が作り直された）ら、これ以上は読めない。継ぎ目は残さず、読めた所までにする
             if (next == null || next.bool("windowReset") == true) break
             collected += parseMessages(next, indexBase - pages * OLDER_INDEX_STRIDE)
-            newer = next.string("newerCursor")
-            closed = newer == null || collected.any { it.id in known }
+            cursor = next.string("newerCursor")
         }
-        val messages = collected.distinctBy { it.id }.filterNot { it.id in known }
-        val gap = if (closed) emptyList() else listOf(historyGap(anchor, messages.lastOrNull { it.timestamp != null }?.timestamp))
-        return OlderPage(messages + gap, root?.string("olderCursor"))
+        return OlderPage(collected.distinctBy { it.id }, null)
     }
 
     /**
-     * `chat.history` を読む。Gateway が断ったら（目印が無いなど）null、通信の失敗（切断で手元が作った失敗を含む）はそのまま投げる。
+     * 継ぎ目の行を押したとき、そこから今の一覧と重なる所まで続きを読み、継ぎ目の前に足す。読み切れたら継ぎ目の行を消し、
+     * まだ残れば継ぎ目を新しい目印で残す。失敗したら継ぎ目はそのまま（もう一度押せる）。
      */
-    private suspend fun historyOrNullOnRejection(params: kotlinx.serialization.json.JsonObjectBuilder.() -> Unit): JsonObject? =
-        try {
-            gateway.request("chat.history", buildJsonObject(params)).asObject()
-        } catch (e: jp.miyavi.android.sumahoclaw.core.gateway.GatewayRpcException) {
-            if (e.connectionLost) throw e
-            null
+    suspend fun fillGap(gapId: String) {
+        val cursor = _state.value.gapCursors[gapId] ?: return
+        if (_state.value.loadingGap != null) return
+        _state.update { it.copy(loadingGap = gapId) }
+        refreshLock.withLock {
+            withContext(Dispatchers.Default) {
+                val known = _state.value.messages.filterNot { it.id == gapId }.mapTo(HashSet()) { it.id }
+                val result = runCatching { readTowardsKnown(cursor, emptyList(), known, indexBase = -(++olderPages) * OLDER_INDEX_STRIDE) }
+                _state.update { current ->
+                    val read = result.getOrNull() ?: return@update current.copy(loadingGap = null)
+                    val at = current.messages.indexOfFirst { it.id == gapId }
+                    if (at < 0) return@update current.copy(loadingGap = null, gapCursors = current.gapCursors - gapId)
+                    val added = read.messages.filterNot { it.id in known }
+                    val gap = read.cursor?.let { current.messages[at].copy(timestamp = added.lastOrNull { m -> m.timestamp != null }?.timestamp ?: current.messages[at].timestamp) }
+                    val messages = current.messages.subList(0, at) + added + listOfNotNull(gap) + current.messages.subList(at + 1, current.messages.size)
+                    current.copy(
+                        messages = withoutTranscriptEchoes(withoutDuplicateResets(messages)),
+                        gapCursors = read.cursor?.let { current.gapCursors + (gapId to it) } ?: (current.gapCursors - gapId),
+                        loadingGap = null,
+                    )
+                }
+            }
         }
+    }
 
     /** 読み切れなかった継ぎ目の行（目印ごとに 1 つ。時刻は直前に読めたメッセージに合わせる）。 */
-    private fun historyGap(anchor: BridgeAnchor, after: Long?) = ChatMessage(
-        id = "$HISTORY_GAP_ID_PREFIX${anchor.messageId}",
+    private fun historyGap(id: String, after: Long) = ChatMessage(
+        id = id,
         role = ChatMessage.Role.SYSTEM,
         parts = emptyList(),
-        timestamp = after ?: anchor.timestamp,
+        timestamp = after,
         runId = null,
         isError = false,
         truncated = false,

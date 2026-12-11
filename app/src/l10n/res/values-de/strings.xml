@@ -252,7 +252,8 @@
     <string name="chat_notice_forwarded_automation">Automatisierung</string>
     <string name="chat_notice_forwarded_other">Anderer Chat</string>
     <string name="chat_notice_hide">Inhalt ausblenden</string>
-    <string name="chat_notice_history_gap">Einige Nachrichten aus diesem Zeitraum wurden nicht vollständig geladen. Du kannst sie über die Suche in der Unterhaltung öffnen.</string>
+    <string name="chat_notice_history_gap">Die Nachrichten aus diesem Zeitraum wurden noch nicht gelesen. Tippen, um weiterzulesen</string>
+    <string name="chat_notice_history_gap_load">Weiterlesen</string>
     <string name="chat_notice_injected_context">System hat Kontext hinzugefügt</string>
     <string name="chat_notice_new_session">Neue Sitzung gestartet</string>
     <string name="chat_notice_reset">Sitzung zurückgesetzt</string>
@@ -906,7 +907,7 @@
     <string name="settings_provider_usage_value">%1$d von %2$d angezeigt</string>
     <string name="settings_push_failed_forbidden">Der Sender hat abgelehnt. Tippen, um dich erneut zu registrieren</string>
     <string name="settings_push_failed_gateway">Der Sender ist nicht mit dem Gateway verbunden</string>
-    <string name="settings_push_failed_insecure">Die URL des Senders ist nicht verschlüsselt. Verwende https oder eine tailnet-Adresse.</string>
+    <string name="settings_push_failed_insecure">Die URL des Senders ist nicht https (der Schlüssel wird mitgesendet, daher ist nur https erlaubt)</string>
     <string name="settings_push_failed_token">FCM-Token nicht abrufbar. Prüfe die Google Play-Dienste</string>
     <string name="settings_push_failed_unreachable">Der Sender ist nicht erreichbar. Tippen, um dich erneut zu registrieren</string>
     <string name="settings_push_failed_url">Die Adresse des Senders ist unbekannt</string>

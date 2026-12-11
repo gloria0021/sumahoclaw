@@ -19,29 +19,6 @@ export function clipTimeline(timeline, from, to) {
   return { ...timeline, start, end, runs: timeline.runs.filter(keep).map(clip), unread: timeline.unread.filter(keep).map(clip) };
 }
 
-/**
- * 続いた 2 日分のタイムライン（朝 7 時から 24 時間ずつ）を 1 本にする。翌朝 7 時をまたぐ時間帯を選んだときに使う
- * （1 日分だけでは 7 時で切れていた。コードレビュー 2026-12-11）。両方に入った実行・未読（またいだもの）は 1 つにする。
- */
-export function mergeTimelines(first, second) {
-  const once = (items) => {
-    const seen = new Set();
-    return items.filter((x) => {
-      const key = `${x.agentId}|${x.kind ?? ''}|${x.start}`;
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    });
-  };
-  return {
-    ...first,
-    start: Math.min(first.start, second.start),
-    end: Math.max(first.end, second.end),
-    runs: once([...first.runs, ...second.runs]).sort((a, b) => a.start - b.start),
-    unread: once([...first.unread, ...second.unread]).sort((a, b) => a.start - b.start),
-  };
-}
-
 /** 同じ種から同じ並びを出す乱数（mulberry32）。動画を何度作っても同じ動きにする。 */
 export function seededRandom(seed) {
   let s = seed | 0;

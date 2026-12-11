@@ -19,10 +19,10 @@ export const UNREAD_MAX_MS = 3 * 3_600_000;
 const SILENT = new Set(["NO_REPLY", "HEARTBEAT_OK", ""]);
 
 /** 'YYYY-MM-DD' とその土地の時差（分）から、朝 7 時と翌朝 7 時のミリ秒。 */
-export function dayWindow(date: string, tzOffsetMinutes: number): { start: number; end: number } {
+export function dayWindow(date: string, tzOffsetMinutes: number, days = 1): { start: number; end: number } {
   const [y, m, d] = date.split("-").map(Number);
   const start = Date.UTC(y, m - 1, d, DAY_START_HOUR) - tzOffsetMinutes * 60_000;
-  return { start, end: start + 86_400_000 };
+  return { start, end: start + 86_400_000 * days };
 }
 
 const decode = (json: unknown, blob: unknown, codec?: unknown): string | null => {

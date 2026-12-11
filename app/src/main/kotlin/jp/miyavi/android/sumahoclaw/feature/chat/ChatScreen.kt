@@ -323,6 +323,7 @@ internal fun ChatScreen(
             stop = viewModel::abort,
             retryHistory = viewModel::retryHistory,
             loadOlder = viewModel::loadOlder,
+            fillGap = viewModel::fillGap,
             loadNewer = viewModel::loadNewer,
             returnToLatest = viewModel::returnToLatest,
             cancelPending = viewModel::cancelPending,
@@ -373,6 +374,7 @@ data class ChatActions(
     val retryHistory: () -> Unit,
     /** 古いメッセージを読み足す（true は押しての再試行）。 */
     val loadOlder: (Boolean) -> Unit = {},
+    val fillGap: (String) -> Unit = {},
     /** 検索で飛んだ先の窓から、新しい方へ読み進める。 */
     val loadNewer: (Boolean) -> Unit = {},
     /** 検索で飛んだ先の窓を捨てて、最新に戻る。 */
@@ -890,6 +892,7 @@ fun ChatContent(
                         ) {
                         MessageList(
                             onLoadOlder = actions.loadOlder,
+                            onFillGap = actions.fillGap,
                             onLoadNewer = actions.loadNewer,
                             searchQuery = search?.query?.takeIf { search.target != null },
                             searchTarget = search?.target,
@@ -1352,6 +1355,7 @@ private fun MessageList(
     onReconnect: () -> Unit = {},
     /** 古いメッセージを読み足す（true は押しての再試行）。 */
     onLoadOlder: (Boolean) -> Unit = {},
+    onFillGap: (String) -> Unit = {},
     /** 検索で飛んだ先の窓から、新しい方へ読み進める。 */
     onLoadNewer: (retry: Boolean) -> Unit = {},
     /** 検索の語（当たったメッセージの一致に色を付ける）。 */
@@ -1556,7 +1560,11 @@ private fun MessageList(
                     )
                 } else if (notice != null) {
                     // コンテキストの圧縮などのお知らせは、吹き出しではなく区切りで出す
-                    SystemNoticeDivider(notice, message.text, item.markdown.singleOrNull(), itemModifier)
+                    SystemNoticeDivider(
+                        notice, message.text, item.markdown.singleOrNull(), itemModifier,
+                        onClick = if (notice == jp.miyavi.android.sumahoclaw.core.data.SystemNotice.HistoryGap) ({ onFillGap(message.id) }) else null,
+                        loading = notice == jp.miyavi.android.sumahoclaw.core.data.SystemNotice.HistoryGap && chat?.loadingGap == message.id,
+                    )
                 } else if (message.parts.isEmpty()) {
                     // モデルの切り替えの記録だけの行
                     if (modelChange != null) ModelChangeDivider(modelChange, itemModifier)

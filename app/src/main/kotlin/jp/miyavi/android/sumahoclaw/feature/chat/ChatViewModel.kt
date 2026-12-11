@@ -1143,6 +1143,9 @@ class ChatViewModel(
     /** 上へスクロールしたときに古いメッセージを読み足す（[retry] は読み足せなかったあとの押しての再試行）。 */
     fun loadOlder(retry: Boolean = false) = mutate { currentChat.value?.loadOlder(retry) }
 
+    /** 日次リセットをまたいだ継ぎ目の行を押した: その続きを読む。 */
+    fun fillGap(gapId: String) = mutate { currentChat.value?.fillGap(gapId) }
+
     /** マージの済んだ並行開発の会話を、アーカイブだけやり直す。できたら終えたことを知らせ、開いていれば新規チャットに戻す。 */
     fun retryWorktreeArchive(session: SessionSummary) {
         viewModelScope.launch {

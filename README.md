@@ -9,7 +9,7 @@ https://github.com/user-attachments/assets/460b1cbb-cf53-4374-a51c-96633a2e692d
 
 ## Supported versions
 
-- OpenClaw Gateway: 2026.12.8
+- OpenClaw Gateway: 2026.12.8 recommended (tested). Older Gateways are designed to work for the core features but have not been tested with 0.6.0; features they lack (such as reactions) are hidden
 - Android 13 or later
 
 ## Features

@@ -139,7 +139,7 @@ private fun UsageBar(front: Float, back: Float?, numbers: List<String>, modifier
             UsageLineTrack({ frontShown }, frontColor, track, Modifier.height(Dimens.panelUsageLine))
             if (back != null) UsageLineTrack({ backShown }, backColor, track, Modifier.height(Dimens.panelUsageLine))
         }
-        // 数字は線と同じ色で対応させ、% は最後に 1 つだけ（マスター指定 2026-12-11。「47% / 58%」は冗長、「47/58」は分数に見える）。
+        // 数字は線と同じ色で対応させ、% は最後に 1 つだけ（マスター指定 2026-12-11。「47% / 58%」は冗長だった）。「47/58%」の / と % は地味な色。
         // 1週間の数字は線と同じ明るい色から始め、地との文字のコントラストが WCAG AA に届くまで濃くする
         val frontText = frontColor
         val backText = remember(backColor, colors.surfaceContainerLow) { readableOn(backColor, if (backWarn) colors.error else colors.primary, colors.surfaceContainerLow) }
@@ -148,7 +148,8 @@ private fun UsageBar(front: Float, back: Float?, numbers: List<String>, modifier
             androidx.compose.ui.text.buildAnnotatedString {
                 withStyle(androidx.compose.ui.text.SpanStyle(color = frontText)) { append(numbers[0]) }
                 numbers.getOrNull(1)?.let { second ->
-                    append(" ")
+                    // 区切りの「/」は % と同じ色で、前後に空白を入れない（マスター指定 2026-12-11）
+                    withStyle(androidx.compose.ui.text.SpanStyle(color = muted)) { append("/") }
                     withStyle(androidx.compose.ui.text.SpanStyle(color = backText)) { append(second) }
                 }
                 withStyle(androidx.compose.ui.text.SpanStyle(color = muted)) { append("%") }

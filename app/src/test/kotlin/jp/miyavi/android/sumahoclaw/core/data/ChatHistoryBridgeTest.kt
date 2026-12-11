@@ -44,6 +44,8 @@ class ChatHistoryBridgeTest {
     /** 前の記録: old-1〜old-9。目印から後ろは [newerPages] ページに分けて返す。 */
     @Volatile private var failAnchor = false
     @Volatile private var rejectAnchor = false
+    /** 次の続きの目印（n<k>）を一度だけ切らせる（windowReset）。 */
+    @Volatile private var expireOnce = false
     @Volatile private var newerPages = 1
     @Volatile private var failNewer = false
 
@@ -74,6 +76,15 @@ class ChatHistoryBridgeTest {
                     failNewer -> { gateway.closeAll(); null }
                     newerPages > 1 -> page(7..7, newer = "n2")
                     else -> page(7..9, newer = null)
+                }
+                // 最後に読めたメッセージからの引き直し: その 1 件と、次の目印
+                params?.string("messageId")?.startsWith("old-") == true -> {
+                    val k = params.string("messageId")!!.removePrefix("old-").toInt()
+                    page(k..k, newer = "n${k - 5}")
+                }
+                params?.string("cursor")?.startsWith("n") == true && expireOnce -> {
+                    expireOnce = false
+                    buildJsonObject { put("windowReset", true) }
                 }
                 // 長い前の記録: n<k> は 1 件ずつ、n30 で今の記録の先頭（new-1）と重なる
                 params?.string("cursor")?.startsWith("n") == true -> {
@@ -158,6 +169,18 @@ class ChatHistoryBridgeTest {
         val after = chat.state.value.messages.map { it.id }
         assertTrue(after.none { it == gap.id })
         assertEquals((4..36).map { "old-$it" } + listOf("new-1", "new-2"), after)
+        chat.close()
+    }
+
+    @Test fun expiredCursor_restartsFromLastReadMessage_insteadOfJoining() {
+        val chat = openChat()
+        newerPages = 99
+        await { chat.loadOlder() }
+        val gap = chat.state.value.messages.first { it.notice == SystemNotice.HistoryGap }
+        // 続きの目印が切れた: 最後に読めたメッセージの次から引き直し、抜けを作らない
+        expireOnce = true
+        await { chat.fillGap(gap.id) }
+        assertEquals((4..36).map { "old-$it" } + listOf("new-1", "new-2"), chat.state.value.messages.map { it.id })
         chat.close()
     }
 

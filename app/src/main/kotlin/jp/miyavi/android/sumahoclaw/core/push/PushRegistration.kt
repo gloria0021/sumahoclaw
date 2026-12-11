@@ -50,6 +50,16 @@ internal fun senderTransportSafe(base: String): Boolean {
 
 private const val SENDER_DEFAULT_PORT = 18791
 
+/** 送り手の URL を比べられる形にする（前後の空白、scheme と名前の大文字、末尾の /）。読めなければそのまま。 */
+internal fun normalizeSenderUrl(base: String): String {
+    val uri = runCatching { URI(base.trim()) }.getOrNull() ?: return base.trim()
+    val scheme = uri.scheme?.lowercase() ?: return base.trim()
+    val host = uri.host?.lowercase() ?: return base.trim()
+    val port = if (uri.port >= 0) ":${uri.port}" else ""
+    val path = (uri.rawPath ?: "").trimEnd('/') + "/"
+    return "$scheme://$host$port$path"
+}
+
 /** 送り手の URL に道を足す（末尾の / の有無を問わない）。 */
 internal fun senderEndpoint(base: String, path: String): String = base.trimEnd('/') + "/" + path
 

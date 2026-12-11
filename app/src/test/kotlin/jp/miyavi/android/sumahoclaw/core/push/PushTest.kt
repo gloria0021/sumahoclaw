@@ -107,4 +107,10 @@ class PushTest {
         assertFalse(senderTransportSafe("http://192.168.1.5:18791/"))
         assertFalse(senderTransportSafe("nope"))
     }
+
+    @Test fun senderUrlsCompareNormalized() {
+        assertEquals("https://h.ts.net:18791/", normalizeSenderUrl(" HTTPS://H.ts.net:18791 "))
+        assertEquals(normalizeSenderUrl("https://h/push"), normalizeSenderUrl("https://h/push/"))
+        assertEquals("https://[fd7a::1]:18791/", normalizeSenderUrl("https://[FD7A::1]:18791/"))
+    }
 }

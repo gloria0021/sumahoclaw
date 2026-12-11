@@ -55,7 +55,12 @@ internal class PushManager(
     private val label: String,
 ) {
     private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-    private val http = httpClient.newBuilder().callTimeout(HTTP_TIMEOUT_S, TimeUnit.SECONDS).readTimeout(HTTP_TIMEOUT_S, TimeUnit.SECONDS).build()
+    // 転送（3xx）は追わない。追うと、https で確かめた送り手から http へ転送されたときに、鍵の入った登録がそのまま流れる（コードレビュー 2026-12-11）
+    private val http = httpClient.newBuilder().callTimeout(HTTP_TIMEOUT_S, TimeUnit.SECONDS).readTimeout(HTTP_TIMEOUT_S, TimeUnit.SECONDS)
+        .followRedirects(false).followSslRedirects(false).build()
+    /** 送り手ごとの登録・解除を 1 本に並べる（同じ送り手への登録と、裏の解除が入れ違わないように）。 */
+    private val senderLocks = java.util.concurrent.ConcurrentHashMap<String, Mutex>()
+    private fun senderLock(base: String) = senderLocks.getOrPut(base) { Mutex() }
     private val lock = Mutex()
     private val _status = MutableStateFlow<PushStatus>(if (platform.available) PushStatus.Waiting else PushStatus.Unavailable)
     val status: StateFlow<PushStatus> = _status.asStateFlow()
@@ -102,17 +107,19 @@ internal class PushManager(
     private suspend fun wanted(): Boolean = settings.notifications.first().enabled && notifier.center.permitted()
 
     private suspend fun senderUrl(): String? =
-        settings.pushSenderUrl.first()?.takeIf(String::isNotBlank) ?: defaultSenderUrl(secrets.loadConnection()?.url)
+        (settings.pushSenderUrl.first()?.takeIf(String::isNotBlank) ?: defaultSenderUrl(secrets.loadConnection()?.url))?.let(::normalizeSenderUrl)
 
     private suspend fun register(force: Boolean) = lock.withLock {
         val base = senderUrl() ?: return@withLock fail(PushFailure.NO_SENDER_URL)
         if (!senderTransportSafe(base)) return@withLock fail(PushFailure.INSECURE_SENDER)
         // 送り手を替えたら、前の送り手の登録を外す（外さないと前の Gateway の通知で起こされ続ける）。外すのは新しい登録のあと、裏で
         // （前の送り手が止まっていても、新しい登録を待たせない）。外せなければ覚えて、間を空けてやり直す
-        prefs.getString(KEY_SENDER, null)?.takeIf { it != base }?.let { previous ->
+        prefs.getString(KEY_SENDER, null)?.let(::normalizeSenderUrl)?.takeIf { it != base }?.let { previous ->
             prefs.edit().putStringSet(KEY_STALE, (staleSenders() + previous).take(MAX_STALE).toSet()).remove(KEY_SENDER).remove(KEY_TOKEN)
                 .remove(KEY_STALE_NEXT).apply()
         }
+        // 前に外そうとしていた送り手に戻ったら、外す予定から除く（登録し直した所を裏で外さない）
+        if (base in staleSenders()) prefs.edit().putStringSet(KEY_STALE, staleSenders() - base).apply()
         retireStaleSendersLater()
         val token = platform.token() ?: return@withLock fail(PushFailure.NO_TOKEN)
         val now = System.currentTimeMillis()
@@ -125,7 +132,7 @@ internal class PushManager(
         }
         _status.value = PushStatus.Registering
         val key = secrets.loadPushKey() ?: PushCrypto.newKey().also { secrets.savePushKey(it) }
-        when (val result = post(base, SenderAction.REGISTER, token, key)) {
+        when (val result = senderLock(base).withLock { post(base, SenderAction.REGISTER, token, key) }) {
             null -> {
                 prefs.edit().putString(KEY_TOKEN, token).putString(KEY_SENDER, base).putLong(KEY_AT, now).apply()
                 _status.value = PushStatus.Registered(now)
@@ -139,7 +146,7 @@ internal class PushManager(
         val base = prefs.getString(KEY_SENDER, null) ?: senderUrl() ?: return@withLock
         // 解除できたときだけ記録を消す。断られた（署名の時刻・Gateway の接続の確かめ）・届かなかったときは残し、つながるたびにやり直す
         // （解除は何度送っても同じ結果。CJ 再レビュー 2026-12-06）
-        if (post(base, SenderAction.UNREGISTER, null, null) == null) {
+        if (senderLock(base).withLock { post(base, SenderAction.UNREGISTER, null, null) } == null) {
             prefs.edit().remove(KEY_SENDER).remove(KEY_TOKEN).remove(KEY_AT).apply()
         }
     }
@@ -155,7 +162,13 @@ internal class PushManager(
         if (stale.isEmpty() || System.currentTimeMillis() < prefs.getLong(KEY_STALE_NEXT, 0L)) return
         prefs.edit().putLong(KEY_STALE_NEXT, System.currentTimeMillis() + STALE_RETRY_MS).apply()
         scope.launch {
-            val retired = stale.filter { post(it, SenderAction.UNREGISTER, null, null) == null }.toSet()
+            val retired = stale.filter { url ->
+                senderLock(url).withLock {
+                    // 待っているあいだに、その送り手へ登録し直していたら外さない（外す予定から除かれている）
+                    if (url !in staleSenders() || url == prefs.getString(KEY_SENDER, null)) false
+                    else post(url, SenderAction.UNREGISTER, null, null) == null
+                }
+            }.toSet()
             if (retired.isEmpty()) return@launch
             val left = staleSenders() - retired
             prefs.edit().putStringSet(KEY_STALE, left).apply { if (left.isEmpty()) remove(KEY_STALE_NEXT) }.apply()

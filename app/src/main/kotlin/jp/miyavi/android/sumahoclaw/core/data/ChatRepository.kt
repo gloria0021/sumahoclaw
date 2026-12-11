@@ -572,33 +572,62 @@ class ChatSession(
             return OlderPage(emptyList(), null)
         }
         val known = _state.value.messages.mapTo(HashSet()) { it.id }
-        val read = readTowardsKnown(root?.string("newerCursor"), parsed, known, indexBase)
+        val read = readTowardsKnown(root?.string("newerCursor")?.let { CONT_CURSOR + it }, parsed, known, indexBase)
         val messages = read.messages.filterNot { it.id in known }
         val gapId = "$HISTORY_GAP_ID_PREFIX${anchor.messageId}"
         val gap = read.cursor?.let { historyGap(gapId, messages.lastOrNull { m -> m.timestamp != null }?.timestamp ?: anchor.timestamp) }
         return OlderPage(messages + listOfNotNull(gap), root?.string("olderCursor"), read.cursor?.let { gapId to it })
     }
 
-    /** [first] に続けて、[newer] から今の一覧（[known]）と重なる所まで読む。届かなければ残りの目印（[OlderPage.cursor]）を返す。失敗は投げる。 */
-    private suspend fun readTowardsKnown(newer: String?, first: List<ChatMessage>, known: Set<String>, indexBase: Int): OlderPage {
+    /**
+     * [first] に続けて、続きの印 [start] から今の一覧（[known]）と重なる所まで読む。失敗は投げる。
+     * 続きの印は `c:<newerCursor>` か `m:<メッセージの id>`（そのメッセージの次から）。上限で止まった・読めなくなったときは、
+     * 次に読む印を [OlderPage.cursor] で返す（継ぎ目を残す）。読み切れたら null。
+     * - 目印（cursor）が切れた（windowReset）ら、最後に読めたメッセージ（無ければ [restartFrom]）の次から引き直す
+     *   （切れたのを「続きなし」と取り違えると、未取得の所が続いて見える。コードレビュー 2026-12-11）
+     */
+    private suspend fun readTowardsKnown(
+        start: String?,
+        first: List<ChatMessage>,
+        known: Set<String>,
+        indexBase: Int,
+        restartFrom: String? = null,
+    ): OlderPage {
         val collected = first.toMutableList()
-        var cursor = newer
+        var cont = start
         var pages = 0
-        while (cursor != null && collected.none { it.id in known }) {
-            if (pages++ >= BRIDGE_NEWER_PAGES) return OlderPage(collected.distinctBy { it.id }, cursor)
-            val next = gateway.request("chat.history", buildJsonObject {
+        while (cont != null && collected.none { it.id in known }) {
+            if (pages++ >= BRIDGE_NEWER_PAGES) return OlderPage(collected.distinctBy { it.id }, cont)
+            val byMessage = cont.startsWith(CONT_MESSAGE)
+            val value = cont.substring(2)
+            val root = gateway.request("chat.history", buildJsonObject {
                 put("sessionKey", sessionKey)
                 put("agentId", agentId)
-                put("cursor", cursor)
+                if (byMessage) {
+                    put("messageId", value)
+                    bridges?.sessionId?.let { put("sessionId", it) }
+                } else put("cursor", value)
                 put("limit", OLDER_PAGE_LIMIT)
             }).asObject()
-            // 窓が切れた（記録が作り直された）ら、これ以上は読めない。継ぎ目は残さず、読めた所までにする
-            if (next == null || next.bool("windowReset") == true) break
-            collected += parseMessages(next, indexBase - pages * OLDER_INDEX_STRIDE)
-            cursor = next.string("newerCursor")
+            if (root == null || root.bool("windowReset") == true) {
+                val last = collected.lastOrNull { it.realId() }?.id ?: restartFrom
+                // 目印が切れた: 最後に読めたメッセージから引き直す。それも読めなければ、ここで止めて継ぎ目を残す
+                if (!byMessage && last != null) { cont = CONT_MESSAGE + last; continue }
+                return OlderPage(collected.distinctBy { it.id }, cont)
+            }
+            var page = parseMessages(root, indexBase - pages * OLDER_INDEX_STRIDE)
+            if (byMessage) {
+                val at = page.indexOfFirst { it.id == value }
+                if (at < 0) return OlderPage(collected.distinctBy { it.id }, cont)
+                page = page.drop(at + 1)
+            }
+            collected += page
+            cont = root.string("newerCursor")?.let { CONT_CURSOR + it }
         }
         return OlderPage(collected.distinctBy { it.id }, null)
     }
+
+    private fun ChatMessage.realId() = !id.startsWith(FALLBACK_ID_PREFIX) && !id.startsWith(HISTORY_GAP_ID_PREFIX)
 
     /**
      * 継ぎ目の行を押したとき、そこから今の一覧と重なる所まで続きを読み、継ぎ目の前に足す。読み切れたら継ぎ目の行を消し、
@@ -611,7 +640,11 @@ class ChatSession(
         refreshLock.withLock {
             withContext(Dispatchers.Default) {
                 val known = _state.value.messages.filterNot { it.id == gapId }.mapTo(HashSet()) { it.id }
-                val result = runCatching { readTowardsKnown(cursor, emptyList(), known, indexBase = -(++olderPages) * OLDER_INDEX_STRIDE) }
+                val messagesNow = _state.value.messages
+                val before = messagesNow.subList(0, maxOf(0, messagesNow.indexOfFirst { it.id == gapId })).lastOrNull { it.realId() }?.id
+                val result = runCatching {
+                    readTowardsKnown(cursor, emptyList(), known, indexBase = -(++olderPages) * OLDER_INDEX_STRIDE, restartFrom = before)
+                }
                 _state.update { current ->
                     val read = result.getOrNull() ?: return@update current.copy(loadingGap = null)
                     val at = current.messages.indexOfFirst { it.id == gapId }
@@ -939,6 +972,9 @@ class ChatSession(
         const val BRIDGE_NEWER_PAGES = 20
         /** 継ぎ目の行の ID の頭（Gateway の ID と重ならない）。 */
         const val HISTORY_GAP_ID_PREFIX = "gap:"
+        /** 継ぎ目の続きの印の頭（newerCursor から / メッセージの次から）。 */
+        const val CONT_CURSOR = "c:"
+        const val CONT_MESSAGE = "m:"
         /** 古い方へ 1 回に読む件数。 */
         const val OLDER_PAGE_LIMIT = 100
         /** 検索で飛ぶとき、窓に切り替える前に古い方へ読み足してみるページ数。 */

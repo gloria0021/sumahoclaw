@@ -60,7 +60,7 @@ import jp.miyavi.android.sumahoclaw.core.designsystem.sheetFieldColor
 /** タイトルバーの ⋮ から開くもの。 */
 enum class SessionAction { RENAME, DIFF, WORKTREE, FINISH }
 
-/** 会話のタイトルバーのメニュー（名前を変更・ピン留め・ファイル・ターミナル・新規ワークツリー・変更量）。 */
+/** 会話のタイトルバーのメニュー（検索・名前を変更・ピン留め、ファイル・ターミナル・変更量・履歴・並行開発、エージェント設定）。 */
 @Composable
 internal fun SessionMoreMenu(
     /** いまのセッション（新しいチャットでは null。ファイル・ターミナル以外は出さない）。 */
@@ -79,6 +79,8 @@ internal fun SessionMoreMenu(
     historyAvailable: () -> Boolean = { false },
     /** この会話のメッセージを検索（新しいチャットでは null）。 */
     onOpenSearch: (() -> Unit)? = null,
+    /** 会話の相手のエージェントの設定（エージェントが分からなければ null）。 */
+    onOpenAgentSettings: (() -> Unit)? = null,
     /** メニューを開く部品（既定は ⋮ のアイコン）。 */
     anchor: @Composable (onClick: () -> Unit) -> Unit = { onClick ->
         IconButton(onClick = onClick) { Icon(painterResource(R.drawable.ic_huge_more), stringResource(R.string.session_more_cd)) }
@@ -96,11 +98,17 @@ internal fun SessionMoreMenu(
         // 右へ開こうとするため、ボタンの右下に幅 0 の起点を置き、入りきらない側として右揃えで開かせる（マスター指定 2026-11-26）
         Box(Modifier.align(androidx.compose.ui.Alignment.BottomEnd).requiredSize(androidx.compose.ui.unit.DpSize.Zero)) {
         GlassDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            // 並び（マスター指定 2026-11-23）: 名前を変更・ピン留め、区切って ファイル・ターミナル・並行開発・変更量・履歴
-            // （別のフォルダで続けるは廃止）。新しいチャットではファイル・ターミナルだけ
+            // 並び（マスター指定 2026-12-11）: メッセージを検索・名前を変更・ピン留め ／（区切り）ファイル・ターミナル・変更量・履歴・
+            // 並行開発 ／（区切り）エージェント設定。新しいチャットではファイル・ターミナルとエージェント設定だけ
             val files: @Composable () -> Unit = {
                 onOpenFiles?.let { MenuRow(R.drawable.ic_huge_folder, R.string.menu_files) { open = false; it() } }
                 onOpenTerminal?.let { MenuRow(R.drawable.ic_huge_terminal, R.string.menu_terminal) { open = false; it() } }
+            }
+            val agentSettings: @Composable () -> Unit = {
+                onOpenAgentSettings?.let { settings ->
+                    GlassMenuDivider()
+                    MenuRow(R.drawable.ic_huge_settings, R.string.session_menu_agent_settings) { open = false; settings() }
+                }
             }
             // デバッグ版だけの節（最後に区切って置く）
             val debug: @Composable () -> Unit = {
@@ -117,24 +125,22 @@ internal fun SessionMoreMenu(
             }
             if (session == null) {
                 files()
+                agentSettings()
                 debug()
                 return@GlassDropdownMenu
+            }
+            // この会話のメッセージの検索（Gateway の全文検索。読み込んでいない古い分も探す。マスター指定 2026-12-02）
+            onOpenSearch?.let { search ->
+                MenuRow(R.drawable.ic_huge_search, R.string.session_menu_search) { open = false; search() }
             }
             MenuRow(R.drawable.ic_huge_edit, R.string.session_menu_rename) { open = false; onAction(SessionAction.RENAME) }
             MenuRow(
                 if (session.pinned) R.drawable.ic_huge_pin_off else R.drawable.ic_huge_pin,
                 if (session.pinned) R.string.session_menu_unpin else R.string.session_menu_pin,
             ) { open = false; onTogglePin() }
-            // ここから下は開発の操作（ファイル・ターミナル・並行開発・変更量）。区切りはここだけ（マスター指定 2026-11-23）
+            // ここから下は開発の操作（ファイル・ターミナル・変更量・履歴・並行開発）
             GlassMenuDivider()
             files()
-            // 並行開発は本体のセッションから始め、ワークツリーのセッションでは終えるだけ（入れ子にしない。マスター指定 2026-11-27）。
-            // ワークツリーの中から始めると取り込み先が別のワークツリーのブランチになり、本体のフォルダでマージする前提が崩れるため
-            if (session.worktreeBranch == null) {
-                MenuRow(R.drawable.ic_huge_branch, R.string.session_menu_new_worktree) { open = false; onAction(SessionAction.WORKTREE) }
-            } else if (!session.archived) {
-                MenuRow(R.drawable.ic_huge_archive, R.string.session_menu_finish) { open = false; onAction(SessionAction.FINISH) }
-            }
             // 変更量は合計の +/− を添えて（押すと詳細のシート）
             if (session.cwd != null) {
                 DropdownMenuItem(
@@ -150,11 +156,14 @@ internal fun SessionMoreMenu(
                     MenuRow(R.drawable.ic_huge_commit, R.string.session_menu_history) { open = false; onOpenHistory() }
                 }
             }
-            // 履歴の下に区切って、この会話のメッセージの検索（Gateway の全文検索。読み込んでいない古い分も探す。マスター指定 2026-12-02）
-            onOpenSearch?.let { search ->
-                GlassMenuDivider()
-                MenuRow(R.drawable.ic_huge_search, R.string.session_menu_search) { open = false; search() }
+            // 並行開発は本体のセッションから始め、ワークツリーのセッションでは終えるだけ（入れ子にしない。マスター指定 2026-11-27）。
+            // ワークツリーの中から始めると取り込み先が別のワークツリーのブランチになり、本体のフォルダでマージする前提が崩れるため
+            if (session.worktreeBranch == null) {
+                MenuRow(R.drawable.ic_huge_branch, R.string.session_menu_new_worktree) { open = false; onAction(SessionAction.WORKTREE) }
+            } else if (!session.archived) {
+                MenuRow(R.drawable.ic_huge_archive, R.string.session_menu_finish) { open = false; onAction(SessionAction.FINISH) }
             }
+            agentSettings()
             debug()
         }
         }

@@ -824,6 +824,7 @@
     <string name="session_diff_not_git">Der Arbeitsordner ist kein Git-Repository</string>
     <string name="session_diff_title">Änderungen</string>
     <string name="session_diff_unavailable">Änderungen sind derzeit nicht verfügbar</string>
+    <string name="session_menu_agent_settings">Agent-Einstellungen</string>
     <string name="session_menu_archive">Archivieren</string>
     <string name="session_menu_copy_info">Sitzungsinfo kopieren</string>
     <string name="session_menu_delete">Löschen</string>

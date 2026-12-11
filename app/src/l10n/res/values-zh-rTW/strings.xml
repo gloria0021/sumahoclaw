@@ -819,6 +819,7 @@
     <string name="session_diff_not_git">工作資料夾不是 Git 存放庫</string>
     <string name="session_diff_title">變更</string>
     <string name="session_diff_unavailable">目前無法確認變更</string>
+    <string name="session_menu_agent_settings">Agent 設定</string>
     <string name="session_menu_archive">封存</string>
     <string name="session_menu_copy_info">複製工作階段資訊</string>
     <string name="session_menu_delete">刪除</string>

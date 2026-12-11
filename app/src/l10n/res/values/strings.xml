@@ -824,6 +824,7 @@
     <string name="session_diff_not_git">The working folder isn\'t a Git repository</string>
     <string name="session_diff_title">Changes</string>
     <string name="session_diff_unavailable">Changes aren\'t available right now</string>
+    <string name="session_menu_agent_settings">Agent settings</string>
     <string name="session_menu_archive">Archive</string>
     <string name="session_menu_copy_info">Copy session info</string>
     <string name="session_menu_delete">Delete</string>

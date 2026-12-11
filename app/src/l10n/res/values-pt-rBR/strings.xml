@@ -829,6 +829,7 @@
     <string name="session_diff_not_git">A pasta de trabalho não é um repositório Git</string>
     <string name="session_diff_title">Alterações</string>
     <string name="session_diff_unavailable">As alterações não estão disponíveis agora</string>
+    <string name="session_menu_agent_settings">Configurações do agente</string>
     <string name="session_menu_archive">Arquivar</string>
     <string name="session_menu_copy_info">Copiar informações da sessão</string>
     <string name="session_menu_delete">Excluir</string>

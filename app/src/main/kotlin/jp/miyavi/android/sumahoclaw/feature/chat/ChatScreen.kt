@@ -1109,6 +1109,7 @@ private fun SessionTitleBar(
                 onOpenHistory = if (key != null) ({ state.currentSession?.cwd?.let { navigation.openHistory(key, agentId, it) } }) else null,
                 historyAvailable = navigation.historyAvailable,
                 onOpenSearch = if (key != null) onOpenSearch else null,
+                onOpenAgentSettings = pillAgent?.let { agent -> { navigation.openAgentSettings(agent.id) } },
                 anchor = { onClick ->
                     Row(
                         Modifier

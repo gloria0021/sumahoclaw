@@ -829,6 +829,7 @@
     <string name="session_diff_not_git">La carpeta de trabajo no es un repositorio Git</string>
     <string name="session_diff_title">Cambios</string>
     <string name="session_diff_unavailable">Los cambios no están disponibles en este momento</string>
+    <string name="session_menu_agent_settings">Ajustes del agente</string>
     <string name="session_menu_archive">Archivar</string>
     <string name="session_menu_copy_info">Copiar información de la sesión</string>
     <string name="session_menu_delete">Eliminar</string>

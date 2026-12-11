@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.background
 import androidx.compose.material3.Icon
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import jp.miyavi.android.sumahoclaw.R
@@ -52,8 +53,8 @@ internal val LocalPanelUsageRefresh = staticCompositionLocalOf<() -> Unit> { {} 
 
 /**
  * サイドパネルの下端の、プロバイダの使用枠（マスター指定 2026-12-11）。場所を取らないよう、プロバイダごとに 1 行の細い線で出す:
- * プロバイダのアイコン ｜ 5時間の線 ｜ 1週間の線。% は線の右端に重ねて置き（線が数字の後ろを通る）、枠の名前は出さない
- * （左が 5時間・右が 1週間。名前は読み上げだけ。マスター指摘 2026-12-11: ラベルが多すぎた）。
+ * プロバイダのアイコン ｜ 5時間と1週間を重ねた 1 本の線（[UsageBar]）。枠の名前は出さない（名前は読み上げだけ。
+ * マスター指摘 2026-12-11: ラベルが多すぎた）。
  * 組の無いプロバイダ（1日だけなど）は、ある枠を 2 つまで。線の塗りは primary、上限に近い（80% 以上）と error。
  */
 @Composable
@@ -94,44 +95,59 @@ private fun UsageLine(provider: ProviderUsage, windows: List<UsageWindow>, perce
             // アイコンの無いプロバイダは頭文字
             Text(name.take(1), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.widthIn(min = Dimens.panelUsageIcon))
         }
-        windows.forEach { window ->
-            UsageSegment(window.usedFraction, percent.format(window.usedFraction), Modifier.weight(1f))
-        }
+        UsageBar(
+            front = windows[0].usedFraction,
+            back = windows.getOrNull(1)?.usedFraction,
+            text = windows.joinToString(" / ") { percent.format(it.usedFraction) },
+            modifier = Modifier.weight(1f),
+        )
     }
 }
 
 /**
- * 細い線と、その右端に重ねた %。数字の後ろは面の色で抜き、線が数字をくぐって見えるようにする。
- * 線の伸びはばねで動かし、描くときに読む（毎フレームの再構成をしない）。
+ * 1 本の細い線に 2 つの枠を重ねる（マスター指定 2026-12-11）: 下に 1週間（[back]。同じテーマ色を地へ寄せた明るい色）、
+ * 上に 5時間（[front]。テーマの色）。% は線の右端に「5時間 / 1週間」で重ね、数字の後ろだけ面の色で抜いて線をくぐらせる。
+ * 上限に近い（80% 以上）枠はその層を error 寄りにする。線の伸びはばねで動かし、描くときに読む（毎フレームの再構成をしない）。
  */
 @Composable
-private fun UsageSegment(fraction: Float, percentText: String, modifier: Modifier = Modifier) {
+private fun UsageBar(front: Float, back: Float?, text: String, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
-    val warn = contextLevel(fraction) == ContextLevel.HIGH
-    val fill = if (warn) colors.error else colors.primary
+    val frontWarn = contextLevel(front) == ContextLevel.HIGH
+    val backWarn = back != null && contextLevel(back) == ContextLevel.HIGH
+    val frontColor = if (frontWarn) colors.error else colors.primary
+    val backColor = lerp(if (backWarn) colors.error else colors.primary, colors.surfaceContainerLow, BACK_LAYER_MIX)
     val track = colors.outlineVariant
     val lineHeight = Dimens.panelUsageLine
-    val shown by animateFloatAsState(fraction.coerceIn(0f, 1f), MaterialTheme.motionScheme.defaultSpatialSpec(), label = "panelUsageLine")
+    val spec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    val frontShown by animateFloatAsState(front.coerceIn(0f, 1f), spec, label = "panelUsageFront")
+    val backShown by animateFloatAsState((back ?: 0f).coerceIn(0f, 1f), spec, label = "panelUsageBack")
     Box(
         modifier.drawBehind {
             val h = lineHeight.toPx()
             val top = (size.height - h) / 2
             val radius = CornerRadius(h / 2, h / 2)
+            fun layer(color: androidx.compose.ui.graphics.Color, fraction: Float) {
+                val width = size.width * fraction
+                if (width > 0f) drawRoundRect(color, topLeft = Offset(0f, top), size = Size(width.coerceAtLeast(h), h), cornerRadius = radius)
+            }
             drawRoundRect(track, topLeft = Offset(0f, top), size = Size(size.width, h), cornerRadius = radius)
-            val width = size.width * shown
-            if (width > 0f) drawRoundRect(fill, topLeft = Offset(0f, top), size = Size(width.coerceAtLeast(h), h), cornerRadius = radius)
+            if (back != null) layer(backColor, backShown)
+            layer(frontColor, frontShown)
         },
         contentAlignment = Alignment.CenterEnd,
     ) {
         Text(
-            percentText,
+            text,
             style = MaterialTheme.typography.labelSmall,
-            color = if (warn) colors.error else colors.onSurfaceVariant,
+            color = if (frontWarn || backWarn) colors.error else colors.onSurfaceVariant,
             maxLines = 1,
             // 数字の後ろだけ線を抜く（パネルの面の色）
             modifier = Modifier.background(colors.surfaceContainerLow).padding(start = Spacing.xs),
         )
     }
 }
+
+/** 1週間の層を、テーマの色から地の色へ寄せる割合（5時間の層より明るく見せる）。 */
+private const val BACK_LAYER_MIX = 0.55f
 
 private const val STRIP_WINDOWS = 2

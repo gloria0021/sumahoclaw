@@ -9,7 +9,7 @@ https://github.com/user-attachments/assets/460b1cbb-cf53-4374-a51c-96633a2e692d
 
 ## 対応バージョン
 
-- OpenClaw Gateway: 2026.11.10
+- OpenClaw Gateway: 2026.12.8
 - Android 13 以上
 
 ## 特徴

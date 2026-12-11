@@ -265,8 +265,9 @@ fun AssistantMessage(
                                 Icon(painterResource(R.drawable.ic_huge_reply), contentDescription = stringResource(R.string.chat_reply_cd), tint = metadataColor, modifier = Modifier.size(Dimens.smallIcon))
                             }
                         }
-                        // リアクション（マスター指定 2026-12-08。Control UI のリアクションに倣う）
-                        MessageReactionControls(message.id, metadataColor)
+                        // リアクション（マスター指定 2026-12-08。Control UI のリアクションに倣う）。
+                        // コピー・返信とは役割が違うので少し離す（マスター指定 2026-12-11）
+                        MessageReactionControls(message.id, metadataColor, Modifier.padding(start = Spacing.s))
                     }
                 }
             }

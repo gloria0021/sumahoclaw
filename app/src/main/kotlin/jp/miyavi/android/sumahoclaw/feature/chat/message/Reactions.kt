@@ -69,7 +69,7 @@ fun MessageReactionControls(messageId: String, tint: Color, modifier: Modifier =
         IconButton(onClick = { picking = true }) {
             if (current == null) {
                 Icon(
-                    painterResource(R.drawable.ic_huge_smile),
+                    painterResource(R.drawable.ic_huge_smile_plus),
                     contentDescription = stringResource(R.string.chat_reaction_add_cd),
                     tint = tint,
                     modifier = Modifier.size(Dimens.smallIcon),

@@ -119,18 +119,90 @@ Create and edit shortcuts to agents and sessions for quick access from your home
   <img src="docs/media/launcher-shortcut-editor.png" width="220" alt="Shortcut editor">
 </p>
 
-## Instant push notifications (build it yourself)
+## Claws Office (OpenClaw Control UI plugin)
+
+A plugin that shows the app's virtual office as a large "Office" page in the OpenClaw Control UI on the web ([`office-plugin/`](office-plugin/README.md)). It uses the same room, characters, and motion as the app.
+
+- While an agent is running a chat or an automation, it works at its desk; with unread replies, it reads mail or takes a break. The lighting follows the time of day.
+- A console-style log at the top shows who ran which session or job. The right column shows each agent's face and description.
+- From the settings button at the top right, choose which agents appear (up to four), their order, and their characters. Your choices are saved on the Gateway and also apply to the tabs and the office in the SumahoClaw app.
+- "Activity replay" rebuilds the agents' activity for a chosen date and time range from the Gateway's records, plays it back at 720× speed, and can export a 1920×1080 MP4. It reads only session and job names and times, not message contents (check that your session names are fine to share before publishing a video).
+
+### Install
+
+Requirements: OpenClaw Gateway 2026.12.4 or later (with the `openclaw` command on the Gateway host), Node.js 22 or later, and npm.
+
+On the Gateway host:
+
+```bash
+git clone https://github.com/gloria0021/sumahoclaw.git
+cd sumahoclaw/office-plugin
+npm install
+npm run build
+openclaw plugins install "$PWD" --force
+```
+
+Then open "Office" from the "…" menu in the Control UI sidebar (URL: `/plugin?plugin=claws-office&id=office`). If it does not appear, try Settings → Plugins → Details → "Reload plugin UI".
+
+To update, run `git pull`, then `npm install`, `npm run build`, and `openclaw plugins install "$PWD" --force` again. The plugin API is still experimental in OpenClaw, so check that the page opens after updating OpenClaw. Without the plugin, the app's virtual office keeps working on the device alone.
+
+## Instant push notifications (set it up yourself)
 
 The Play Store and GitHub Release builds (flavor `store`) contain no Firebase code. They receive notifications over a persistent connection to the Gateway.
 
-If you want notifications delivered instantly through Firebase Cloud Messaging without keeping the connection open, build the `push` flavor yourself:
+To get instant notifications (replies, approval requests, automations) through Firebase Cloud Messaging (FCM) without keeping the connection open, build the `push` flavor yourself and run the "sender" ([`push-sender/`](push-sender/README.md)) on the Gateway host. No OpenClaw changes are needed: the sender connects to the Gateway as an operator and encrypts notification bodies with a per-device key, so Google cannot read them.
 
-1. Create a Firebase project and register the Android apps `jp.miyavi.android.sumahoclaw` (and `jp.miyavi.android.sumahoclaw.debug` for debug builds).
+### 1. Set up Firebase
+
+1. Create a project in the [Firebase console](https://console.firebase.google.com/) and register the Android app `jp.miyavi.android.sumahoclaw` (and `jp.miyavi.android.sumahoclaw.debug` for debug builds).
 2. Download `google-services.json` and place it at `app/src/push/google-services.json` (ignored by Git).
-3. Build and install: `./gradlew installPushRelease` (or `installPushDebug`). The `push` build uses the same application ID, so it replaces the `store` build when signed with the same key.
-4. Run the sender on the Gateway host: see [`push-sender/README.md`](push-sender/README.md). It connects to the Gateway as an operator, needs no OpenClaw changes, and encrypts notification bodies with a per-device key so Google cannot read them.
+3. Under Project settings → Service accounts, generate a private key (JSON) and place it on the Gateway host at `~/.config/sumahoclaw-push/fcm-service-account.json` (mode 600).
 
-Design: [`specs/011-push-notifications/`](specs/011-push-notifications/spec.md).
+### 2. Build and install the app
+
+```bash
+./gradlew installPushDebug     # debug build (installs as a separate app; no signing setup needed)
+./gradlew installPushRelease   # release build (needs a signing key)
+```
+
+For the release build, set your own key with `SUMAHOCLAW_STORE_FILE`, `SUMAHOCLAW_STORE_PASSWORD`, `SUMAHOCLAW_KEY_ALIAS`, and `SUMAHOCLAW_KEY_PASSWORD` in `~/.gradle/gradle.properties`. It uses the same application ID as the store build, so if you installed SumahoClaw from the Play Store or GitHub Release, uninstall it first (the signatures differ).
+
+### 3. Run the sender (on the Gateway host)
+
+The sender needs Node.js 22 or later and has no dependencies. Create `~/.config/sumahoclaw-push/config.json` (folder mode 700, file mode 600):
+
+```json
+{
+  "gatewayUrl": "ws://127.0.0.1:18789",
+  "gatewayToken": "<your Gateway token; used only for the first connection>",
+  "serviceAccountFile": "~/.config/sumahoclaw-push/fcm-service-account.json",
+  "listen": "127.0.0.1:18791",
+  "allowedDevices": []
+}
+```
+
+```bash
+node push-sender/sender.mjs --check    # checks the config and keys, connects to the Gateway once, then exits
+cp push-sender/sumahoclaw-push.service ~/.config/systemd/user/
+# adjust the node path and repository location in ExecStart
+systemctl --user daemon-reload && systemctl --user enable --now sumahoclaw-push
+```
+
+On first run, the Gateway may ask you to approve the sender's device. If so, approve it in the device list in the Control UI.
+
+### 4. Connect the app
+
+The app registers with port 18791 on the same host name as the Gateway (`https://<gateway host>:18791/`). With Tailscale, expose the sender inside your tailnet only:
+
+```bash
+tailscale serve --bg --https=18791 http://127.0.0.1:18791
+```
+
+To protect the content key, the app registers only over an encrypted path (HTTPS, or an address inside your tailnet). It refuses plain `http://` on a LAN and shows the reason in Settings.
+
+Turn on "Notification settings" in the app's Settings; it tries to register when it connects to the Gateway. The sender rejects a device it has not seen before and logs `add "<id>" to the config` (`journalctl --user -u sumahoclaw-push`). Add that id to `allowedDevices`, restart the sender, and register again from the instant notification row on the same screen. You can send a test notification from that row too.
+
+See [`push-sender/README.md`](push-sender/README.md) for details and [`specs/011-push-notifications/`](specs/011-push-notifications/spec.md) for the design.
 
 ## Privacy Policy
 

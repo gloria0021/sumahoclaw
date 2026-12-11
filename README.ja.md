@@ -120,18 +120,90 @@ Tailscale推奨です。
   <img src="docs/media/launcher-shortcut-editor.png" width="220" alt="ショートカットの編集">
 </p>
 
-## 即時通知（自分でビルドする版）
+## Claws Office（OpenClaw の Control UI のプラグイン）
+
+アプリのバーチャルオフィスを、OpenClaw の Control UI（Web）に「オフィス」のページとして大きく表示するプラグインです（[`office-plugin/`](office-plugin/README.md)）。部屋・キャラクター・動きはアプリと同じものを使います。
+
+- エージェントが会話や自動化で動いている間は自分のデスクで作業し、未読があればメールを読んだり休憩したりします。光は 1 日の時刻で移り変わります。
+- 上の帯に、誰がどのセッション・ジョブで動いたかをコンソールのようなログで表示します。右の列にはエージェントの顔と説明が並びます。
+- 右上の設定から、表示するエージェント（4 体まで）・並び・キャラクターを選べます。選んだ内容は Gateway に保存され、SumahoClaw のアプリのサイドパネルのタブとオフィスにも反映されます。
+- 「行動記録」で日付と時間帯を選ぶと、その間のエージェントの動きを Gateway の記録から作り直し、720 倍の早送りでプレビューしたり 1920×1080 の MP4 動画に書き出したりできます。記録から読むのは会話・ジョブの名前と時刻だけで、会話の中身は読みません（動画を公開するときは、会話の名前に見せたくない語が入っていないか確かめてください）。
+
+### インストール
+
+必要なもの: OpenClaw Gateway 2026.12.4 以上（Gateway のマシンに `openclaw` コマンド）、Node.js 22 以上と npm。
+
+Gateway のマシンで:
+
+```bash
+git clone https://github.com/gloria0021/sumahoclaw.git
+cd sumahoclaw/office-plugin
+npm install
+npm run build
+openclaw plugins install "$PWD" --force
+```
+
+入ったら Control UI のサイドバーの「…」から「オフィス」を開きます（住所は `/plugin?plugin=claws-office&id=office`）。開かないときは、設定 → プラグイン → 詳細 →「プラグイン UI を再読み込み」を試してください。
+
+更新するときは `git pull` のあと、`npm install`・`npm run build`・`openclaw plugins install "$PWD" --force` をもう一度実行します。プラグインの API は OpenClaw の側でまだ実験的な扱いのため、OpenClaw を更新したらページが開くかを確かめてください。プラグインが無い Gateway でも、アプリのバーチャルオフィスは今までどおり端末だけで動きます。
+
+## 即時通知（自分で設定する版）
 
 Play ストアと GitHub Release の版（flavor `store`）には Firebase のコードが入っていません。通知は Gateway との常時接続で受け取ります。
 
-常時接続なしで Firebase Cloud Messaging から即時に通知を受け取りたい場合は、`push` の版を自分でビルドします。
+常時接続なしで Firebase Cloud Messaging（FCM）から即時に通知（応答の完了・承認待ち・自動化）を受け取りたい場合は、`push` の版を自分でビルドし、Gateway のマシンで「送り手」（[`push-sender/`](push-sender/README.md)）を動かします。OpenClaw の改造は要りません。送り手は Gateway に operator としてつなぎ、通知の本文は端末ごとの鍵で暗号化して送るので、Google からは読めません。
 
-1. Firebase プロジェクトを作り、Android アプリ `jp.miyavi.android.sumahoclaw`（開発版も使うなら `jp.miyavi.android.sumahoclaw.debug`）を登録します。
-2. `google-services.json` を落とし、`app/src/push/google-services.json` に置きます（Git には入りません）。
-3. ビルドして入れます: `./gradlew installPushRelease`（または `installPushDebug`）。アプリの ID は `store` の版と同じなので、同じ鍵で署名していれば上書きで入れ替わります。
-4. Gateway のマシンで送り手を動かします: [`push-sender/README.md`](push-sender/README.md)。Gateway に operator としてつなぐだけで OpenClaw の改造は要らず、通知の本文は端末ごとの鍵で暗号化するので Google からは読めません。
+### 1. Firebase を用意する
 
-設計: [`specs/011-push-notifications/`](specs/011-push-notifications/spec.md)
+1. [Firebase コンソール](https://console.firebase.google.com/)でプロジェクトを作り、Android アプリ `jp.miyavi.android.sumahoclaw` を登録します（開発版も使うなら `jp.miyavi.android.sumahoclaw.debug` も）。
+2. `google-services.json` を落として、`app/src/push/google-services.json` に置きます（Git には入りません）。
+3. 「プロジェクトの設定 → サービス アカウント」で秘密鍵（JSON）を作り、Gateway のマシンの `~/.config/sumahoclaw-push/fcm-service-account.json` に置きます（権限 600）。
+
+### 2. アプリをビルドして入れる
+
+```bash
+./gradlew installPushDebug     # 開発版（別のアプリとして入る。署名の用意は要らない）
+./gradlew installPushRelease   # Release 版（署名の鍵が要る）
+```
+
+Release 版は `~/.gradle/gradle.properties` の `SUMAHOCLAW_STORE_FILE`・`SUMAHOCLAW_STORE_PASSWORD`・`SUMAHOCLAW_KEY_ALIAS`・`SUMAHOCLAW_KEY_PASSWORD` で自分の鍵を指定します。アプリの ID はストア版と同じなので、Play ストアや GitHub Release の版を入れている場合は、署名が違うため一度アンインストールしてから入れてください。
+
+### 3. 送り手を動かす（Gateway のマシン）
+
+Node.js 22 以上で動きます（依存はありません）。`~/.config/sumahoclaw-push/config.json` を作ります（フォルダは 700、ファイルは 600）:
+
+```json
+{
+  "gatewayUrl": "ws://127.0.0.1:18789",
+  "gatewayToken": "<Gateway のトークン。初回の接続にだけ使う>",
+  "serviceAccountFile": "~/.config/sumahoclaw-push/fcm-service-account.json",
+  "listen": "127.0.0.1:18791",
+  "allowedDevices": []
+}
+```
+
+```bash
+node push-sender/sender.mjs --check    # 設定と鍵を確かめ、Gateway へ 1 回つないで終わる
+cp push-sender/sumahoclaw-push.service ~/.config/systemd/user/
+# ExecStart の node のパスとリポジトリの場所を自分の環境に合わせる
+systemctl --user daemon-reload && systemctl --user enable --now sumahoclaw-push
+```
+
+初回は Gateway が送り手の機器の承認を求めることがあります。求められたら Control UI の機器の一覧で承認してください。
+
+### 4. アプリから届くようにする
+
+アプリは「Gateway と同じ名前の 18791 番」（`https://<Gateway のマシン>:18791/`）に登録します。Tailscale を使っているなら、送り手を tailnet の中だけに出します:
+
+```bash
+tailscale serve --bg --https=18791 http://127.0.0.1:18791
+```
+
+本文の鍵を守るため、アプリは暗号化された道（https、または tailnet の中の住所）にしか登録しません。暗号化されない LAN の `http://` では登録せず、設定の画面に理由を出します。
+
+アプリの設定で「通知設定」をオンにすると、Gateway につながったときに登録を試みます。初めての端末は送り手に断られ、送り手の記録（`journalctl --user -u sumahoclaw-push`）に `add "<id>" to the config` と出ます。その id を `allowedDevices` に足して送り手を再起動し、同じ画面の即時通知の行から登録し直してください。同じ行からテストの通知を送れます。
+
+詳しくは [`push-sender/README.md`](push-sender/README.md)、設計は [`specs/011-push-notifications/`](specs/011-push-notifications/spec.md) にあります。
 
 ## プライバシーポリシー
 

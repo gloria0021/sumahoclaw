@@ -6,6 +6,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
@@ -120,16 +123,22 @@ private fun UsageBar(front: Float, back: Float?, text: String, modifier: Modifie
     val frontColor = if (frontWarn) colors.error else colors.primary
     val backColor = lerp(if (backWarn) colors.error else colors.primary, colors.surfaceContainerLow, BACK_LAYER_MIX)
     val track = colors.outlineVariant
-    val lineHeight = Dimens.panelUsageLine
     val spec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
     val frontShown by animateFloatAsState(front.coerceIn(0f, 1f), spec, label = "panelUsageFront")
     val backShown by animateFloatAsState((back ?: 0f).coerceIn(0f, 1f), spec, label = "panelUsageBack")
     // 線は数字の左の幅だけで 0〜100% を表す（数字の後ろまで含めて測ると、隠れた分だけ多く塗って見えた。マスター指摘 2026-12-11）
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+    // 2 本の線を合わせた高さを、数字の 1 行の高さにそろえる（マスター指定 2026-12-11: 太く・くっつけて・ちょうどいい高さに）
+    Row(modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
         // 上に 5時間、下に 1週間の 2 本の細い線（重ねると数字より細く見えたので上下に並べた。マスター指定 2026-12-11）
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            UsageLineTrack({ frontShown }, frontColor, track, lineHeight)
-            if (back != null) UsageLineTrack({ backShown }, backColor, track, lineHeight)
+        Column(
+            Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .padding(vertical = Dimens.panelUsageBarInset)
+                .clip(MaterialTheme.shapes.extraSmall),
+        ) {
+            UsageLineTrack({ frontShown }, frontColor, track, Modifier.weight(1f))
+            if (back != null) UsageLineTrack({ backShown }, backColor, track, Modifier.weight(1f))
         }
         Text(
             text,
@@ -142,17 +151,15 @@ private fun UsageBar(front: Float, back: Float?, text: String, modifier: Modifie
 
 /** 1 本の細い線（地の上に使った割合だけ塗る）。[fraction] は描くときに読む（伸びるあいだ再構成しない）。 */
 @Composable
-private fun UsageLineTrack(fraction: () -> Float, color: androidx.compose.ui.graphics.Color, track: androidx.compose.ui.graphics.Color, height: androidx.compose.ui.unit.Dp) {
+private fun UsageLineTrack(fraction: () -> Float, color: androidx.compose.ui.graphics.Color, track: androidx.compose.ui.graphics.Color, modifier: Modifier = Modifier) {
+    // 角は 2 本を包む面（親の clip）で丸める。線どうしはくっつけて四角のまま
     Box(
-        Modifier
+        modifier
             .fillMaxWidth()
-            .height(height)
             .drawBehind {
-                val h = size.height
-                val radius = CornerRadius(h / 2, h / 2)
-                drawRoundRect(track, cornerRadius = radius)
+                drawRect(track)
                 val width = size.width * fraction()
-                if (width > 0f) drawRoundRect(color, size = Size(width.coerceAtLeast(h), h), cornerRadius = radius)
+                if (width > 0f) drawRect(color, size = Size(width, size.height))
             },
     )
 }

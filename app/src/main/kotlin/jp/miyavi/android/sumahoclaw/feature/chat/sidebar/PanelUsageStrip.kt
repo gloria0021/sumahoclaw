@@ -7,6 +7,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.background
+import androidx.compose.material3.Icon
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import jp.miyavi.android.sumahoclaw.R
+import jp.miyavi.android.sumahoclaw.core.data.ProviderBrand
+import jp.miyavi.android.sumahoclaw.core.data.providerBrand
+import jp.miyavi.android.sumahoclaw.feature.chat.composer.icon
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
@@ -42,8 +52,9 @@ internal val LocalPanelUsageRefresh = staticCompositionLocalOf<() -> Unit> { {} 
 
 /**
  * サイドパネルの下端の、プロバイダの使用枠（マスター指定 2026-12-11）。場所を取らないよう、プロバイダごとに 1 行の細い線で出す:
- * 名前 ｜ 5時間の線と % ｜ 1週間の線と %。組の無いプロバイダ（1日だけなど）は、ある枠を 2 つまで。
- * 線の塗りは primary、上限に近い（80% 以上）と error（セッションのシートの帯と同じ決まり）。
+ * プロバイダのアイコン ｜ 5時間の線 ｜ 1週間の線。% は線の右端に重ねて置き（線が数字の後ろを通る）、枠の名前は出さない
+ * （左が 5時間・右が 1週間。名前は読み上げだけ。マスター指摘 2026-12-11: ラベルが多すぎた）。
+ * 組の無いプロバイダ（1日だけなど）は、ある枠を 2 つまで。線の塗りは primary、上限に近い（80% 以上）と error。
  */
 @Composable
 internal fun PanelUsageStrip(providers: List<ProviderUsage>, modifier: Modifier = Modifier) {
@@ -51,7 +62,7 @@ internal fun PanelUsageStrip(providers: List<ProviderUsage>, modifier: Modifier 
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         providers.forEach { provider ->
             val windows = remember(provider) { stripWindows(provider.windows) }
-            if (windows.isNotEmpty()) UsageLine(provider.name, windows, percent)
+            if (windows.isNotEmpty()) UsageLine(provider, windows, percent)
         }
     }
 }
@@ -64,53 +75,62 @@ internal fun stripWindows(windows: List<UsageWindow>): List<UsageWindow> {
 }
 
 @Composable
-private fun UsageLine(name: String, windows: List<UsageWindow>, percent: NumberFormat) {
+private fun UsageLine(provider: ProviderUsage, windows: List<UsageWindow>, percent: NumberFormat) {
+    val brand = remember(provider) { providerBrand(provider.ids, provider.name) }
+    val name = if (brand == ProviderBrand.OPENAI) "ChatGPT" else provider.name
     val labels = windows.map { windowLabel(it.label) }
     // 読み上げ: 「ChatGPT」に続けて枠ごとに「5時間 · 42% 使用済み」
-    val parts = windows.indices.map { androidx.compose.ui.res.stringResource(jp.miyavi.android.sumahoclaw.R.string.chat_usage_window, labels[it], percent.format(windows[it].usedFraction)) }
+    val parts = windows.indices.map { stringResource(R.string.chat_usage_window, labels[it], percent.format(windows[it].usedFraction)) }
     val description = remember(name, parts) { (listOf(name) + parts).joinToString(" ") }
     Row(
         Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = description },
         horizontalArrangement = Arrangement.spacedBy(Spacing.m),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            name,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.widthIn(max = Dimens.panelUsageName),
-        )
-        windows.forEachIndexed { i, window ->
-            UsageSegment(labels[i], window.usedFraction, percent.format(window.usedFraction), Modifier.weight(1f))
+        val icon = brand?.icon()
+        if (icon != null) {
+            Icon(painterResource(icon), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(Dimens.panelUsageIcon))
+        } else {
+            // アイコンの無いプロバイダは頭文字
+            Text(name.take(1), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.widthIn(min = Dimens.panelUsageIcon))
+        }
+        windows.forEach { window ->
+            UsageSegment(window.usedFraction, percent.format(window.usedFraction), Modifier.weight(1f))
         }
     }
 }
 
-/** 枠の名前・細い線・%。線の伸びはばねで動かす（値が変わったときだけ）。 */
+/**
+ * 細い線と、その右端に重ねた %。数字の後ろは面の色で抜き、線が数字をくぐって見えるようにする。
+ * 線の伸びはばねで動かし、描くときに読む（毎フレームの再構成をしない）。
+ */
 @Composable
-private fun UsageSegment(label: String, fraction: Float, percentText: String, modifier: Modifier = Modifier) {
+private fun UsageSegment(fraction: Float, percentText: String, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     val warn = contextLevel(fraction) == ContextLevel.HIGH
     val fill = if (warn) colors.error else colors.primary
     val track = colors.outlineVariant
+    val lineHeight = Dimens.panelUsageLine
     val shown by animateFloatAsState(fraction.coerceIn(0f, 1f), MaterialTheme.motionScheme.defaultSpatialSpec(), label = "panelUsageLine")
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant, maxLines = 1)
-        Box(
-            Modifier
-                .weight(1f)
-                .height(Dimens.panelUsageLine)
-                .drawBehind {
-                    val radius = CornerRadius(size.height / 2, size.height / 2)
-                    drawRoundRect(track, cornerRadius = radius)
-                    // 伸びは描くときに読む（毎フレームの再構成をしない）
-                    val width = size.width * shown
-                    if (width > 0f) drawRoundRect(fill, size = Size(width.coerceAtLeast(size.height), size.height), cornerRadius = radius)
-                },
+    Box(
+        modifier.drawBehind {
+            val h = lineHeight.toPx()
+            val top = (size.height - h) / 2
+            val radius = CornerRadius(h / 2, h / 2)
+            drawRoundRect(track, topLeft = Offset(0f, top), size = Size(size.width, h), cornerRadius = radius)
+            val width = size.width * shown
+            if (width > 0f) drawRoundRect(fill, topLeft = Offset(0f, top), size = Size(width.coerceAtLeast(h), h), cornerRadius = radius)
+        },
+        contentAlignment = Alignment.CenterEnd,
+    ) {
+        Text(
+            percentText,
+            style = MaterialTheme.typography.labelSmall,
+            color = if (warn) colors.error else colors.onSurfaceVariant,
+            maxLines = 1,
+            // 数字の後ろだけ線を抜く（パネルの面の色）
+            modifier = Modifier.background(colors.surfaceContainerLow).padding(start = Spacing.xs),
         )
-        Text(percentText, style = MaterialTheme.typography.labelSmall, color = if (warn) colors.error else colors.onSurfaceVariant, maxLines = 1)
     }
 }
 

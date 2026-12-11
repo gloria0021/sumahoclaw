@@ -617,7 +617,7 @@ private fun compactTokens(n: Long): String = when {
     else -> n.toString()
 }
 
-private fun ProviderBrand.icon(): Int = when (this) {
+internal fun ProviderBrand.icon(): Int = when (this) {
     ProviderBrand.CLAUDE -> R.drawable.ic_huge_brand_claude
     ProviderBrand.OPENAI -> R.drawable.ic_huge_brand_openai
     ProviderBrand.GEMINI -> R.drawable.ic_huge_brand_gemini

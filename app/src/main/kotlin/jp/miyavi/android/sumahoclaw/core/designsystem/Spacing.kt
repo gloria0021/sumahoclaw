@@ -112,8 +112,8 @@ object Dimens {
     val footerActionOverlap = 16.dp
     /** サイドパネルの下の使用枠の線の太さ（場所を取らない細い線。マスター指定 2026-12-11）。 */
     val panelUsageLine = 2.dp
-    /** サイドパネルの下の使用枠の、プロバイダ名の幅の上限（長い名前は省略記号で切る）。 */
-    val panelUsageName = 72.dp
+    /** サイドパネルの下の使用枠の、プロバイダのアイコン（線の行に合わせて小さめ）。 */
+    val panelUsageIcon = 16.dp
     /** 入力欄の上に出すスラッシュコマンドの候補の最大の高さ（超えると候補の中でスクロール）。 */
     val slashMenuMaxHeight = 280.dp
     /** 聞き取り中の声の波形の高さ・線の太さ・間隔。 */

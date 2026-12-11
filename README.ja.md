@@ -121,6 +121,8 @@ Tailscale推奨です。
 </p>
 
 ## Claws Office（OpenClaw の Control UI のプラグイン）
+https://github.com/user-attachments/assets/f14a659f-097e-4222-b9a5-7e4325429849
+
 
 アプリのバーチャルオフィスを、OpenClaw の Control UI（Web）に「オフィス」のページとして大きく表示するプラグインです（[`office-plugin/`](office-plugin/README.md)）。部屋・キャラクター・動きはアプリと同じものを使います。
 
@@ -191,7 +193,7 @@ systemctl --user daemon-reload && systemctl --user enable --now sumahoclaw-push
 
 初回は Gateway が送り手の機器の承認を求めることがあります。求められたら Control UI の機器の一覧で承認してください。
 
-### 4. アプリから届くようにする
+### 4. プッシュ通知を有効化
 
 アプリは「Gateway と同じ名前の 18791 番」（`https://<Gateway のマシン>:18791/`）に登録します。Tailscale を使っているなら、送り手を tailnet の中だけに出します:
 

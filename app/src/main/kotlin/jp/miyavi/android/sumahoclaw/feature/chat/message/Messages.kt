@@ -249,17 +249,25 @@ fun AssistantMessage(
                 elapsedMs?.let { ElapsedLabel(it, automation = message.automationResult) }
                 if (footerTools) ToolToggle(tools, toolsOpen, compact = true) { toolsOpen = !toolsOpen }
                 if (text.isNotBlank()) {
-                    IconButton(onClick = { onCopy(copyText) }, modifier = Modifier.offset(x = -Spacing.s)) {
-                        Icon(painterResource(R.drawable.ic_huge_copy), contentDescription = stringResource(R.string.action_copy), tint = metadataColor, modifier = Modifier.size(Dimens.smallIcon))
-                    }
-                    // 返信（入力欄の上の端に返信先の帯を出す。マスター指定 2026-12-11）。コピーとのあいだはリアクションと同じく詰める
-                    onReply?.let { reply ->
-                        IconButton(onClick = { reply(copyText) }, modifier = Modifier.offset(x = -Spacing.l)) {
-                            Icon(painterResource(R.drawable.ic_huge_reply), contentDescription = stringResource(R.string.chat_reply_cd), tint = metadataColor, modifier = Modifier.size(Dimens.smallIcon))
+                    // コピー・返信・リアクションは 1 つの塊にし、押せる範囲（48dp）を重ねて見た目の間を詰める（マスター指定 2026-12-11。
+                    // 行の間隔のままでは離れすぎた）。塊ごと左へ寄せ、時刻などとの間は今までどおり
+                    Row(
+                        Modifier.offset(x = -Spacing.s),
+                        horizontalArrangement = Arrangement.spacedBy(-Dimens.footerActionOverlap),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        IconButton(onClick = { onCopy(copyText) }) {
+                            Icon(painterResource(R.drawable.ic_huge_copy), contentDescription = stringResource(R.string.action_copy), tint = metadataColor, modifier = Modifier.size(Dimens.smallIcon))
                         }
+                        // 返信（入力欄の上の端に返信先の帯を出す。マスター指定 2026-12-11）
+                        onReply?.let { reply ->
+                            IconButton(onClick = { reply(copyText) }) {
+                                Icon(painterResource(R.drawable.ic_huge_reply), contentDescription = stringResource(R.string.chat_reply_cd), tint = metadataColor, modifier = Modifier.size(Dimens.smallIcon))
+                            }
+                        }
+                        // リアクション（マスター指定 2026-12-08。Control UI のリアクションに倣う）
+                        MessageReactionControls(message.id, metadataColor)
                     }
-                    // リアクション（マスター指定 2026-12-08。Control UI のリアクションに倣う）
-                    MessageReactionControls(message.id, metadataColor, Modifier.offset(x = if (onReply != null) -(Spacing.l + Spacing.s) else -Spacing.l))
                 }
             }
         }

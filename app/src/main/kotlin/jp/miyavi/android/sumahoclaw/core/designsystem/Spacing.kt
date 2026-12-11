@@ -108,6 +108,8 @@ object Dimens {
     val sessionPillFace = 48.dp
     /** 返信先の元の発言の小さな吹き出しの顔（名前の行の高さに合わせる）。 */
     val replySourceFace = 16.dp
+    /** 応答の下の操作（コピー・返信・リアクション）の押せる範囲を重ねる幅。48dp の範囲どうしを重ね、18dp のアイコンの間を 14dp にする。 */
+    val footerActionOverlap = 16.dp
     /** 入力欄の上に出すスラッシュコマンドの候補の最大の高さ（超えると候補の中でスクロール）。 */
     val slashMenuMaxHeight = 280.dp
     /** 聞き取り中の声の波形の高さ・線の太さ・間隔。 */

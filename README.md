@@ -35,7 +35,7 @@ Enter your Gateway URL and token, then approve the connection. Tailscale is reco
 
 ### Side panel
 
-- Switch between Chat and Dev modes.
+- Switch between Chat and Dev modes with a long press.
 - Check Git diffs, branches, and worktrees in Dev mode.
 - Quickly switch between up to four agents using tabs.
 - Search across your chats by keyword.
@@ -52,6 +52,8 @@ Enter your Gateway URL and token, then approve the connection. Tailscale is reco
 - View session conversations and access features from the session menu.
 - Switch models and reasoning effort, and check usage, host memory, and disk space. Usage limits cover ChatGPT, Claude, and Antigravity.
 - Scroll back through older messages and search within a chat by keyword.
+- React to agent messages with ✅ or ⏳.
+- Messages from other chats and automations show the sender's face and name.
 - Check the working folder's Git history with a graph.
 
 <p>
@@ -62,7 +64,9 @@ Enter your Gateway URL and token, then approve the connection. Tailscale is reco
 ### Virtual office (experimental)
 
 - The agents in the side panel (up to four) appear as characters. Choose from 20 looks: people, dogs, cats, and unique characters.
-- While a session is running, its agent works at their own desk.
+- While a session is running, its agent works at their own desk; with unread replies, it reads mail or takes a break.
+- The lighting follows the time of day.
+- An OpenClaw Control UI plugin (`office-plugin/`) shows the office large on the web, and can turn a day of activity into a fast-forward video.
 - Tap a character to zoom in on it.
 
 <p>
@@ -99,7 +103,7 @@ View agent details, personality, and skills.
 
 ### Automations
 
-View, edit, and run automations.
+View, edit, and run automations. Build schedules by picking a frequency and times.
 
 <p>
   <img src="docs/media/automation-list.png" width="220" alt="Automation list">

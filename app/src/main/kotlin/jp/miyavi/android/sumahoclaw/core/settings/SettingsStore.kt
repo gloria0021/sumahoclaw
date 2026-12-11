@@ -279,6 +279,14 @@ class SettingsStore(context: Context) {
 
     suspend fun setUsageLocation(location: UsageLocation) = store.edit { it[USAGE_LOCATION] = location.name }
 
+    /**
+     * 前に読んだプロバイダの使用枠（JSON）。起動してすぐ前の値で描き、読み直したら差分を動かして見せる（マスター指定 2026-12-11）。
+     * 使用量の割合と枠の名前だけで、秘密は含まない。
+     */
+    val lastProviderUsage: Flow<String?> = store.data.map { it[LAST_PROVIDER_USAGE] }
+
+    suspend fun setLastProviderUsage(json: String) = store.edit { it[LAST_PROVIDER_USAGE] = json }
+
     /** 触感フィードバック（設定 → 機能）。 */
     val haptics: Flow<HapticSettings> = store.data.map { p ->
         HapticSettings(
@@ -400,6 +408,7 @@ class SettingsStore(context: Context) {
         val VIRTUAL_OFFICE = booleanPreferencesKey("virtual_office")
         val HIDDEN_USAGE_PROVIDERS = stringSetPreferencesKey("hidden_usage_providers")
         val USAGE_LOCATION = stringPreferencesKey("usage_location")
+        val LAST_PROVIDER_USAGE = stringPreferencesKey("last_provider_usage")
         val OFFICE_THEME = stringPreferencesKey("office_theme")
         val OFFICE_AVATARS = stringPreferencesKey("office_avatars")
         val HAPTICS_ENABLED = booleanPreferencesKey("haptics_enabled")

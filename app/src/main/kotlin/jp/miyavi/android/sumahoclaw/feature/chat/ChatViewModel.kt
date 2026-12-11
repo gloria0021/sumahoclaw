@@ -67,6 +67,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.flowOf
@@ -374,6 +375,20 @@ class ChatViewModel(
     val sheetCache = SheetUsageCache()
 
     init {
+        // 前に読んだ使用枠を、読み直す前から出す（サイドパネル・シートとも、読み直したら差分を動かす。マスター指定 2026-12-11）。
+        // 読み直したら覚え直す
+        viewModelScope.launch {
+            val saved = settings.lastProviderUsage.first()?.let { json ->
+                runCatching { usageJson.decodeFromString(kotlinx.serialization.builtins.ListSerializer(ProviderUsage.serializer()), json) }.getOrNull()
+            }
+            val hidden = settings.hiddenUsageProviders.first()
+            if (saved != null && sheetCache.providers == null) sheetCache.providers = saved.filterNot { it.usageProvider() in hidden }
+            sheetCache.providerUpdates.drop(1).collect { usage ->
+                if (!usage.isNullOrEmpty()) {
+                    settings.setLastProviderUsage(usageJson.encodeToString(kotlinx.serialization.builtins.ListSerializer(ProviderUsage.serializer()), usage))
+                }
+            }
+        }
         // 設定で使用枠を消したプロバイダは、前回の値からもすぐ外す（次にシートを開いたとき一瞬も出さない）
         viewModelScope.launch {
             settings.hiddenUsageProviders.collect { hidden ->
@@ -1326,3 +1341,5 @@ internal fun ProviderUsage.usageProvider(): UsageProvider? = when {
 
 /** サイドパネルを開いたときに使用枠を読み直すまでの間。 */
 internal const val PANEL_USAGE_STALE_MS = 5 * 60_000L
+
+private val usageJson = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }

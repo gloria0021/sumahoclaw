@@ -120,6 +120,7 @@ data class SlashCommand(
 /** コマンドの引数。`choices` は選べる値（無ければ自由入力）。 */
 data class SlashArg(val name: String, val description: String, val choices: List<SettingChoice>)
 
+@kotlinx.serialization.Serializable
 data class ProviderUsage(
     val name: String,
     val windows: List<UsageWindow>,
@@ -128,6 +129,7 @@ data class ProviderUsage(
     val ids: List<String> = emptyList(),
 )
 /** [group] は 1 つのプロバイダの中の枠の組（Antigravity の「Gemini」「Claude・GPT」など）。無ければ null。 */
+@kotlinx.serialization.Serializable
 data class UsageWindow(val label: String, val usedFraction: Float, val resetAt: Long?, val group: String? = null)
 
 data class ChatMessage(

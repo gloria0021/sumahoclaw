@@ -215,6 +215,12 @@ sealed interface SystemNotice {
      * [label] は Gateway が付ける送り元の名前（自動化ならジョブの名前）、[automation] は送り元が自動化の実行か。
      */
     data class Forwarded(val label: String?, val agentId: String?, val automation: Boolean) : SystemNotice
+
+    /**
+     * 日次リセットをまたいで遡ったとき、前の記録の終わりまで読み切れなかった継ぎ目（アプリが足す行。Gateway の記録には無い）。
+     * ここから下の今の記録とのあいだに、読めていないメッセージが残っている。会話の中の検索からは開ける。
+     */
+    data object HistoryGap : SystemNotice
 }
 
 /** 学習したスキル 1 つ（名前・変え方・ひとことの説明）。 */

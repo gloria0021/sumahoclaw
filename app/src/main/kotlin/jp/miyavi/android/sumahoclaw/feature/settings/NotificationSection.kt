@@ -168,6 +168,7 @@ private fun PushItem(row: PushRow, onClick: () -> Unit) {
             PushFailure.GATEWAY_UNAVAILABLE -> R.string.settings_push_failed_gateway
             PushFailure.NO_TOKEN -> R.string.settings_push_failed_token
             PushFailure.NO_SENDER_URL -> R.string.settings_push_failed_url
+            PushFailure.INSECURE_SENDER -> R.string.settings_push_failed_insecure
         }
         PushStatus.Unavailable -> return
     }

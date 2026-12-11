@@ -75,4 +75,24 @@ class StreamingMarkdownTest {
         val s = streamingInline("```kotlin\nval **a** = 1", styles)
         assertEquals("val **a** = 1", s.text)
     }
+
+    @Test
+    fun longParagraphWithoutNewlinesStaysLinear() {
+        // 改行の無い長い段落と、閉じない記号が多い行。行末を 1 文字ごとに探すと 2 乗になって目に見えて遅い
+        val plain = "あいうえおかきくけこ".repeat(5_000)
+        val stars = "a * b ".repeat(8_000)
+        val started = System.nanoTime()
+        repeat(5) {
+            assertEquals(plain, streamingInline(plain, styles).text)
+            assertEquals(stars, streamingInline(stars, styles).text)
+        }
+        val ms = (System.nanoTime() - started) / 1_000_000
+        assertTrue("took $ms ms", ms < 2_000)
+    }
+
+    @Test
+    fun marksAfterPlainRunsAreStillStyled() {
+        val s = streamingInline("前置きの文章が続いて **太字** のあとも続く\n次の行 `x`", styles)
+        assertEquals("前置きの文章が続いて 太字 のあとも続く\n次の行 x", s.text)
+    }
 }

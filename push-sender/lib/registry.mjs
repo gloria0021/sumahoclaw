@@ -22,6 +22,8 @@ export async function writeJsonPrivate(path, value) {
 export class Registry {
   #path;
   #devices = [];
+  /** 保存を 1 本に並べる（登録と送った結果の保存が重なっても、同じ書きかけのファイルを取り合わない。コードレビュー 2026-12-11）。 */
+  #saving = Promise.resolve();
 
   constructor(stateDir) {
     this.#path = join(stateDir, 'devices.json');
@@ -65,5 +67,10 @@ export class Registry {
     await this.#save();
   }
 
-  #save() { return writeJsonPrivate(this.#path, this.#devices); }
+  /** 呼んだ時点の中身ではなく、順番が来たときの最新の中身を書く。前の保存が失敗しても次は書く。 */
+  #save() {
+    const next = this.#saving.catch(() => {}).then(() => writeJsonPrivate(this.#path, this.#devices));
+    this.#saving = next;
+    return next;
+  }
 }

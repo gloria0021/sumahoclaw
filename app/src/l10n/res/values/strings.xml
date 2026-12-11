@@ -252,6 +252,7 @@
     <string name="chat_notice_forwarded_automation">Automation</string>
     <string name="chat_notice_forwarded_other">Another chat</string>
     <string name="chat_notice_hide">Hide contents</string>
+    <string name="chat_notice_history_gap">Some messages from this period haven\'t been fully loaded. Open them with search in the conversation.</string>
     <string name="chat_notice_injected_context">System added context</string>
     <string name="chat_notice_new_session">Started a new session</string>
     <string name="chat_notice_reset">Session reset</string>
@@ -905,6 +906,7 @@
     <string name="settings_provider_usage_value">Showing %1$d of %2$d</string>
     <string name="settings_push_failed_forbidden">The sender refused. Tap to register again</string>
     <string name="settings_push_failed_gateway">The sender isn\'t connected to the Gateway</string>
+    <string name="settings_push_failed_insecure">The sender URL is not encrypted. Use https or a tailnet address.</string>
     <string name="settings_push_failed_token">Can\'t get the FCM token. Check Google Play services</string>
     <string name="settings_push_failed_unreachable">Can\'t reach the sender. Tap to register again</string>
     <string name="settings_push_failed_url">The sender\'s address is unknown</string>

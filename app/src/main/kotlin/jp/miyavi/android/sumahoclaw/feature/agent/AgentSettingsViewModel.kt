@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
@@ -166,8 +167,12 @@ class AgentSettingsViewModel(
                 }
             }
         }
-        // Gateway の設定が入れ替わったら（この端末からの保存も、ほかからの変更も）、表示を崩さず読み直す
-        viewModelScope.launch { configRevision.drop(1).collect { refresh() } }
+        // Gateway の設定が入れ替わったら（この端末からの保存も、ほかからの変更も）、表示を崩さず読み直す。
+        // 続けて届いた合図は短い間まとめて 1 回にする（保存を続けたときや、ほかのエージェントの変更が重なったときに、読み直しを重ねない）
+        viewModelScope.launch {
+            @OptIn(kotlinx.coroutines.FlowPreview::class)
+            configRevision.drop(1).debounce(CONFIG_EVENT_DEBOUNCE_MS).collect { refresh() }
+        }
         loadConfig(quiet = false)
         loadFiles(quiet = false)
         loadSkills(quiet = false)
@@ -432,6 +437,9 @@ class AgentSettingsViewModel(
             Load.Loaded(loaded.value.map { s -> if (s.skillKey == key) s.copy(state = if (enabled) SkillState.ENABLED else SkillState.DISABLED) else s })
         } ?: this
 }
+
+/** `config.changed` が続けて届いたときに、まとめて 1 回だけ読み直すための間。 */
+internal const val CONFIG_EVENT_DEBOUNCE_MS = 300L
 
 /** 保存のあと `config.changed` を待つ長さ（Gateway は設定の書き込みから少し遅れて入れ替える）。 */
 internal const val CONFIG_EVENT_WAIT_MS = 4_000L

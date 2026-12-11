@@ -321,6 +321,7 @@ fun SystemNoticeDivider(
                 ResetKind.RESET, ResetKind.UNKNOWN -> R.string.chat_notice_reset
             },
         )
+        SystemNotice.HistoryGap -> stringResource(R.string.chat_notice_history_gap)
         is SystemNotice.SkillsLearned -> return
         // ほかの会話から届いたものは吹き出しで出す（ForwardedMessage.kt）
         is SystemNotice.Forwarded -> return
@@ -330,6 +331,7 @@ fun SystemNoticeDivider(
         SystemNotice.InjectedContext -> R.drawable.ic_huge_info
         SystemNotice.TaskNotification -> R.drawable.ic_huge_notification
         is SystemNotice.Reset -> R.drawable.ic_huge_restart
+        SystemNotice.HistoryGap -> R.drawable.ic_huge_info
         is SystemNotice.SkillsLearned -> R.drawable.ic_huge_bulb
         is SystemNotice.Forwarded -> return
     }

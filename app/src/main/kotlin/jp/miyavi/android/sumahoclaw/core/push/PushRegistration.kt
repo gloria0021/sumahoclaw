@@ -25,7 +25,8 @@ internal fun senderSignedText(action: SenderAction, deviceId: String, fcmToken: 
 
 /**
  * 送り手の既定の URL（research R8）。Gateway と同じ名前の 18791 番。`wss://` なら https（Tailscale serve の専用の番号）、
- * `ws://` なら http。443 番は Gateway 側の serve が使っているので、道を足さずに番号で分ける。読めなければ null。
+ * `ws://` なら http（ただし [senderTransportSafe] を満たす tailnet の宛先だけ）。443 番は Gateway 側の serve が使っているので、
+ * 道を足さずに番号で分ける。読めない・安全に送れないときは null。
  */
 internal fun defaultSenderUrl(gatewayUrl: String?): String? {
     val uri = runCatching { URI(gatewayUrl?.trim() ?: return null) }.getOrNull() ?: return null
@@ -35,7 +36,28 @@ internal fun defaultSenderUrl(gatewayUrl: String?): String? {
         "wss", "https" -> "https://$hostPart:$SENDER_DEFAULT_PORT/"
         "ws", "http" -> "http://$hostPart:$SENDER_DEFAULT_PORT/"
         else -> null
+    }?.takeIf(::senderTransportSafe)
+}
+
+/**
+ * 送り手へ FCM の宛先と本文の鍵を送ってよい道か。https か、http でも Tailscale の tailnet の中
+ * （100.64.0.0/10・fd7a:115c:a1e0::/48・`*.ts.net`。WireGuard で暗号化される）だけ。
+ * 暗号化されない LAN の http では、署名があっても鍵を盗み見られるため送らない（コードレビュー 2026-12-11）。
+ */
+internal fun senderTransportSafe(base: String): Boolean {
+    val uri = runCatching { URI(base.trim()) }.getOrNull() ?: return false
+    val host = uri.host?.lowercase()?.trim('[', ']') ?: return false
+    return when (uri.scheme?.lowercase()) {
+        "https" -> true
+        "http" -> host.endsWith(".ts.net") || isTailnetAddress(host)
+        else -> false
     }
+}
+
+private fun isTailnetAddress(host: String): Boolean {
+    val v4 = host.split('.').takeIf { it.size == 4 }?.map { it.toIntOrNull() ?: return false }
+    if (v4 != null) return v4[0] == 100 && v4[1] in 64..127
+    return host.startsWith("fd7a:115c:a1e0:")
 }
 
 private const val SENDER_DEFAULT_PORT = 18791
@@ -56,7 +78,11 @@ sealed interface PushStatus {
     data class Failed(val reason: PushFailure) : PushStatus
 }
 
-enum class PushFailure { SENDER_UNREACHABLE, FORBIDDEN, GATEWAY_UNAVAILABLE, NO_TOKEN, NO_SENDER_URL }
+enum class PushFailure {
+    SENDER_UNREACHABLE, FORBIDDEN, GATEWAY_UNAVAILABLE, NO_TOKEN, NO_SENDER_URL,
+    /** 送り手の URL が暗号化されない道（tailnet の外の http）。鍵を送らない。 */
+    INSECURE_SENDER,
+}
 
 /** 送り手の状態（`GET /status`）。 */
 data class SenderStatus(val reachable: Boolean, val gateway: String?, val lastEventAt: Long?)

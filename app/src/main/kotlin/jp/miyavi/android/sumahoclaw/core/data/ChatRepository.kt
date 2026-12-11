@@ -544,19 +544,20 @@ class ChatSession(
 
     /**
      * 日次リセットの向こう側を、目印のメッセージから読む。目印の前後と、そこから前の記録の終わりまで（今の一覧と重なる所まで）を返し、
-     * 続きは目印の `olderCursor` で遡る。目印が読めない（消えた・別の記録に移った・窓が切れた）ときは目印を捨てて空を返す。
+     * 続きは目印の `olderCursor` で遡る。
+     * - Gateway が答えたうえで目印が読めない（消えた・別の記録に移った・窓が切れた）ときだけ、目印を捨てて空を返す
+     * - 通信の失敗（切断・待ち切れ）は投げる。目印は残し、呼び出し側が再試行を出す（一度の失敗で前の記録へ戻れなくしない）
+     * - 前の記録の終わりまで読み切れなかったら、継ぎ目に [SystemNotice.HistoryGap] の行を置き、続いて見えないようにする
      */
     private suspend fun bridgePage(anchor: BridgeAnchor, indexBase: Int): OlderPage {
         val stored = bridges
-        val root = runCatching {
-            gateway.request("chat.history", buildJsonObject {
-                put("sessionKey", sessionKey)
-                put("agentId", agentId)
-                put("messageId", anchor.messageId)
-                stored?.sessionId?.let { put("sessionId", it) }
-                put("limit", OLDER_PAGE_LIMIT)
-            }).asObject()
-        }.getOrNull()
+        val root = historyOrNullOnRejection {
+            put("sessionKey", sessionKey)
+            put("agentId", agentId)
+            put("messageId", anchor.messageId)
+            stored?.sessionId?.let { put("sessionId", it) }
+            put("limit", OLDER_PAGE_LIMIT)
+        }
         val parsed = if (root == null || root.bool("windowReset") == true) emptyList() else parseMessages(root, indexBase)
         if (parsed.none { it.id == anchor.messageId }) {
             bridges = stored?.without(anchor).also { bridgeStore.save(sessionKey, it) }
@@ -566,22 +567,49 @@ class ChatSession(
         val collected = parsed.toMutableList()
         var newer = root?.string("newerCursor")
         var pages = 0
-        // 目印より後ろ（前の記録の終わりまで）を読む。今の一覧と重なったら（引き継がれた行）そこで止める
-        while (newer != null && pages++ < BRIDGE_NEWER_PAGES && collected.none { it.id in known }) {
-            val next = runCatching {
-                gateway.request("chat.history", buildJsonObject {
-                    put("sessionKey", sessionKey)
-                    put("agentId", agentId)
-                    put("cursor", newer)
-                    put("limit", OLDER_PAGE_LIMIT)
-                }).asObject()
-            }.getOrNull() ?: break
-            if (next.bool("windowReset") == true) break
-            collected += parseMessages(next, indexBase - pages * OLDER_PAGE_LIMIT)
+        // 目印より後ろ（前の記録の終わりまで）を読む。今の一覧と重なったら（引き継がれた行）そこで止める。
+        // 通信の失敗は投げる。Gateway が断った・窓が切れた・ページの上限なら継ぎ目を残す
+        var closed = newer == null || collected.any { it.id in known }
+        while (!closed && pages++ < BRIDGE_NEWER_PAGES) {
+            val cursor = newer ?: break
+            val next = historyOrNullOnRejection {
+                put("sessionKey", sessionKey)
+                put("agentId", agentId)
+                put("cursor", cursor)
+                put("limit", OLDER_PAGE_LIMIT)
+            }
+            if (next == null || next.bool("windowReset") == true) break
+            collected += parseMessages(next, indexBase - pages * OLDER_INDEX_STRIDE)
             newer = next.string("newerCursor")
+            closed = newer == null || collected.any { it.id in known }
         }
-        return OlderPage(collected.distinctBy { it.id }.filterNot { it.id in known }, root?.string("olderCursor"))
+        val messages = collected.distinctBy { it.id }.filterNot { it.id in known }
+        val gap = if (closed) emptyList() else listOf(historyGap(anchor, messages.lastOrNull { it.timestamp != null }?.timestamp))
+        return OlderPage(messages + gap, root?.string("olderCursor"))
     }
+
+    /**
+     * `chat.history` を読む。Gateway が断ったら（目印が無いなど）null、通信の失敗（切断で手元が作った失敗を含む）はそのまま投げる。
+     */
+    private suspend fun historyOrNullOnRejection(params: kotlinx.serialization.json.JsonObjectBuilder.() -> Unit): JsonObject? =
+        try {
+            gateway.request("chat.history", buildJsonObject(params)).asObject()
+        } catch (e: jp.miyavi.android.sumahoclaw.core.gateway.GatewayRpcException) {
+            if (e.connectionLost) throw e
+            null
+        }
+
+    /** 読み切れなかった継ぎ目の行（目印ごとに 1 つ。時刻は直前に読めたメッセージに合わせる）。 */
+    private fun historyGap(anchor: BridgeAnchor, after: Long?) = ChatMessage(
+        id = "$HISTORY_GAP_ID_PREFIX${anchor.messageId}",
+        role = ChatMessage.Role.SYSTEM,
+        parts = emptyList(),
+        timestamp = after ?: anchor.timestamp,
+        runId = null,
+        isError = false,
+        truncated = false,
+        notice = SystemNotice.HistoryGap,
+    )
 
     private suspend fun olderPage(cursor: String?, indexBase: Int): OlderPage {
         if (cursor != null) {
@@ -877,7 +905,10 @@ class ChatSession(
     private companion object {
         const val HISTORY_LIMIT = 200
         /** 日次リセットの向こう側で、目印から前の記録の終わりまで読み進めるページ数の上限。 */
-        const val BRIDGE_NEWER_PAGES = 5
+        /** 目印から前の記録の終わりまで読むページの上限（100 件ずつ。届かなければ継ぎ目の行を置く）。 */
+        const val BRIDGE_NEWER_PAGES = 20
+        /** 継ぎ目の行の ID の頭（Gateway の ID と重ならない）。 */
+        const val HISTORY_GAP_ID_PREFIX = "gap:"
         /** 古い方へ 1 回に読む件数。 */
         const val OLDER_PAGE_LIMIT = 100
         /** 検索で飛ぶとき、窓に切り替える前に古い方へ読み足してみるページ数。 */

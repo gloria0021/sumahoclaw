@@ -253,6 +253,7 @@
     <string name="chat_notice_forwarded_automation">Automação</string>
     <string name="chat_notice_forwarded_other">Outra conversa</string>
     <string name="chat_notice_hide">Ocultar conteúdo</string>
+    <string name="chat_notice_history_gap">Não foi possível carregar todas as mensagens deste período. Abra-as pela busca na conversa.</string>
     <string name="chat_notice_injected_context">O sistema adicionou contexto</string>
     <string name="chat_notice_new_session">Nova sessão iniciada</string>
     <string name="chat_notice_reset">Sessão redefinida</string>
@@ -910,6 +911,7 @@
     <string name="settings_provider_usage_value">Mostrando %1$d de %2$d</string>
     <string name="settings_push_failed_forbidden">O remetente recusou. Toque para registrar novamente</string>
     <string name="settings_push_failed_gateway">O remetente não está conectado ao Gateway</string>
+    <string name="settings_push_failed_insecure">A URL do remetente não está criptografada. Use https ou um endereço da tailnet.</string>
     <string name="settings_push_failed_token">Não foi possível obter o token do FCM. Verifique os Serviços do Google Play</string>
     <string name="settings_push_failed_unreachable">Não foi possível alcançar o remetente. Toque para registrar novamente</string>
     <string name="settings_push_failed_url">O endereço do remetente é desconhecido</string>

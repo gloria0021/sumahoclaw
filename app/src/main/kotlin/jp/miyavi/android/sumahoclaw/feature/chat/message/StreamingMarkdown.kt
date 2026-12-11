@@ -86,10 +86,16 @@ internal fun streamingInline(tail: String, styles: InlineStyles): AnnotatedStrin
     return buildAnnotatedString { appendInline(tail, styles, lineStart = true) }
 }
 
+/**
+ * 行の中の装飾を付けて足す。装飾の始まりになりうる文字（`` ` * _ ~ [ ``）以外はまとめて足し、行の終わりは行ごとに 1 回だけ求める
+ * （1 文字ごとに行末を探すと、改行の無い長い段落で 1 回の解析が文字数の 2 乗になり、届くたびに重くなる。コードレビュー 2026-12-11）。
+ */
 private fun AnnotatedString.Builder.appendInline(text: String, styles: InlineStyles, lineStart: Boolean) {
     var i = 0
     var atStart = lineStart
+    var lineEnd = -1
     while (i < text.length) {
+        if (i > lineEnd) lineEnd = text.indexOf('\n', i).let { if (it < 0) text.length else it }
         if (atStart) {
             atStart = false
             val m = BULLET.matchAt(text, i)
@@ -101,7 +107,15 @@ private fun AnnotatedString.Builder.appendInline(text: String, styles: InlineSty
         }
         val c = text[i]
         if (c == '\n') { append(c); i++; atStart = true; continue }
-        val span = inlineSpanAt(text, i)
+        if (c !in INLINE_OPENERS) {
+            // 次の装飾の始まりか行の終わりまでをまとめて足す
+            var next = i + 1
+            while (next < lineEnd && text[next] !in INLINE_OPENERS) next++
+            append(text, i, next)
+            i = next
+            continue
+        }
+        val span = inlineSpanAt(text, i, lineEnd)
         if (span == null) { append(c); i++; continue }
         val (end, inner, kind) = span
         when (kind) {
@@ -113,6 +127,8 @@ private fun AnnotatedString.Builder.appendInline(text: String, styles: InlineSty
     }
 }
 
+private const val INLINE_OPENERS = "`*_~["
+
 private enum class Inline(val style: SpanStyle?) {
     CODE(null),
     BOLD(SpanStyle(fontWeight = FontWeight.Bold)),
@@ -121,26 +137,35 @@ private enum class Inline(val style: SpanStyle?) {
     LINK(null),
 }
 
-/** [i] から始まる閉じた装飾（終わりの次の位置・中身・種類）。同じ行の中で閉じていなければ null。 */
-private fun inlineSpanAt(s: String, i: Int): Triple<Int, String, Inline>? {
-    val lineEnd = s.indexOf('\n', i).let { if (it < 0) s.length else it }
+/** [s] の [from] から [end] の手前までで [what] を探す（行の外まで探さない）。無ければ -1。 */
+private fun indexWithin(s: String, what: String, from: Int, end: Int): Int {
+    var at = from
+    while (at + what.length <= end) {
+        if (s.startsWith(what, at)) return at
+        at++
+    }
+    return -1
+}
+
+/** [i] から始まる閉じた装飾（終わりの次の位置・中身・種類）。同じ行（[lineEnd] まで）の中で閉じていなければ null。 */
+private fun inlineSpanAt(s: String, i: Int, lineEnd: Int): Triple<Int, String, Inline>? {
     fun closed(open: String, kind: Inline, wordEdge: Boolean = false): Triple<Int, String, Inline>? {
         if (!s.startsWith(open, i)) return null
         val from = i + open.length
         if (from >= lineEnd || s[from].isWhitespace()) return null
         if (wordEdge && i > 0 && s[i - 1].isLetterOrDigit()) return null
-        var close = s.indexOf(open, from + 1)
-        while (close in from + 1 until lineEnd) {
+        var close = indexWithin(s, open, from + 1, lineEnd)
+        while (close >= 0) {
             val okEdge = !wordEdge || close + open.length >= s.length || !s[close + open.length].isLetterOrDigit()
             if (!s[close - 1].isWhitespace() && okEdge) return Triple(close + open.length, s.substring(from, close), kind)
-            close = s.indexOf(open, close + 1)
+            close = indexWithin(s, open, close + 1, lineEnd)
         }
         return null
     }
     return when (s[i]) {
         '`' -> {
-            val close = s.indexOf('`', i + 1)
-            if (close in i + 2 until lineEnd) Triple(close + 1, s.substring(i + 1, close), Inline.CODE) else null
+            val close = indexWithin(s, "`", i + 1, lineEnd)
+            if (close >= i + 2) Triple(close + 1, s.substring(i + 1, close), Inline.CODE) else null
         }
         '*' -> closed("**", Inline.BOLD) ?: closed("*", Inline.ITALIC)
         '_' -> closed("__", Inline.BOLD, wordEdge = true) ?: closed("_", Inline.ITALIC, wordEdge = true)

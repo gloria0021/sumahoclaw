@@ -14,6 +14,7 @@ import { ActivityLog, type LogLine } from "./activity.js";
 import { ICONS, type IconName } from "./icons.generated.js";
 import { DeskTracker, moved, officeAgents, officePayload, orderedAgents, teamAgents, visibleAgents, withVisibility, type Layout } from "./office-state.js";
 import { play, record, startReplay, type ReplayData, type ReplayPreview, type ReplaySession } from "./replay-player.js";
+import { mergeTimelines } from "./replay-tracks.js";
 import "./control-ui.css";
 
 const PLUGIN_ID = "claws-office";
@@ -681,7 +682,13 @@ const mount: ControlUiView = (container, context) => {
       if (!team.length || !date.value) return null;
       const offset = -new Date(`${date.value}T07:00:00`).getTimezoneOffset();
       status.textContent = t(host, "replayLoading");
-      const timeline = await feature.invoke("replay.timeline", { date: date.value, agentIds: team.map((a) => a.id), tzOffsetMinutes: offset });
+      const agentIds = team.map((a) => a.id);
+      const first = await feature.invoke("replay.timeline", { date: date.value, agentIds, tzOffsetMinutes: offset });
+      // 翌朝 7 時をまたぐ時間帯なら、次の日の分も読んでつなぐ（1 日分だけでは 7 時で切れる）
+      const nextDay = (() => { const [y, m, d] = date.value.split("-").map(Number); return ymd(new Date(y, m - 1, d + 1)); })();
+      const timeline = range().to > 1440
+        ? mergeTimelines(first, await feature.invoke("replay.timeline", { date: nextDay, agentIds, tzOffsetMinutes: -new Date(`${nextDay}T07:00:00`).getTimezoneOffset() })) as typeof first
+        : first;
       if (!timeline.runs.length) { status.textContent = t(host, "replayEmpty"); return null; }
       // ジョブの行は、自動化の登録名で出す（会話の記録に名前が残っていないジョブも「ジョブ」ではなく名前になる。マスター指定 2026-12-10）
       const jobNames = await automationNames(team.map((a) => a.id), new Set(timeline.runs.flatMap((r) => (r.jobId ? [r.jobId] : []))));

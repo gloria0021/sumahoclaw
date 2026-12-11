@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
@@ -60,10 +61,14 @@ internal val LocalPanelUsageRefresh = staticCompositionLocalOf<() -> Unit> { {} 
 @Composable
 internal fun PanelUsageStrip(providers: List<ProviderUsage>, modifier: Modifier = Modifier) {
     val percent = remember { NumberFormat.getPercentInstance() }
+    // 1 行に 2 つのプロバイダを並べる（マスター指定 2026-12-11）。奇数なら最後の行の右は空けて、幅をそろえる
+    val shown = remember(providers) { providers.map { it to stripWindows(it.windows) }.filter { it.second.isNotEmpty() } }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-        providers.forEach { provider ->
-            val windows = remember(provider) { stripWindows(provider.windows) }
-            if (windows.isNotEmpty()) UsageLine(provider, windows, percent)
+        shown.chunked(STRIP_PROVIDERS_PER_ROW).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.l)) {
+                row.forEach { (provider, windows) -> UsageLine(provider, windows, percent, Modifier.weight(1f)) }
+                repeat(STRIP_PROVIDERS_PER_ROW - row.size) { Spacer(Modifier.weight(1f)) }
+            }
         }
     }
 }
@@ -76,7 +81,7 @@ internal fun stripWindows(windows: List<UsageWindow>): List<UsageWindow> {
 }
 
 @Composable
-private fun UsageLine(provider: ProviderUsage, windows: List<UsageWindow>, percent: NumberFormat) {
+private fun UsageLine(provider: ProviderUsage, windows: List<UsageWindow>, percent: NumberFormat, modifier: Modifier = Modifier) {
     val brand = remember(provider) { providerBrand(provider.ids, provider.name) }
     val name = if (brand == ProviderBrand.OPENAI) "ChatGPT" else provider.name
     val labels = windows.map { windowLabel(it.label) }
@@ -84,8 +89,8 @@ private fun UsageLine(provider: ProviderUsage, windows: List<UsageWindow>, perce
     val parts = windows.indices.map { stringResource(R.string.chat_usage_window, labels[it], percent.format(windows[it].usedFraction)) }
     val description = remember(name, parts) { (listOf(name) + parts).joinToString(" ") }
     Row(
-        Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = description },
-        horizontalArrangement = Arrangement.spacedBy(Spacing.m),
+        modifier.clearAndSetSemantics { contentDescription = description },
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val icon = brand?.icon()
@@ -151,3 +156,4 @@ private fun UsageBar(front: Float, back: Float?, text: String, modifier: Modifie
 private const val BACK_LAYER_MIX = 0.55f
 
 private const val STRIP_WINDOWS = 2
+private const val STRIP_PROVIDERS_PER_ROW = 2

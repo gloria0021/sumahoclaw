@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -127,18 +125,16 @@ private fun UsageBar(front: Float, back: Float?, text: String, modifier: Modifie
     val frontShown by animateFloatAsState(front.coerceIn(0f, 1f), spec, label = "panelUsageFront")
     val backShown by animateFloatAsState((back ?: 0f).coerceIn(0f, 1f), spec, label = "panelUsageBack")
     // 線は数字の左の幅だけで 0〜100% を表す（数字の後ろまで含めて測ると、隠れた分だけ多く塗って見えた。マスター指摘 2026-12-11）
-    // 2 本の線を合わせた高さを、数字の 1 行の高さにそろえる（マスター指定 2026-12-11: 太く・くっつけて・ちょうどいい高さに）
-    Row(modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+    // 2 本の線はそれぞれ 4dp で、くっつけて数字の行の真ん中に置く（マスター指定 2026-12-11）
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
         // 上に 5時間、下に 1週間の 2 本の細い線（重ねると数字より細く見えたので上下に並べた。マスター指定 2026-12-11）
         Column(
             Modifier
                 .weight(1f)
-                .fillMaxHeight()
-                .padding(vertical = Dimens.panelUsageBarInset)
                 .clip(MaterialTheme.shapes.extraSmall),
         ) {
-            UsageLineTrack({ frontShown }, frontColor, track, Modifier.weight(1f))
-            if (back != null) UsageLineTrack({ backShown }, backColor, track, Modifier.weight(1f))
+            UsageLineTrack({ frontShown }, frontColor, track, Modifier.height(Dimens.panelUsageLine))
+            if (back != null) UsageLineTrack({ backShown }, backColor, track, Modifier.height(Dimens.panelUsageLine))
         }
         Text(
             text,

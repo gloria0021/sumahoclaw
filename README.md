@@ -121,6 +121,8 @@ Create and edit shortcuts to agents and sessions for quick access from your home
 
 ## Claws Office (OpenClaw Control UI plugin)
 
+https://github.com/user-attachments/assets/f14a659f-097e-4222-b9a5-7e4325429849
+
 A plugin that shows the app's virtual office as a large "Office" page in the OpenClaw Control UI on the web ([`office-plugin/`](office-plugin/README.md)). It uses the same room, characters, and motion as the app.
 
 - While an agent is running a chat or an automation, it works at its desk; with unread replies, it reads mail or takes a break. The lighting follows the time of day.
@@ -190,7 +192,7 @@ systemctl --user daemon-reload && systemctl --user enable --now sumahoclaw-push
 
 On first run, the Gateway may ask you to approve the sender's device. If so, approve it in the device list in the Control UI.
 
-### 4. Connect the app
+### 4. Turn on push notifications
 
 The app registers with port 18791 on the same host name as the Gateway (`https://<gateway host>:18791/`). With Tailscale, expose the sender inside your tailnet only:
 

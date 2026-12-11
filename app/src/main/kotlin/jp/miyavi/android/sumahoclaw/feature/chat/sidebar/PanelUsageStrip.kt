@@ -9,9 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.background
 import androidx.compose.material3.Icon
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -111,7 +109,7 @@ private fun UsageLine(provider: ProviderUsage, windows: List<UsageWindow>, perce
 
 /**
  * 1 本の細い線に 2 つの枠を重ねる（マスター指定 2026-12-11）: 下に 1週間（[back]。同じテーマ色を地へ寄せた明るい色）、
- * 上に 5時間（[front]。テーマの色）。% は線の右端に「5時間 / 1週間」で重ね、数字の後ろだけ面の色で抜いて線をくぐらせる。
+ * 上に 5時間（[front]。テーマの色）。% は線のすぐ右に「5時間 / 1週間」。線の長さは数字を除いた幅で 100%。
  * 上限に近い（80% 以上）枠はその層を error 寄りにする。線の伸びはばねで動かし、描くときに読む（毎フレームの再構成をしない）。
  */
 @Composable
@@ -126,28 +124,29 @@ private fun UsageBar(front: Float, back: Float?, text: String, modifier: Modifie
     val spec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
     val frontShown by animateFloatAsState(front.coerceIn(0f, 1f), spec, label = "panelUsageFront")
     val backShown by animateFloatAsState((back ?: 0f).coerceIn(0f, 1f), spec, label = "panelUsageBack")
-    Box(
-        modifier.drawBehind {
-            val h = lineHeight.toPx()
-            val top = (size.height - h) / 2
-            val radius = CornerRadius(h / 2, h / 2)
-            fun layer(color: androidx.compose.ui.graphics.Color, fraction: Float) {
-                val width = size.width * fraction
-                if (width > 0f) drawRoundRect(color, topLeft = Offset(0f, top), size = Size(width.coerceAtLeast(h), h), cornerRadius = radius)
-            }
-            drawRoundRect(track, topLeft = Offset(0f, top), size = Size(size.width, h), cornerRadius = radius)
-            if (back != null) layer(backColor, backShown)
-            layer(frontColor, frontShown)
-        },
-        contentAlignment = Alignment.CenterEnd,
-    ) {
+    // 線は数字の左の幅だけで 0〜100% を表す（数字の後ろまで含めて測ると、隠れた分だけ多く塗って見えた。マスター指摘 2026-12-11）
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier
+                .weight(1f)
+                .height(lineHeight)
+                .drawBehind {
+                    val h = size.height
+                    val radius = CornerRadius(h / 2, h / 2)
+                    fun layer(color: androidx.compose.ui.graphics.Color, fraction: Float) {
+                        val width = size.width * fraction
+                        if (width > 0f) drawRoundRect(color, size = Size(width.coerceAtLeast(h), h), cornerRadius = radius)
+                    }
+                    drawRoundRect(track, cornerRadius = radius)
+                    if (back != null) layer(backColor, backShown)
+                    layer(frontColor, frontShown)
+                },
+        )
         Text(
             text,
             style = MaterialTheme.typography.labelSmall,
             color = if (frontWarn || backWarn) colors.error else colors.onSurfaceVariant,
             maxLines = 1,
-            // 数字の後ろだけ線を抜く（パネルの面の色）
-            modifier = Modifier.background(colors.surfaceContainerLow).padding(start = Spacing.xs),
         )
     }
 }

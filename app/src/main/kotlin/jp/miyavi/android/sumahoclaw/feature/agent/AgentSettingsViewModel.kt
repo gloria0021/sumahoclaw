@@ -23,9 +23,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** 読み込みの状態。[unsupported] は Gateway がその手段を持たない（spec 004 FR-041）。 */
 sealed interface Load<out T> {
@@ -56,6 +59,8 @@ data class AgentSettingsUiState(
     val skillDetail: SkillDetail? = null,
     /** 名前と絵文字を保存中（FR-013）。 */
     val identitySaving: Boolean = false,
+    /** 保存した名前と絵文字。エージェントの一覧が追いつくまで [agent] に重ねて先に見せる。 */
+    val pendingIdentity: PendingIdentity? = null,
     /** 選べるモデル（シートを開くときに読む）。 */
     val modelCatalog: Load<jp.miyavi.android.sumahoclaw.core.data.ModelCatalog?>? = null,
     /** 既定のモデル・思考を保存中。 */
@@ -80,6 +85,12 @@ enum class ConfigField { MODEL, THINKING }
 
 /** 保存中の値。[value] が null なら全体の既定に戻す。 */
 data class PendingConfig(val field: ConfigField, val value: String?)
+
+/** 保存した名前と絵文字（空の絵文字は「無し」）。 */
+data class PendingIdentity(val name: String, val emoji: String) {
+    fun appliedTo(agent: Agent): Agent = agent.copy(name = name, emoji = emoji.ifEmpty { null })
+    fun matches(agent: Agent): Boolean = agent.name == name && agent.emoji.orEmpty() == emoji
+}
 
 sealed interface AgentSettingsEvent {
     data class Toggled(val skill: SkillStatus, val enabled: Boolean) : AgentSettingsEvent
@@ -108,8 +119,17 @@ class AgentSettingsViewModel(
     private val configs: AgentConfigSource,
     /** Gateway がその手段を持っているか（hello の methods。空なら持っているとみなす）。 */
     private val supports: (String) -> Boolean,
-    /** 名前を変えたあとに、エージェントの一覧（サイドパネル・会話の表示）を読み直す。 */
+    /**
+     * 名前を変えたあとに、エージェントの一覧（サイドパネル・会話の表示）を読み直す。
+     * 普段は `config.changed` で一覧の側が自分で取り直すので、それが届かないときだけ呼ぶ。
+     */
     private val refreshAgents: suspend () -> Unit = {},
+    /** `config.changed` を受け取った回数（増えたら Gateway の設定が入れ替わっている）。 */
+    private val configRevision: StateFlow<Long> = MutableStateFlow(0L),
+    /** 保存のあと `config.changed` を待つ長さ。届かなければ自分で読み直す。 */
+    private val configEventWaitMs: Long = CONFIG_EVENT_WAIT_MS,
+    /** 先に見せた値を、Gateway の状態が追いつくまで残す長さの上限。 */
+    private val confirmTimeoutMs: Long = CONFIRM_TIMEOUT_MS,
 ) : ViewModel() {
     /** 名前と絵文字を変えられるか（Gateway に `agents.update` がある）。 */
     val canEditIdentity: Boolean get() = supports("agents.update")
@@ -131,12 +151,23 @@ class AgentSettingsViewModel(
     private var skillsJob: Job? = null
     private var detailJob: Job? = null
 
+    /** 一覧から取ったこのエージェント（先に見せている名前を重ねる前）。 */
+    private var rosterAgent: Agent? = null
+
     init {
         viewModelScope.launch {
             agents.collectLatest { (list, loading) ->
-                _state.update { it.copy(agent = list.firstOrNull { a -> a.id == agentId }, agentsLoading = loading) }
+                val found = list.firstOrNull { a -> a.id == agentId }
+                rosterAgent = found
+                _state.update { s ->
+                    // 一覧が保存した名前に追いついたら、先に見せていた値を外す
+                    val pending = s.pendingIdentity?.takeUnless { p -> found != null && p.matches(found) }
+                    s.copy(agent = found?.let { pending?.appliedTo(it) ?: it }, pendingIdentity = pending, agentsLoading = loading)
+                }
             }
         }
+        // Gateway の設定が入れ替わったら（この端末からの保存も、ほかからの変更も）、表示を崩さず読み直す
+        viewModelScope.launch { configRevision.drop(1).collect { refresh() } }
         loadConfig(quiet = false)
         loadFiles(quiet = false)
         loadSkills(quiet = false)
@@ -188,12 +219,17 @@ class AgentSettingsViewModel(
         if (!quiet || _state.value.skills !is Load.Loaded) _state.update { it.copy(skills = Load.Loading) }
         skillsJob = viewModelScope.launch {
             val result = load { skills.status(agentId) }
-            _state.update { s -> if (quiet && result is Load.Failed && s.skills is Load.Loaded) s else s.copy(skills = result) }
+            _state.update { s ->
+                if (quiet && result is Load.Failed && s.skills is Load.Loaded) s
+                else s.copy(skills = result, pendingToggles = s.pendingToggles.unconfirmed(result))
+            }
         }
     }
 
     /**
      * 有効・無効の切り替え（FR-033）。見た目を先に変え、失敗したら戻して理由を出す。成功したら読み直して状態をそろえる。
+     * Gateway は設定を書いた時点で成功を返し、動いている設定への反映は少し遅れる。そのため読み直した状態がまだ古ければ、
+     * 先に見せた値を残して `config.changed` の読み直しを待つ（スイッチが一度戻って見えないように）。
      * [announce] が false なら（「元に戻す」から）Snackbar を出さない。
      */
     fun setEnabled(skill: SkillStatus, enabled: Boolean, announce: Boolean = true) {
@@ -214,12 +250,11 @@ class AgentSettingsViewModel(
             if (error == null) {
                 val refreshed = runCatchingNonCancel { skills.status(agentId) }
                 _state.update { s ->
-                    s.copy(
-                        skills = refreshed?.let { Load.Loaded(it) } ?: s.skills.withEnabled(skill.skillKey, enabled),
-                        pendingToggles = s.pendingToggles - skill.skillKey,
-                    )
+                    val loaded = refreshed?.let { Load.Loaded(it) } ?: s.skills.withEnabled(skill.skillKey, enabled)
+                    s.copy(skills = loaded, pendingToggles = s.pendingToggles.unconfirmed(loaded))
                 }
                 if (announce) _events.tryEmit(AgentSettingsEvent.Toggled(skill, enabled))
+                if (_state.value.pendingToggles[skill.skillKey] == enabled) settleToggle(skill.skillKey, enabled)
             } else {
                 _state.update { it.copy(pendingToggles = it.pendingToggles - skill.skillKey) }
                 _events.tryEmit(AgentSettingsEvent.ToggleFailed((error as? GatewayRpcException)?.error?.message))
@@ -227,11 +262,42 @@ class AgentSettingsViewModel(
         }
     }
 
-    /** 名前と絵文字を保存する。成功したら一覧と定義・ファイル（IDENTITY.md も書き直される）を読み直す。 */
+    /**
+     * 先に見せた切り替えを、Gateway の状態が追いつくまで待つ。追いつかないまま [confirmTimeoutMs] たったら
+     * もう一度読み、その結果を正として先に見せた値を外す（許可の一覧などで切り替わらないスキルもある）。
+     */
+    private suspend fun settleToggle(key: String, enabled: Boolean) {
+        val settled = withTimeoutOrNull(confirmTimeoutMs) { _state.first { it.pendingToggles[key] != enabled } }
+        if (settled != null) return
+        val refreshed = runCatchingNonCancel { skills.status(agentId) }
+        _state.update { s ->
+            if (s.pendingToggles[key] != enabled) return@update s
+            s.copy(skills = refreshed?.let { Load.Loaded(it) } ?: s.skills, pendingToggles = s.pendingToggles - key)
+        }
+    }
+
+    /**
+     * 保存のあと、エージェントの一覧を新しくする。`config.changed` が届けば一覧の側が自分で取り直し、この画面も
+     * 読み直すので何もしない（一覧は顔の画像込みで数 MB あるので 2 度取らない）。届かなければ自分で読み直す。
+     * [since] は保存を送る前の [configRevision]（応答より先に届いた分も数える）。
+     */
+    private suspend fun awaitConfigApplied(since: Long, reloadConfig: Boolean) {
+        val arrived = withTimeoutOrNull(configEventWaitMs) { configRevision.first { it > since } } != null
+        if (arrived) return
+        runCatchingNonCancel { refreshAgents() }
+        if (reloadConfig) loadConfig(quiet = true)
+        loadFiles(quiet = true)
+    }
+
+    /**
+     * 名前と絵文字を保存する。成功したら新しい名前を先に見せ、一覧が追いついたら外す。
+     * 一覧と定義・ファイル（IDENTITY.md も書き直される）は `config.changed` で読み直す。
+     */
     fun saveIdentity(name: String, emoji: String) {
         val trimmed = name.trim()
         if (trimmed.isEmpty() || _state.value.identitySaving) return
         _state.update { it.copy(identitySaving = true) }
+        val since = configRevision.value
         viewModelScope.launch {
             val error = try {
                 configs.updateIdentity(agentId, trimmed, emoji.trim())
@@ -241,13 +307,21 @@ class AgentSettingsViewModel(
             } catch (e: Exception) {
                 e
             }
-            _state.update { it.copy(identitySaving = false) }
             if (error == null) {
-                runCatchingNonCancel { refreshAgents() }
-                loadConfig(quiet = true)
-                loadFiles(quiet = true)
+                val pending = PendingIdentity(trimmed, emoji.trim())
+                _state.update { s ->
+                    val roster = rosterAgent
+                    val shown = roster?.takeUnless { pending.matches(it) }?.let(pending::appliedTo) ?: roster
+                    s.copy(identitySaving = false, agent = shown, pendingIdentity = pending.takeUnless { roster == null || pending.matches(roster) })
+                }
                 _events.tryEmit(AgentSettingsEvent.IdentitySaved)
+                awaitConfigApplied(since, reloadConfig = true)
+                // 一覧が追いつかないまま（Gateway が名前を整えた・取り直しに失敗した）なら、一覧の値に戻す
+                if (withTimeoutOrNull(confirmTimeoutMs) { _state.first { it.pendingIdentity != pending } } == null) {
+                    _state.update { s -> if (s.pendingIdentity == pending) s.copy(agent = rosterAgent, pendingIdentity = null) else s }
+                }
             } else {
+                _state.update { it.copy(identitySaving = false) }
                 _events.tryEmit(AgentSettingsEvent.IdentityFailed((error as? GatewayRpcException)?.error?.message))
             }
         }
@@ -284,6 +358,7 @@ class AgentSettingsViewModel(
     private fun saveConfig(pending: PendingConfig, block: suspend () -> Unit) {
         if (_state.value.configSaving) return
         _state.update { it.copy(configSaving = true, pendingConfig = pending) }
+        val since = configRevision.value
         viewModelScope.launch {
             val error = try {
                 block()
@@ -304,9 +379,10 @@ class AgentSettingsViewModel(
                     configSaved = if (error == null) pending.field to ((s.configSaved?.second ?: 0) + 1) else s.configSaved,
                 )
             }
-            runCatchingNonCancel { refreshAgents() }
             // 成功はセルの印で伝える（Snackbar は出さない）。失敗だけ知らせ、やり直せるようにする
             if (error != null) _events.tryEmit(AgentSettingsEvent.ConfigFailed((error as? GatewayRpcException)?.error?.message, pending))
+            // 失敗したときも、ほかで変わった内容をそろえるために一覧を新しくする
+            if (error == null) awaitConfigApplied(since, reloadConfig = false) else runCatchingNonCancel { refreshAgents() }
         }
     }
 
@@ -345,8 +421,20 @@ class AgentSettingsViewModel(
         Load.Failed(unsupported = false)
     }
 
+    /** 先に見せている切り替えのうち、読んだ状態がまだ追いついていないものだけを残す。 */
+    private fun Map<String, Boolean>.unconfirmed(loaded: Load<List<SkillStatus>>): Map<String, Boolean> {
+        val list = (loaded as? Load.Loaded)?.value ?: return this
+        return filterNot { (key, enabled) -> list.firstOrNull { it.skillKey == key }?.enabled == enabled }
+    }
+
     private fun Load<List<SkillStatus>>.withEnabled(key: String, enabled: Boolean): Load<List<SkillStatus>> =
         (this as? Load.Loaded)?.let { loaded ->
             Load.Loaded(loaded.value.map { s -> if (s.skillKey == key) s.copy(state = if (enabled) SkillState.ENABLED else SkillState.DISABLED) else s })
         } ?: this
 }
+
+/** 保存のあと `config.changed` を待つ長さ（Gateway は設定の書き込みから少し遅れて入れ替える）。 */
+internal const val CONFIG_EVENT_WAIT_MS = 4_000L
+
+/** 先に見せた値を、Gateway の状態が追いつくまで残す長さの上限（遅い回線で数 MB の一覧を取り直す時間も含む）。 */
+internal const val CONFIRM_TIMEOUT_MS = 20_000L

@@ -76,6 +76,13 @@ class SessionsRepository(
     private val _agents = MutableStateFlow(AgentsState())
     val agents: StateFlow<AgentsState> = _agents.asStateFlow()
 
+    /**
+     * Gateway から `config.changed` を受け取った回数。Gateway は動いている設定を入れ替えたあとに送るので、
+     * これが増えたら設定・スキルを読み直せば新しい値が返る（設定の画面が使う）。
+     */
+    private val _configRevision = MutableStateFlow(0L)
+    val configRevision: StateFlow<Long> = _configRevision.asStateFlow()
+
     /** 一覧を最後に Gateway から取ったときの時刻・接続先・設定の版（控えから戻したときは控えの値）。 */
     @Volatile private var agentsFetchedAt: Long? = null
     @Volatile private var agentsEndpoint: String? = null
@@ -146,7 +153,11 @@ class SessionsRepository(
                 when (event.name) {
                     "sessions.changed" -> onSessionsChanged(event.payload.asObject())
                     "cron" -> onCron(event.payload.asObject())
-                    "config.changed" -> refreshAgents()
+                    "config.changed" -> {
+                        _configRevision.update { it + 1 }
+                        // 一覧は重いので、取っているあいだもほかの出来事を受け取れるよう別に走らせる（重なれば 1 回にまとまる）
+                        scope.launch { refreshAgents() }
+                    }
                 }
             }
         }

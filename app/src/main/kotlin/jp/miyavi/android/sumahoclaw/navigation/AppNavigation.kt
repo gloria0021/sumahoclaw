@@ -642,6 +642,7 @@ private fun MainNavigation(container: AppContainer) {
                                 skills = skills,
                                 configs = jp.miyavi.android.sumahoclaw.core.data.AgentConfigRepository(container.gateway),
                                 refreshAgents = { container.sessions.refreshAgents() },
+                                configRevision = container.sessions.configRevision,
                                 supports = { method ->
                                     val methods = (container.gateway.state.value as? ConnectionState.Connected)?.methods.orEmpty()
                                     methods.isEmpty() || method in methods

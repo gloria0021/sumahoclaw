@@ -1,6 +1,7 @@
 package jp.miyavi.android.sumahoclaw.core.push
 
 import java.net.URI
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /** 端末の FCM の宛先を取る口。ストア版は何もしない実装（spec 011 FR-001・002）。 */
 interface PushPlatform {
@@ -50,14 +51,14 @@ internal fun senderTransportSafe(base: String): Boolean {
 
 private const val SENDER_DEFAULT_PORT = 18791
 
-/** 送り手の URL を比べられる形にする（前後の空白、scheme と名前の大文字、末尾の /）。読めなければそのまま。 */
+/**
+ * 送り手の URL を比べられる形にする（OkHttp の HttpUrl で、scheme と名前の大文字・既定の番号（https の 443）・末尾の / をそろえる）。
+ * 同じ送り手を別の表記で別物と見なすと、登録し直した送り手を裏で外してしまうため。読めなければ前後の空白だけ除く。
+ */
 internal fun normalizeSenderUrl(base: String): String {
-    val uri = runCatching { URI(base.trim()) }.getOrNull() ?: return base.trim()
-    val scheme = uri.scheme?.lowercase() ?: return base.trim()
-    val host = uri.host?.lowercase() ?: return base.trim()
-    val port = if (uri.port >= 0) ":${uri.port}" else ""
-    val path = (uri.rawPath ?: "").trimEnd('/') + "/"
-    return "$scheme://$host$port$path"
+    val url = base.trim().toHttpUrlOrNull() ?: return base.trim()
+    val path = url.encodedPath.trimEnd('/') + "/"
+    return url.newBuilder().encodedPath(path).query(null).fragment(null).build().toString()
 }
 
 /** 送り手の URL に道を足す（末尾の / の有無を問わない）。 */

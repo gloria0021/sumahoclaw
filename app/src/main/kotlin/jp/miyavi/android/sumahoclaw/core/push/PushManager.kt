@@ -114,7 +114,7 @@ internal class PushManager(
         if (!senderTransportSafe(base)) return@withLock fail(PushFailure.INSECURE_SENDER)
         // 送り手を替えたら、前の送り手の登録を外す（外さないと前の Gateway の通知で起こされ続ける）。外すのは新しい登録のあと、裏で
         // （前の送り手が止まっていても、新しい登録を待たせない）。外せなければ覚えて、間を空けてやり直す
-        prefs.getString(KEY_SENDER, null)?.let(::normalizeSenderUrl)?.takeIf { it != base }?.let { previous ->
+        registeredSender()?.takeIf { it != base }?.let { previous ->
             prefs.edit().putStringSet(KEY_STALE, (staleSenders() + previous).take(MAX_STALE).toSet()).remove(KEY_SENDER).remove(KEY_TOKEN)
                 .remove(KEY_STALE_NEXT).apply()
         }
@@ -124,7 +124,7 @@ internal class PushManager(
         val token = platform.token() ?: return@withLock fail(PushFailure.NO_TOKEN)
         val now = System.currentTimeMillis()
         // 同じ宛先・同じ送り手に 1 日以内に登録済みなら、送り直さない
-        if (!force && prefs.getString(KEY_TOKEN, null) == token && prefs.getString(KEY_SENDER, null) == base &&
+        if (!force && prefs.getString(KEY_TOKEN, null) == token && registeredSender() == base &&
             now - prefs.getLong(KEY_AT, 0L) < REREGISTER_MS
         ) {
             _status.value = PushStatus.Registered(prefs.getLong(KEY_AT, now))
@@ -143,7 +143,7 @@ internal class PushManager(
 
     private suspend fun unregister() = lock.withLock {
         retireStaleSendersLater()
-        val base = prefs.getString(KEY_SENDER, null) ?: senderUrl() ?: return@withLock
+        val base = registeredSender() ?: senderUrl() ?: return@withLock
         // 解除できたときだけ記録を消す。断られた（署名の時刻・Gateway の接続の確かめ）・届かなかったときは残し、つながるたびにやり直す
         // （解除は何度送っても同じ結果。CJ 再レビュー 2026-12-06）
         if (senderLock(base).withLock { post(base, SenderAction.UNREGISTER, null, null) } == null) {
@@ -151,7 +151,11 @@ internal class PushManager(
         }
     }
 
-    private fun staleSenders(): Set<String> = prefs.getStringSet(KEY_STALE, null).orEmpty()
+    /** 外す予定の送り手（前の版で保存した表記も、比べられる形にそろえて読む）。 */
+    private fun staleSenders(): Set<String> = prefs.getStringSet(KEY_STALE, null).orEmpty().mapTo(LinkedHashSet(), ::normalizeSenderUrl)
+
+    /** 今の登録先（同じく、そろえて読む）。 */
+    private fun registeredSender(): String? = prefs.getString(KEY_SENDER, null)?.let(::normalizeSenderUrl)
 
     /**
      * 前に登録していた送り手の登録を、裏で外す。外せたものだけ忘れる（鍵は送らないので、道の安全は問わない）。
@@ -165,7 +169,7 @@ internal class PushManager(
             val retired = stale.filter { url ->
                 senderLock(url).withLock {
                     // 待っているあいだに、その送り手へ登録し直していたら外さない（外す予定から除かれている）
-                    if (url !in staleSenders() || url == prefs.getString(KEY_SENDER, null)) false
+                    if (url !in staleSenders() || url == registeredSender()) false
                     else post(url, SenderAction.UNREGISTER, null, null) == null
                 }
             }.toSet()

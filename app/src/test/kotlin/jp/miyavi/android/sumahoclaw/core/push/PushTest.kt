@@ -111,6 +111,9 @@ class PushTest {
     @Test fun senderUrlsCompareNormalized() {
         assertEquals("https://h.ts.net:18791/", normalizeSenderUrl(" HTTPS://H.ts.net:18791 "))
         assertEquals(normalizeSenderUrl("https://h/push"), normalizeSenderUrl("https://h/push/"))
-        assertEquals("https://[fd7a::1]:18791/", normalizeSenderUrl("https://[FD7A::1]:18791/"))
+        assertEquals(normalizeSenderUrl("https://[fd7a::1]:18791/"), normalizeSenderUrl("https://[FD7A::1]:18791/"))
+        // 既定の番号の有無・前の版で保存した末尾の / の違いも同じ送り手
+        assertEquals(normalizeSenderUrl("https://host/"), normalizeSenderUrl("https://host:443/"))
+        assertEquals(normalizeSenderUrl("https://host:18791"), normalizeSenderUrl("https://host:18791/"))
     }
 }

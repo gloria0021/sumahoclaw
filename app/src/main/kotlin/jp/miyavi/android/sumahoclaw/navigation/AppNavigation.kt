@@ -319,7 +319,6 @@ private fun MainNavigation(container: AppContainer) {
                 val notifications by container.settings.notifications.collectAsStateWithLifecycle(null)
                 val shortcuts by container.settings.shortcuts.collectAsStateWithLifecycle(jp.miyavi.android.sumahoclaw.core.shortcut.ShortcutSettings())
                 val hiddenUsageProviders by container.settings.hiddenUsageProviders.collectAsStateWithLifecycle(emptySet())
-                val usageLocation by container.settings.usageLocation.collectAsStateWithLifecycle(jp.miyavi.android.sumahoclaw.core.settings.UsageLocation.SIDE_PANEL)
                 val hapticSettings by container.settings.haptics.collectAsStateWithLifecycle(null)
                 // 言語を切り替えると端末が画面を作り直すので、開いたときに読めばよい
                 val languageContext = androidx.compose.ui.platform.LocalContext.current
@@ -341,7 +340,7 @@ private fun MainNavigation(container: AppContainer) {
                     state = SettingsState(
                         theme, connection, url, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE, shown, agentsState.agents.size, notifications, shortcuts.slots.size,
                         languages = languages, language = language, thinkingPhrases = thinkingPhrases?.size,
-                        virtualOffice = virtualOffice, gatewayUptimeMs = uptime, hiddenUsageProviders = hiddenUsageProviders, usageLocation = usageLocation,
+                        virtualOffice = virtualOffice, gatewayUptimeMs = uptime, hiddenUsageProviders = hiddenUsageProviders,
                         haptics = hapticSettings,
                         claudeLogin = claudeLogin,
                     ),
@@ -367,7 +366,6 @@ private fun MainNavigation(container: AppContainer) {
                         openThinkingPhrases = { gate.run { backStack.push(ThinkingPhrasesRoute) } },
                         setVirtualOffice = { scope.launch { container.settings.setVirtualOffice(it) } },
                         setUsageProviderShown = { provider, shown -> scope.launch { container.settings.setUsageProviderShown(provider, shown) } },
-                        setUsageLocation = { location -> scope.launch { container.settings.setUsageLocation(location) } },
                         openVirtualOffice = { gate.run { backStack.push(VirtualOfficeSettingsRoute) } },
                         setHapticsEnabled = { scope.launch { container.settings.setHapticsEnabled(it) } },
                         openHaptics = { gate.run { backStack.push(HapticSettingsRoute) } },

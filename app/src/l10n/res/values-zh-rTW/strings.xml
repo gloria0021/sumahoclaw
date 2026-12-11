@@ -903,7 +903,7 @@
     <string name="settings_notify_replies">回覆完成</string>
     <string name="settings_notify_test">傳送測試通知</string>
     <string name="settings_provider_usage">顯示供應商使用額度</string>
-    <string name="settings_provider_usage_details">選擇使用額度顯示的位置，以及要顯示的供應商。關閉的供應商不會查詢使用量。</string>
+    <string name="settings_provider_usage_details">選擇要在側邊面板和工作階段面板中顯示使用額度的供應商。已關閉的供應商不會查詢使用量。</string>
     <string name="settings_provider_usage_value">顯示 %1$d / %2$d 筆</string>
     <string name="settings_push_failed_forbidden">傳送端拒絕了請求。點一下即可重新註冊</string>
     <string name="settings_push_failed_gateway">傳送端未連線到 Gateway</string>
@@ -944,9 +944,6 @@
     <string name="settings_uptime_days">%1$d 天 %2$d 小時 %3$d 分鐘</string>
     <string name="settings_uptime_hours">%1$d 小時 %2$d 分鐘</string>
     <string name="settings_uptime_minutes">%1$d 分鐘</string>
-    <string name="settings_usage_location">顯示位置</string>
-    <string name="settings_usage_location_panel">側邊面板</string>
-    <string name="settings_usage_location_sheet">工作階段內</string>
     <string name="settings_usage_source_gateway">來自 Gateway 的值</string>
     <string name="settings_version">版本 %1$s</string>
     <string name="settings_virtual_office">虛擬辦公室（實驗性功能）</string>

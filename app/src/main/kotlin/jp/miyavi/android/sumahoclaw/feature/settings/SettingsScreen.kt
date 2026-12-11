@@ -99,7 +99,6 @@ data class SettingsState(
     val haptics: jp.miyavi.android.sumahoclaw.core.settings.HapticSettings? = null,
     /** セッションのシートで使用枠を出さないプロバイダ（「機能」の節）。 */
     val hiddenUsageProviders: Set<jp.miyavi.android.sumahoclaw.core.settings.UsageProvider> = emptySet(),
-    val usageLocation: jp.miyavi.android.sumahoclaw.core.settings.UsageLocation = jp.miyavi.android.sumahoclaw.core.settings.UsageLocation.SIDE_PANEL,
     /** Gateway が起動してからの時間（`system.info` の `uptimeMs`）。設定を開いたときに 1 回だけ取る。取れていなければ null。 */
     val gatewayUptimeMs: Long? = null,
     /** 「Claude にログイン」の段階（Idle 以外ならシートを出す）。 */
@@ -127,7 +126,6 @@ data class SettingsActions(
     val openThinkingPhrases: () -> Unit = {},
     val setVirtualOffice: (Boolean) -> Unit = {},
     val setUsageProviderShown: (jp.miyavi.android.sumahoclaw.core.settings.UsageProvider, Boolean) -> Unit = { _, _ -> },
-    val setUsageLocation: (jp.miyavi.android.sumahoclaw.core.settings.UsageLocation) -> Unit = {},
     val openVirtualOffice: () -> Unit = {},
     val setHapticsEnabled: (Boolean) -> Unit = {},
     val openHaptics: () -> Unit = {},
@@ -442,7 +440,7 @@ fun SettingsContent(state: SettingsState, actions: SettingsActions, snackbar: Sn
         )
     }
     when (dialog) {
-        "usageProviders" -> UsageProvidersDialog(state.hiddenUsageProviders, actions.setUsageProviderShown, state.usageLocation, actions.setUsageLocation) { dialog = null }
+        "usageProviders" -> UsageProvidersDialog(state.hiddenUsageProviders, actions.setUsageProviderShown) { dialog = null }
         "theme" -> ChoiceDialog(
             title = stringResource(R.string.settings_section_theme),
             options = AppTheme.entries,
@@ -507,8 +505,6 @@ private fun Section(title: Int, content: @Composable () -> Unit) {
 private fun UsageProvidersDialog(
     hidden: Set<jp.miyavi.android.sumahoclaw.core.settings.UsageProvider>,
     onShownChange: (jp.miyavi.android.sumahoclaw.core.settings.UsageProvider, Boolean) -> Unit,
-    location: jp.miyavi.android.sumahoclaw.core.settings.UsageLocation,
-    onLocationChange: (jp.miyavi.android.sumahoclaw.core.settings.UsageLocation) -> Unit,
     onDismiss: () -> Unit,
 ) {
     AlertDialog(
@@ -523,26 +519,6 @@ private fun UsageProvidersDialog(
                     modifier = Modifier.padding(bottom = Spacing.s),
                 )
                 val haptics = jp.miyavi.android.sumahoclaw.core.designsystem.LocalAppHaptics.current
-                // 出す場所（サイドパネルの下 / セッションのシート）。1 つを選ぶ切り替え（AGENTS.md 2.7。マスター指定 2026-12-11）
-                Text(
-                    stringResource(R.string.settings_usage_location),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(top = Spacing.xs, bottom = Spacing.s),
-                )
-                jp.miyavi.android.sumahoclaw.core.designsystem.ConnectedChoiceRow(
-                    options = jp.miyavi.android.sumahoclaw.core.settings.UsageLocation.entries,
-                    selected = location,
-                    onSelect = { haptics.select(); onLocationChange(it) },
-                    modifier = Modifier.fillMaxWidth().padding(bottom = Spacing.m),
-                ) { option ->
-                    stringResource(
-                        when (option) {
-                            jp.miyavi.android.sumahoclaw.core.settings.UsageLocation.SIDE_PANEL -> R.string.settings_usage_location_panel
-                            jp.miyavi.android.sumahoclaw.core.settings.UsageLocation.SESSION_SHEET -> R.string.settings_usage_location_sheet
-                        },
-                    )
-                }
                 jp.miyavi.android.sumahoclaw.core.settings.UsageProvider.entries.forEach { provider ->
                     val shown = provider !in hidden
                     ListItem(

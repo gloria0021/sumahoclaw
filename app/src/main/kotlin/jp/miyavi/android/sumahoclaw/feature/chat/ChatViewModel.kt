@@ -494,14 +494,8 @@ class ChatViewModel(
     }
 
     /** まだ読んでいないエージェントのセッション履歴を先に読む（サイドパネルで切り替えたときに中身がそろっているように）。 */
-    /** プロバイダの使用枠を出す場所（設定。マスター指定 2026-12-11）。 */
-    val usageLocation: StateFlow<jp.miyavi.android.sumahoclaw.core.settings.UsageLocation> = settings.usageLocation
-        .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, jp.miyavi.android.sumahoclaw.core.settings.UsageLocation.SIDE_PANEL)
-
-    /** サイドパネルの下の使用枠（セッションのシートと同じ控え）。出す場所がサイドパネルでなければ空。 */
-    val panelUsage: StateFlow<List<ProviderUsage>?> = combine(sheetCache.providerUpdates, usageLocation) { usage, location ->
-        if (location == jp.miyavi.android.sumahoclaw.core.settings.UsageLocation.SIDE_PANEL) usage else emptyList()
-    }.stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, null)
+    /** サイドパネルの下の使用枠（セッションのシートと同じ控え。どちらにも出す。マスター指定 2026-12-11）。 */
+    val panelUsage: StateFlow<List<ProviderUsage>?> get() = sheetCache.providerUpdates
 
     @Volatile private var panelUsageLoadedAt = 0L
     private var panelUsageJob: kotlinx.coroutines.Job? = null
@@ -512,7 +506,6 @@ class ChatViewModel(
      */
     fun refreshPanelUsage() {
         if (state.value.connection !is ConnectionState.Connected) return
-        if (usageLocation.value != jp.miyavi.android.sumahoclaw.core.settings.UsageLocation.SIDE_PANEL) return
         if (panelUsageJob?.isActive == true) return
         val now = System.currentTimeMillis()
         if (sheetCache.providers != null && now - panelUsageLoadedAt < PANEL_USAGE_STALE_MS) return

@@ -374,10 +374,7 @@
     <string name="claude_login_failed_disconnected">途中で Gateway との接続が切れました。もう一度やり直してください。</string>
     <string name="claude_login_failed">ログインを始められませんでした。</string>
     <string name="settings_provider_usage">プロバイダの使用枠を表示</string>
-    <string name="settings_provider_usage_details">使用枠を出す場所と、出すプロバイダを選びます。オフにしたプロバイダは使用量を取りに行きません。</string>
-    <string name="settings_usage_location">表示する場所</string>
-    <string name="settings_usage_location_panel">サイドパネル</string>
-    <string name="settings_usage_location_sheet">セッション内</string>
+    <string name="settings_provider_usage_details">サイドパネルとセッションのシートに使用枠を出すプロバイダを選びます。オフにしたプロバイダは使用量を取りに行きません。</string>
     <string name="settings_provider_usage_value">%1$d / %2$d 件を表示</string>
     <string name="settings_usage_source_gateway">Gateway の値</string>
     <string name="usage_command_claude" translatable="false">claude -p /usage</string>

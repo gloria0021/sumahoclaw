@@ -908,7 +908,7 @@
     <string name="settings_notify_replies">Reply completed</string>
     <string name="settings_notify_test">Send test notification</string>
     <string name="settings_provider_usage">Show provider usage limits</string>
-    <string name="settings_provider_usage_details">Choose where usage limits appear and which providers to show. Providers you turn off are not queried for usage.</string>
+    <string name="settings_provider_usage_details">Choose which providers show their usage limits in the side panel and session sheet. Providers you turn off won\'t be queried for usage.</string>
     <string name="settings_provider_usage_value">Showing %1$d of %2$d</string>
     <string name="settings_push_failed_forbidden">The sender refused. Tap to register again</string>
     <string name="settings_push_failed_gateway">The sender isn\'t connected to the Gateway</string>
@@ -949,9 +949,6 @@
     <string name="settings_uptime_days">%1$dd %2$dh %3$dm</string>
     <string name="settings_uptime_hours">%1$dh %2$dm</string>
     <string name="settings_uptime_minutes">%1$dm</string>
-    <string name="settings_usage_location">Where to show</string>
-    <string name="settings_usage_location_panel">Side panel</string>
-    <string name="settings_usage_location_sheet">In session</string>
     <string name="settings_usage_source_gateway">Value from Gateway</string>
     <string name="settings_version">Version %1$s</string>
     <string name="settings_virtual_office">Virtual office (experimental)</string>

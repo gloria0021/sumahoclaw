@@ -115,7 +115,6 @@ Connected ─gateway.restart.request→ Restarting → Reconnecting → Connecte
 | `sessionKey` | String | |
 | `text` / `attachments` | | |
 | `state` | `queued` → `sending` → `sent` / `failed` | `failed` は再試行の操作を出す |
-| `origin` | `composer` / `notificationReply` | 通知からの返信は通知に結果を返す（FR-104） |
 
 ### ReadingPosition [Room]
 

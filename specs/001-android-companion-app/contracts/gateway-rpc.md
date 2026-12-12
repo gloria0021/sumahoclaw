@@ -41,7 +41,7 @@
 | US1 検索 | `sessions.search` | read（Gateway の資料で未確認） | セッション内の検索（`sessionKeys`）と会話の検索（`scope`。サブエージェント・cron・システム・ドックは除く）。最大 25 件 |
 | | `chat.message.get` | read | 1 件の全文（省略された長い応答） |
 | | `sessions.messages.subscribe` / `unsubscribe` | read | 開いている会話のイベント（`includeApprovals: true`） |
-| | `chat.send` | write | 送信（冪等キー付き。添付は `policy.attachments` の上限内） |
+| | `chat.send` | write | 送信（冪等キー付き。添付は `policy.attachments` の上限内。返信は本文の先頭に引用を付け、返信先の専用フィールドは送らない） |
 | | `chat.abort` | write | 停止（`sessionId` ＋ `runId`） |
 | US1 承認 | `approval.get` / `approval.resolve`、`exec.approval.*`、`plugin.approval.*` | approvals | 承認・拒否 |
 | US3 新規セッション | `sessions.create` | dynamic | `agentId`・`cwd`・最初のメッセージ |
@@ -49,12 +49,12 @@
 | | `fs.listDir` | dynamic | フォルダを辿る（返ったパスをそのまま渡す） |
 | US3 並行開発 | `sessions.create` | dynamic | `parentSessionKey`・`cwd`・`worktree: true`・`worktreeName`（空なら Gateway が決め、重なれば番号を付ける）・`worktreeBaseRef`・`fork`。`label` は送らない（同じ名前を断られるため） |
 | | `worktrees.branches` | write | 元にするブランチの候補（`repoRoot` に作業フォルダ。`headBranch` を初期値に。ワークスペースの外は admin が要る） |
-| US4 モデル | `models.list` | read | モデルとエフォートの選択肢 |
+| US4 モデル | `models.list` | read | モデルとエフォートの選択肢。表示順はアプリ側で決める（FR-040a） |
 | | `sessions.patch` | dynamic | `model` / `thinkingLevel` |
 | | `sessions.patch` | dynamic | `permissionMode`（権限） |
 | US4 使用量 | `models.authStatus` / `usage.status` | read | プロバイダの使用枠（`models.authStatus` を優先） |
 | | `sessions.usage` | read | セッションの使用量とコンテキストの内訳（`contextWeight`） |
-| | `terminal.open` / `terminal.input` / `terminal.data` / `terminal.close` | admin | Claude Code・Antigravity の使用枠（使い捨てのシェルで `claude -p /usage`・`agy -p /usage`。シートを開いたときだけ、5 分は取り直さない） |
+| | `terminal.open` / `terminal.input` / `terminal.data` / `terminal.close` | admin | Claude Code・Antigravity の使用枠（使い捨てのシェルで `claude -p /usage`・`agy -p /usage`。パネルとシートで共有。更新条件は FR-044d） |
 | 設定 | `system.info` | read（Gateway の資料で未確認） | Gateway の稼働時間（`uptimeMs`。設定を開いたときに 1 回。メソッドが無い Gateway では出さない） |
 | | `terminal.open` / `terminal.input` / `terminal.data` / `terminal.close` | admin | 「Claude にログイン」（`claude auth login` だけを動かす PTY。既定のエージェントで開く。spec 010 FR-016） |
 | US5 ファイル | `sessions.files.list` / `get` / `set` | read / write | 作業フォルダ（`set` は `expectedHash` で衝突検出） |

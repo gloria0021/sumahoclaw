@@ -6,7 +6,7 @@
 
 ## Summary
 
-サイドパネルのエージェントの名前の横に編集のアイコンを置き、会話のアバターからも開ける「エージェントの設定」の画面を作る。
+サイドパネルのエージェントの名前の横に編集のアイコンを置き、会話の右上のピルのメニューからも開ける「エージェントの設定」の画面を作る。
 下部のピル型のタブで 概要 / ファイル / スキル を切り替える。ファイルは Gateway の `agents.files.*`（ハッシュと
 `expectedMissing` で衝突を検出）で読み書きし、002 の「開いたファイル」の状態の移り変わりを `OpenedFileController` に切り出して
 使い回す。スキルは `skills.status` で一覧と足りない要件を、`skills.files.get` で SKILL.md を読み、`skills.update` で有効・無効を
@@ -91,7 +91,7 @@ app/src/main/kotlin/jp/miyavi/android/sumahoclaw/
 │   ├── AgentFileViewModel.kt        # 1 ファイル（OpenedFileController を持つ）
 │   └── AgentFileScreen.kt           # 002 の FilePage・FileControls・衝突のダイアログで描く
 ├── feature/chat/sidebar/SidebarContent.kt   # 名前の横の編集のアイコン、onOpenAgentSettings
-├── feature/chat/message/Messages.kt          # アバターを押せるように
+├── feature/chat/SessionActions.kt           # 会話のメニューから設定を開く
 ├── feature/chat/ChatScreen.kt                # 上の 2 つをナビゲーションにつなぐ
 └── navigation/AppNavigation.kt               # AgentSettingsRoute(agentId)・AgentFileRoute(agentId, name)
 

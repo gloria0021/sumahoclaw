@@ -90,7 +90,7 @@ app/src/main/kotlin/jp/miyavi/android/sumahoclaw/
 │   ├── data/                        # Repository（Agents / Sessions / Chat / Models / Usage / Files / Cron / Terminal）
 │   ├── database/                    # Room（キャッシュ・下書き・送信待ち・位置）
 │   ├── settings/                    # DataStore（テーマ・通知・選択）
-│   └── notifications/               # 常駐サービス、通知チャンネル、会話の通知、通知からの返信
+│   └── notifications/               # 常駐サービス、通知チャンネル、会話の通知、承認待ちの通知からの決定
 └── feature/
     ├── connect/                     # US1 接続・承認待ち
     ├── chat/                        # US1・US3・US4 サイドバー・会話・入力ピル・モデル・使用量
@@ -116,7 +116,7 @@ Gerbil の `core/designsystem` を出発点にする。
 
 1. **土台**: Gradle・テーマ（Gerbil から移植）・Glass・Motion・Spacing・Hugeicons・偽の Gateway のテスト基盤
 2. **US1 接続と会話**: GatewayClient（接続・署名・承認待ち・再接続・tick の監視）→ エージェントのタブ ＋ セッション一覧 → 会話（履歴・送信・逐次表示・停止・承認・ツールの行・Markdown）→ 下書きと位置の保存 → 音声入力
-3. **US2 通知**: 常駐サービス → 裏でのイベントの絞り込み → エージェントごとのチャンネル・MessagingStyle → 通知からの返信（送信待ちの列）→ 電池の計測
+3. **US2 通知**: 常駐サービス → 裏でのイベントの絞り込み → エージェントごとのチャンネル・MessagingStyle → 通知からの承認・拒否（spec 006）→ 電池の計測
 4. **US3** 新規セッションとフォルダ → **US4** モデル・エフォート・使用量
 5. **US5** ファイル → **US6** ターミナル
 6. **US7** 再起動 → **US8** 自動化 → **US9** テーマの設定画面

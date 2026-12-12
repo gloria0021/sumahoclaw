@@ -7,7 +7,7 @@
 | 場所 | 部品 | 内容 |
 |---|---|---|
 | サイドパネルの看板 | 名前の `Text` を `Row` に入れ、右に `IconButton`（`ic_huge_edit`、48dp、`agent_settings_open_cd`） | 押すと `AgentSettingsRoute(currentAgent.id)` を開き、パネルを閉じる。名前は 2 行まで省略記号（既存のまま）、アイコンは名前の 1 行目の高さにそろえる |
-| 会話の応答のアバター | `AgentAvatar` に `clickable(onClickLabel = agent_settings_open_cd)` | そのエージェントの設定を開く。生成中の波の表示は変えない |
+| 会話の右上のピル | `SessionActions.kt` の「エージェント設定」（`session_menu_agent_settings`） | 会話の相手の設定を開く。新しいチャットでも表示 |
 
 ## AgentSettingsRoute(agentId) — 新しい画面
 

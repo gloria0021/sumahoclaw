@@ -50,9 +50,10 @@ Enter your Gateway URL and token, then approve the connection. Tailscale is reco
 ### Session view
 
 - View session conversations and access features from the session menu.
-- Switch models and reasoning effort, and check usage, host memory, and disk space. Usage limits cover ChatGPT, Claude, and Antigravity.
+- Switch models and reasoning effort, and check usage, host memory, and disk space. Models are grouped by provider. Check usage limits for ChatGPT, Claude, and Antigravity in both the side panel and the session sheet.
 - Scroll back through older messages and search within a chat by keyword.
-- React to agent messages with ✅ or ⏳.
+- Reply to agent messages or react with ✅ or ⏳. Tap a quoted reply to jump back to the original message.
+- Preview PDF and HTML attachments up to 5 MB in chat. Tap a preview to read and zoom in full screen.
 - Messages from other chats and automations show the sender's face and name.
 - Check the working folder's Git history with a graph.
 

@@ -71,7 +71,7 @@
 ## R8. 入口
 
 - **Decision**: サイドパネルの看板のエージェントの名前を `Row` にし、右に `IconButton`（`ic_huge_edit`、48dp）を置く。
-  会話の応答の横のアバターに `clickable(onClickLabel = …)` を付ける。どちらも `AgentSettingsRoute(agentId)` を開く
+  会話の右上のピルのメニューに「エージェント設定」を置く（2026-12-11 改訂。以前は応答の横のアバター）。どちらも `AgentSettingsRoute(agentId)` を開く
 - **Rationale**: spec FR-001・002。アイコンは既にある `ic_huge_edit.xml` を使い、新しいアイコンは要らない
 - **Alternatives considered**: 看板の画像を押すと開く（押せることが分からない。マスターの判断どおり明示のアイコンにする）
 

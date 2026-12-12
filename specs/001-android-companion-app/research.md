@@ -48,7 +48,7 @@
 
 ## R5. 通知（常駐）
 
-- **Decision**: フォアグラウンドサービス（type は `connectedDevice`、公式アプリと同じ）で接続を保つ。常駐の通知は重要度 MIN のチャンネルに出す。会話の通知はエージェントごとの通知チャンネル（`NotificationChannelGroup` ＝ Gateway、チャンネル ＝ エージェント）と `MessagingStyle` で作り、`RemoteInput` で返信する。返信は Room の送信待ちの列に入れ、接続後に `chat.send`（冪等キー付き）で送る
+- **Decision**: 常時接続と通知の現行仕様は spec 006 に従う。通知からは承認・拒否ができる。通知からの返信は行わない（2026-11-24 改訂。以前は `RemoteInput` と送信待ちの列を使う案）
 - **Rationale**: 公式アプリの `ConversationNotifications.kt` と同じ考え方。エージェントごとのチャンネルにすると、オン・オフと通知音を Android の設定で個別に変えられる（FR-102）
 - **Play ストアでの申告**: 後回し（マスターの判断、2026-11-22）。まず手元での安定運用を優先する。申告するときに type を見直す（`connectedDevice` は「外部機器との接続」が本来の用途。チャットの窓口だけの本アプリでは、`remoteMessaging` や `specialUse` も比べる）
 - **Alternatives considered**: FCM ＋ 自前の中継、UnifiedPush（いずれも 2026-11-22 に却下。経緯は spec の Assumptions）

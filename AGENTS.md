@@ -56,6 +56,7 @@
 - 色は必ず `MaterialTheme.colorScheme.*` から取る。`Color(0xFF...)` や `Color.Red` の直書きは禁止（テーマ定義ファイルを除く）
 - ベーステーマは 固定色（OpenClaw・Monochrome）/ Dynamic Color / カスタム色（MaterialKolor で生成。RGB のスライダーとカラーコード）から選べ、外観（システム / ライト / ダーク）とは独立。固定色と配色生成は `core/designsystem/Theme.kt` に集める
 - ダークテーマの背景は `surface`。純黒（#000000）は使わない
+- Dynamic Color は端末の「色のコントラスト」（標準・中・高）に従う。背景に重ねる色味は明るさを標準の値に固定し（`standardTint`）、段階を上げても背景が吹き出しへ近づかないようにする。コントラストの強化は文字・吹き出し・部品の側に任せる（マスター指摘 2026-12-12）
 - 意味のない色分けはしない。グラデーションと影で色を付けるのはガラス風の面（2.10）だけ（画面ごとの例外は `docs/design/screens.md`）
 
 | 用途 | トークン |

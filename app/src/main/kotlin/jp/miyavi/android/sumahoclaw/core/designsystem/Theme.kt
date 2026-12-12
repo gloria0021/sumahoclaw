@@ -163,7 +163,7 @@ fun SumahoClawTheme(
     val tinted = remember(base, dark, settings.theme) {
         if (settings.theme == AppTheme.MODERN) softModernScheme(base, dark)
         // カスタムは種色のくすみ（ニュアンス）を primary にも残す（マスター指定 2026-11-24）
-        else tintedScheme(base, dark, keepChroma = settings.theme == AppTheme.CUSTOM)
+        else tintedScheme(base, dark, keepChroma = settings.theme == AppTheme.CUSTOM, followsSystemContrast = settings.theme == AppTheme.DYNAMIC)
     }
     // OpenClaw: 面は Suna と同じ塗り方（赤みの落ち着いたオフホワイト）、赤はアクセントと利用者のメッセージの面だけ
     val red = if (settings.theme == AppTheme.OPENCLAW) {
@@ -227,18 +227,40 @@ private fun baseScheme(theme: AppTheme, customSeedArgb: Int?, dark: Boolean): Co
 /**
  * 背景を primaryContainer へ少し寄せ、リンクの色を背景に対して十分なコントラストにする（Gerbil と同じ処理）。
  */
-internal fun tintedScheme(base: ColorScheme, dark: Boolean, keepChroma: Boolean = false): ColorScheme {
+internal fun tintedScheme(
+    base: ColorScheme,
+    dark: Boolean,
+    keepChroma: Boolean = false,
+    /** 端末の「色のコントラスト」に従う配色（Dynamic Color）。寄せる色の明るさを標準の値に固定する。 */
+    followsSystemContrast: Boolean = false,
+): ColorScheme {
     val weight = if (dark) TINT_WEIGHT_DARK else TINT_WEIGHT_LIGHT
-    val background = lerp(base.surface, base.primaryContainer, weight)
+    val tint = if (followsSystemContrast) standardTint(base.primaryContainer, dark) else base.primaryContainer
+    val background = lerp(base.surface, tint, weight)
     return base.copy(
         surface = background,
         background = background,
-        surfaceContainerLow = lerp(base.surfaceContainerLow, base.primaryContainer, weight * 0.75f),
-        surfaceContainer = lerp(base.surfaceContainer, base.primaryContainer, weight * 0.75f),
-        surfaceContainerHigh = lerp(base.surfaceContainerHigh, base.primaryContainer, weight * 0.6f),
+        surfaceContainerLow = lerp(base.surfaceContainerLow, tint, weight * 0.75f),
+        surfaceContainer = lerp(base.surfaceContainer, tint, weight * 0.75f),
+        surfaceContainerHigh = lerp(base.surfaceContainerHigh, tint, weight * 0.6f),
         primary = vividLinkColor(base.primary, background, dark, keepChroma),
     )
 }
+
+/**
+ * 面に重ねる色味。primaryContainer の色相と彩度のまま、明るさ（Tone）だけ標準のコントラストの値に固定する。
+ * 端末の「色のコントラスト」を中・高にすると Dynamic Color の primaryContainer は濃くなり（高では Tone 40 前後）、
+ * それへ寄せていた背景まで暗くなって応答の吹き出しと見分けにくかった（マスター指摘 2026-12-12）。
+ * 背景の明るさは段階によらず保ち、コントラストの強化は文字・吹き出し・部品の側に任せる。
+ */
+internal fun standardTint(primaryContainer: Color, dark: Boolean): Color {
+    val hct = Hct.fromInt(primaryContainer.toArgb())
+    return Color(Hct.from(hct.hue, hct.chroma, if (dark) STANDARD_CONTAINER_TONE_DARK else STANDARD_CONTAINER_TONE_LIGHT).toInt())
+}
+
+/** 標準のコントラストでの primaryContainer の明るさ（Material の配色でライト 90、ダーク 30）。 */
+private const val STANDARD_CONTAINER_TONE_LIGHT = 90.0
+private const val STANDARD_CONTAINER_TONE_DARK = 30.0
 
 /**
  * OpenClaw の赤を重ねる。面（背景・コンテナ・タイトルバーの色）は Suna の塗り方のまま、

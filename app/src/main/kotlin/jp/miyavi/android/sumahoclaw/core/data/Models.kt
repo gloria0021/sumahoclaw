@@ -127,7 +127,15 @@ data class ProviderUsage(
     val plan: String? = null,
     /** この使用量に当たるプロバイダの id（CLI の別名を含む。例: claude-cli と anthropic）。 */
     val ids: List<String> = emptyList(),
-)
+    /** 読んだ時刻（エポックミリ秒）。0 は不明（前の版で覚えた値）で、古い値として扱う。 */
+    val fetchedAt: Long = 0L,
+) {
+    /** 前回の値として信用できないほど古いか（[USAGE_STALE_MS] 以上前。薄く出す。マスター指定 2026-12-12）。 */
+    fun isStale(now: Long): Boolean = now - fetchedAt >= USAGE_STALE_MS
+}
+
+/** 使用枠の値を古いとみなすまでの時間（2時間。マスター指定 2026-12-12）。 */
+const val USAGE_STALE_MS = 2 * 60 * 60_000L
 /** [group] は 1 つのプロバイダの中の枠の組（Antigravity の「Gemini」「Claude・GPT」など）。無ければ null。 */
 @kotlinx.serialization.Serializable
 data class UsageWindow(val label: String, val usedFraction: Float, val resetAt: Long?, val group: String? = null)

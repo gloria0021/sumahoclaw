@@ -38,7 +38,7 @@ class ClaudeCliUsageRepository(
         } catch (_: Exception) {
             CliUsageResult.Failed
         }
-        // 失敗時も連続で CLI を起動せず、期限切れの使用枠は表示しない。
+        // 失敗時も連続で CLI を起動しない（失敗の間は画面が前回の値を出し続ける）。
         // 無いと分かったときは覚えない（設定がオフになるので起動は続かない。入れてから手でオンに戻したらすぐ試す）
         if (result != CliUsageResult.Missing) cache[key] = elapsedMillis() to result
         result
@@ -108,7 +108,7 @@ internal fun parseClaudeUsage(text: String, now: Long): ProviderUsage? = runCatc
         val resetAt = claudeUsageReset(match.groupValues[2], now) ?: return null
         UsageWindow(label, used / 100f, resetAt)
     }
-    ProviderUsage("Claude", windows, ids = listOf("claude-cli", "anthropic"))
+    ProviderUsage("Claude", windows, ids = listOf("claude-cli", "anthropic"), fetchedAt = now)
 }.getOrNull()
 
 private fun claudeUsageReset(text: String, now: Long): Long? {
@@ -130,9 +130,10 @@ private fun claudeUsageReset(text: String, now: Long): Long? {
     return if (reset >= now - 60_000) reset else at(date.plusDays(1))
 }
 
+// 「% used」と「resets」の間に経過（「1h 8m of 5h」「day 6 of 7」）が入る版もある（Claude Code 2.1.339〜。入らない版も読む）
 private val CLAUDE_USAGE_WINDOWS = listOf(
-    "5h" to Regex("^Current session: (\\d{1,3})% used · resets (.+)$", RegexOption.MULTILINE),
-    "Week" to Regex("^Current week \\(all models\\): (\\d{1,3})% used · resets (.+)$", RegexOption.MULTILINE),
+    "5h" to Regex("^Current session: (\\d{1,3})% used(?: · [^·\\n]*)* · resets (.+)$", RegexOption.MULTILINE),
+    "Week" to Regex("^Current week \\(all models\\): (\\d{1,3})% used(?: · [^·\\n]*)* · resets (.+)$", RegexOption.MULTILINE),
 )
 private val CLAUDE_USAGE_RESET = Regex("^(?:([A-Z][a-z]{2}) (\\d{1,2}), )?(\\d{1,2})(?::(\\d{2}))?(am|pm) \\(([^)]+)\\)$")
 private val CLAUDE_USAGE_MONTHS = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")

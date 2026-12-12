@@ -611,21 +611,24 @@ class ChatViewModel(
      * Gateway の分（`models.authStatus` / `usage.status`）を先に出し、Claude Code CLI の分はホストの CLI から取れ次第加える。
      * Claude Code CLI は Gateway の値を使わない（取れなければ行を出さない）。
      * Antigravity（agy）もホストの CLI から取る（今のエージェントのシェルで。ホストに無ければ行を出さない。マスター指定 2026-12-01）。
+     * 取れなかった分（Gateway が答えない、CLI が測り損ねた）は前回の値をそのまま残す（古ければ画面で薄く出す。
+     * マスター指定 2026-12-12）。ホストにコマンドが無いと分かったときと、設定で消したときだけ行を消す。
      */
     suspend fun loadProviderUsage(): List<ProviderUsage> = withContext(Dispatchers.Default) {
         // 設定で消したプロバイダは出さず、CLI も起動しない（マスター指定 2026-12-01）
         val hidden = settings.hiddenUsageProviders.first()
         // すべて消していれば Gateway にも問い合わせない（節ごと出さない。CJ レビュー 2026-12-05）
         if (hidden.containsAll(UsageProvider.entries)) return@withContext emptyList<ProviderUsage>().also { sheetCache.providers = it }
-        val gatewayUsage = gatewayProviderUsage().filterNot { it.usageProvider() in hidden }
+        val previous = sheetCache.providers.orEmpty().filterNot { it.usageProvider() in hidden }
+        val loaded = gatewayProviderUsage()?.let { fresh -> System.currentTimeMillis().let { now -> fresh.map { it.copy(fetchedAt = now) } } }
+        val gatewayUsage = (loaded ?: previous.filterNot { it.isCliUsage() }).filterNot { it.usageProvider() in hidden }
         val current = state.value
         val draftModel = _composer.value.sessionOptions[SessionSetting.MODEL]
-        val cliAgent = claudeCliAgent(current, draftModel, gatewayUsage).takeUnless { UsageProvider.CLAUDE in hidden }
+        val cliAgent = claudeCliAgent(current, draftModel, loaded ?: previous).takeUnless { UsageProvider.CLAUDE in hidden }
         val agyAgent = current.selectedAgentId.takeUnless { UsageProvider.ANTIGRAVITY in hidden }
         val others = gatewayUsage.filterNot { "claude-cli" in it.ids }
         if (cliAgent == null && agyAgent == null) return@withContext sortedForCurrent(others).also { sheetCache.providers = it }
         // CLI を待つあいだも、ほかのプロバイダを先に出す（前回の CLI の行があれば残して、高さを変えない）
-        val previous = sheetCache.providers.orEmpty()
         val previousClaude = previous.firstOrNull { "claude-cli" in it.ids }.takeIf { cliAgent != null }
         val previousAgy = previous.firstOrNull { it.ids == ANTIGRAVITY_PROVIDER_IDS }.takeIf { agyAgent != null }
         sheetCache.providers = sortedForCurrent(others + listOfNotNull(previousClaude, previousAgy))
@@ -637,7 +640,8 @@ class ChatViewModel(
             // コマンドがホストに無いと分かったら、設定をオフにして次から取りに行かない（測り損ねではオフにしない。
             // 手でオンに戻せるが、また無ければオフに戻る。マスター指定 2026-12-01）
             results.filter { it.second == CliUsageResult.Missing }.forEach { (provider, _) -> settings.setUsageProviderShown(provider, false) }
-            sortedForCurrent(others + results.mapNotNull { it.second?.usage })
+            // 測り損ねたら前回の値を残す（マスター指定 2026-12-12）
+            sortedForCurrent(others + listOfNotNull(keptUsage(results[0].second, previousClaude), keptUsage(results[1].second, previousAgy)))
         }.also { sheetCache.providers = it }
     }
 
@@ -662,22 +666,22 @@ class ChatViewModel(
         return current.selectedAgentId.takeIf { gatewayUsage.any { "claude-cli" in it.ids } }
     }
 
-    // 解析はメインスレッドの外で（シートを開く動きと重ねない）
-    private suspend fun gatewayProviderUsage(): List<ProviderUsage> {
+    // 解析はメインスレッドの外で（シートを開く動きと重ねない）。null は取れなかった（前回の値を残す）
+    private suspend fun gatewayProviderUsage(): List<ProviderUsage>? {
         val usage = try {
             when {
                 gateway.supports("models.authStatus") -> Parse.authStatusUsage(
-                    gateway.request("models.authStatus", timeoutMs = 10_000).asObject() ?: return emptyList(),
+                    gateway.request("models.authStatus", timeoutMs = 10_000).asObject() ?: return null,
                 )
                 gateway.supports("usage.status") -> loadUsageStatus()
                 else -> emptyList()
             }
         } catch (_: TimeoutCancellationException) {
-            emptyList()
+            null
         } catch (_: GatewayNotConnectedException) {
-            emptyList()
+            null
         } catch (_: GatewayRpcException) {
-            if (gateway.supports("usage.status")) runCatching { loadUsageStatus() }.getOrDefault(emptyList()) else emptyList()
+            if (gateway.supports("usage.status")) runCatching { loadUsageStatus() }.getOrNull() else null
         }
         return usage
     }
@@ -753,13 +757,13 @@ class ChatViewModel(
         }?.also { sheetCache.host = it }
     }
 
-    private suspend fun loadUsageStatus(): List<ProviderUsage> {
+    private suspend fun loadUsageStatus(): List<ProviderUsage>? {
         repeat(4) { attempt ->
             if (attempt > 0) delay(1_000)
-            val usage = gateway.request("usage.status", timeoutMs = 5_000).asObject() ?: return emptyList()
+            val usage = gateway.request("usage.status", timeoutMs = 5_000).asObject() ?: return null
             if (usage.bool("refreshing") != true || attempt == 3) return Parse.providerUsage(usage)
         }
-        return emptyList()
+        return null
     }
 
     fun selectSession(session: SessionSummary) {
@@ -1333,6 +1337,16 @@ internal fun ProviderUsage.usageProvider(): UsageProvider? = when {
 }
 
 /** サイドパネルを開いたときに使用枠を読み直すまでの間。 */
+/** ホストの CLI から取った使用枠（Claude Code CLI・Antigravity）か。Gateway の分と分けて前回の値を残す。 */
+internal fun ProviderUsage.isCliUsage(): Boolean = "claude-cli" in ids || ids == ANTIGRAVITY_PROVIDER_IDS
+
+/** CLI の結果から出す値: 取れたら新しい値、測り損ねたら前回の値、コマンドが無い・取りに行かなかったら出さない。 */
+internal fun keptUsage(result: CliUsageResult?, previous: ProviderUsage?): ProviderUsage? = when (result) {
+    is CliUsageResult.Loaded -> result.value
+    CliUsageResult.Failed -> previous
+    CliUsageResult.Missing, null -> null
+}
+
 internal const val PANEL_USAGE_STALE_MS = 5 * 60_000L
 
 private val usageJson = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }

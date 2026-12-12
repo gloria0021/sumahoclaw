@@ -46,7 +46,7 @@ class AntigravityUsageRepository(
             throw error
         } catch (_: Exception) {
             CliUsageResult.Failed
-        }
+        }.let { if (it is CliUsageResult.Loaded) CliUsageResult.Loaded(it.value.copy(fetchedAt = System.currentTimeMillis())) else it }
         // 無いと分かったときは覚えない（設定がオフになるので起動は続かない）
         if (result != CliUsageResult.Missing) cache[key] = elapsedMillis() to result
         result

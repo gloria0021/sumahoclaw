@@ -363,6 +363,7 @@
     <string name="chat_unarchive">Desarquivar</string>
     <string name="chat_usage_provider">Limites do provedor</string>
     <string name="chat_usage_reset">Redefine em %1$s</string>
+    <string name="chat_usage_stale">(Valor de mais de 2 horas atrás)</string>
     <string name="chat_usage_unavailable">Sem dados</string>
     <string name="chat_usage_unknown">—</string>
     <string name="chat_usage_window">%1$s · %2$s usados</string>

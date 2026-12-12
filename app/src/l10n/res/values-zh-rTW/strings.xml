@@ -359,6 +359,7 @@
     <string name="chat_unarchive">取消封存</string>
     <string name="chat_usage_provider">供應商用量額度</string>
     <string name="chat_usage_reset">%1$s 重設</string>
+    <string name="chat_usage_stale">（2 小時前以上的數值）</string>
     <string name="chat_usage_unavailable">沒有資料</string>
     <string name="chat_usage_unknown">—</string>
     <string name="chat_usage_window">%1$s · 已使用 %2$s</string>

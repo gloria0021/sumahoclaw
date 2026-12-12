@@ -363,6 +363,7 @@
     <string name="chat_unarchive">Désarchiver</string>
     <string name="chat_usage_provider">Quotas du fournisseur</string>
     <string name="chat_usage_reset">Réinitialisation %1$s</string>
+    <string name="chat_usage_stale">(Valeur datant de plus de 2 h)</string>
     <string name="chat_usage_unavailable">Aucune donnée</string>
     <string name="chat_usage_unknown">—</string>
     <string name="chat_usage_window">%1$s · %2$s utilisés</string>

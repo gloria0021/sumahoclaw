@@ -359,6 +359,7 @@
     <string name="chat_unarchive">보관 해제</string>
     <string name="chat_usage_provider">프로바이더 사용 한도</string>
     <string name="chat_usage_reset">%1$s에 초기화</string>
+    <string name="chat_usage_stale">(2시간 넘게 지난 값)</string>
     <string name="chat_usage_unavailable">데이터 없음</string>
     <string name="chat_usage_unknown">—</string>
     <string name="chat_usage_window">%1$s · %2$s 사용</string>

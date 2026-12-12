@@ -57,6 +57,35 @@ class ClaudeCliUsageTest {
         assertEquals(time("2026-11-30T02:00:00+09:00[Asia/Tokyo]"), usage.windows[1].resetAt)
     }
 
+    // Claude Code 2.1.339 から、% と resets の間に経過が入る（読めずに Claude の行が消えていた。マスター指摘 2026-12-12）
+    @Test fun readsElapsedProgressBetweenPercentAndReset() {
+        val text = """
+            You are currently using your subscription to power your Claude Code usage
+
+            Current session: 3% used · 1h 8m of 5h · resets Nov 26, 6pm (Asia/Tokyo)
+            Current week (all models): 59% used · day 6 of 7 · resets Nov 30, 2am (Asia/Tokyo)
+            Current week (Fable): 0% used · resets Nov 30, 2am (Asia/Tokyo)
+        """.trimIndent()
+        val usage = parseClaudeUsage(text, now)!!
+        assertEquals(0.03f, usage.windows[0].usedFraction, 0.001f)
+        assertEquals(0.59f, usage.windows[1].usedFraction, 0.001f)
+        assertEquals(time("2026-11-26T18:00:00+09:00[Asia/Tokyo]"), usage.windows[0].resetAt)
+        assertEquals(time("2026-11-30T02:00:00+09:00[Asia/Tokyo]"), usage.windows[1].resetAt)
+        assertEquals(now, usage.fetchedAt)
+    }
+
+    @Test fun failedCliKeepsPreviousValueButMissingDropsIt() {
+        val previous = parseClaudeUsage(output, now - USAGE_STALE_MS)!!
+        val fresh = parseClaudeUsage(output, now)!!
+        assertEquals(previous, jp.miyavi.android.sumahoclaw.feature.chat.keptUsage(CliUsageResult.Failed, previous))
+        assertEquals(fresh, jp.miyavi.android.sumahoclaw.feature.chat.keptUsage(CliUsageResult.Loaded(fresh), previous))
+        assertNull(jp.miyavi.android.sumahoclaw.feature.chat.keptUsage(CliUsageResult.Missing, previous))
+        assertNull(jp.miyavi.android.sumahoclaw.feature.chat.keptUsage(null, previous))
+        assertTrue(previous.isStale(now))
+        assertFalse(fresh.isStale(now + USAGE_STALE_MS - 1))
+        assertTrue(ProviderUsage("Old", emptyList()).isStale(now))
+    }
+
     @Test fun handlesMidnightAndYearRollover() {
         val text = output.replace("Nov 26, 6pm", "12am").replace("Nov 30, 2am", "Jan 2, 9:05am")
         val usage = parseClaudeUsage(text, time("2026-12-31T16:00:00+09:00[Asia/Tokyo]"))!!

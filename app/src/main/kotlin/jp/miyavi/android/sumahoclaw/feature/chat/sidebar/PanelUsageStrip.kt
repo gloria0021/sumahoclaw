@@ -44,6 +44,10 @@ import jp.miyavi.android.sumahoclaw.core.designsystem.Spacing
 import jp.miyavi.android.sumahoclaw.feature.chat.composer.ContextLevel
 import jp.miyavi.android.sumahoclaw.feature.chat.composer.contextLevel
 import jp.miyavi.android.sumahoclaw.feature.chat.composer.pairWindows
+import jp.miyavi.android.sumahoclaw.feature.chat.composer.rememberUsageClock
+import jp.miyavi.android.sumahoclaw.feature.chat.composer.staleUsageAlpha
+import androidx.compose.runtime.key
+import androidx.compose.ui.graphics.graphicsLayer
 import jp.miyavi.android.sumahoclaw.feature.chat.composer.windowLabel
 import java.text.NumberFormat
 
@@ -65,10 +69,15 @@ internal fun PanelUsageStrip(providers: List<ProviderUsage>, modifier: Modifier 
     val integer = remember { NumberFormat.getIntegerInstance() }
     // 1 行に 2 つのプロバイダを並べる（マスター指定 2026-12-11）。奇数なら最後の行の右は空けて、幅をそろえる
     val shown = remember(providers) { providers.map { it to stripWindows(it.windows) }.filter { it.second.isNotEmpty() } }
+    val clock = rememberUsageClock(providers)
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         shown.chunked(STRIP_PROVIDERS_PER_ROW).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.l)) {
-                row.forEach { (provider, windows) -> UsageLine(provider, windows, percent, integer, Modifier.weight(1f)) }
+                row.forEach { (provider, windows) ->
+                    key(provider.name, provider.ids) {
+                        UsageLine(provider, windows, provider.isStale(clock), percent, integer, Modifier.weight(1f))
+                    }
+                }
                 repeat(STRIP_PROVIDERS_PER_ROW - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
@@ -83,15 +92,20 @@ internal fun stripWindows(windows: List<UsageWindow>): List<UsageWindow> {
 }
 
 @Composable
-private fun UsageLine(provider: ProviderUsage, windows: List<UsageWindow>, percent: NumberFormat, integer: NumberFormat, modifier: Modifier = Modifier) {
+private fun UsageLine(provider: ProviderUsage, windows: List<UsageWindow>, stale: Boolean, percent: NumberFormat, integer: NumberFormat, modifier: Modifier = Modifier) {
     val brand = remember(provider) { providerBrand(provider.ids, provider.name) }
     val name = if (brand == ProviderBrand.OPENAI) "ChatGPT" else provider.name
     val labels = windows.map { windowLabel(it.label) }
-    // 読み上げ: 「ChatGPT」に続けて枠ごとに「5時間 · 42% 使用済み」
+    // 読み上げ: 「ChatGPT」に続けて枠ごとに「5時間 · 42% 使用済み」。古い値はそのことも伝える
     val parts = windows.indices.map { stringResource(R.string.chat_usage_window, labels[it], percent.format(windows[it].usedFraction)) }
-    val description = remember(name, parts) { (listOf(name) + parts).joinToString(" ") }
+    val staleNote = if (stale) stringResource(R.string.chat_usage_stale) else null
+    val description = remember(name, parts, staleNote) { (listOf(name) + parts + listOfNotNull(staleNote)).joinToString(" ") }
+    // 2 時間以上前の値（取れなかったときに残した前回の値）は薄く出す（マスター指定 2026-12-12）
+    val alpha = staleUsageAlpha(stale)
     Row(
-        modifier.clearAndSetSemantics { contentDescription = description },
+        modifier
+            .graphicsLayer { this.alpha = alpha.value }
+            .clearAndSetSemantics { contentDescription = description },
         horizontalArrangement = Arrangement.spacedBy(Spacing.s),
         verticalAlignment = Alignment.CenterVertically,
     ) {

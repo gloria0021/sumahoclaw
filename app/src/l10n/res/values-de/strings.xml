@@ -361,6 +361,7 @@
     <string name="chat_unarchive">Archivierung aufheben</string>
     <string name="chat_usage_provider">Anbieter-Limits</string>
     <string name="chat_usage_reset">Zurücksetzung %1$s</string>
+    <string name="chat_usage_stale">(Wert von vor über 2 Stunden)</string>
     <string name="chat_usage_unavailable">Keine Daten verfügbar</string>
     <string name="chat_usage_unknown">—</string>
     <string name="chat_usage_window">%1$s · %2$s verbraucht</string>

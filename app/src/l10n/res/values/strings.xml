@@ -361,6 +361,7 @@
     <string name="chat_unarchive">Unarchive</string>
     <string name="chat_usage_provider">Provider limits</string>
     <string name="chat_usage_reset">Resets %1$s</string>
+    <string name="chat_usage_stale">(Value from over 2 hours ago)</string>
     <string name="chat_usage_unavailable">No data available</string>
     <string name="chat_usage_unknown">—</string>
     <string name="chat_usage_window">%1$s · %2$s used</string>

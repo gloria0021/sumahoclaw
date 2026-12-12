@@ -117,6 +117,11 @@ import jp.miyavi.android.sumahoclaw.core.data.Agent
 import jp.miyavi.android.sumahoclaw.core.data.ModelCatalog
 import jp.miyavi.android.sumahoclaw.core.data.ProviderUsage
 import jp.miyavi.android.sumahoclaw.core.data.UsageWindow
+import jp.miyavi.android.sumahoclaw.core.data.USAGE_STALE_MS
+import jp.miyavi.android.sumahoclaw.core.designsystem.DisabledAlpha
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.runtime.State
+import androidx.compose.runtime.key
 import jp.miyavi.android.sumahoclaw.core.data.SessionSetting
 import jp.miyavi.android.sumahoclaw.core.data.SessionSummary
 import jp.miyavi.android.sumahoclaw.core.designsystem.AppBottomSheet
@@ -359,6 +364,7 @@ private fun Usage(session: SessionSummary?, breakdown: ContextBreakdown?, provid
     val percent = remember(locale) { NumberFormat.getPercentInstance(locale) }
     // リセットまでの残りは、シートを開いた時点から数える
     val now = remember(providers) { System.currentTimeMillis() }
+    val clock = rememberUsageClock(providers)
 
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
         val fraction = session?.contextFraction
@@ -414,8 +420,11 @@ private fun Usage(session: SessionSummary?, breakdown: ContextBreakdown?, provid
         if (providers != null && providers.isEmpty() && !collapseEmptyProviders) MutedText(stringResource(R.string.chat_usage_unavailable))
         AnimatedVisibility(!providers.isNullOrEmpty(), enter = expandEnter(), exit = shrinkExit()) {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
-        providers?.forEach { provider ->
+        providers?.forEach { provider -> key(provider.name, provider.ids) {
             val brand = providerBrand(provider.ids, provider.name)
+            // 2 時間以上前の値（取れなかったときに残した前回の値）は薄く出す（マスター指定 2026-12-12）
+            val staleAlpha = staleUsageAlpha(provider.isStale(clock))
+            val fade = Modifier.graphicsLayer { alpha = staleAlpha.value }
             val name = when (brand) {
                 ProviderBrand.OPENAI -> "ChatGPT"
                 ProviderBrand.CLAUDE -> "Claude"
@@ -462,16 +471,19 @@ private fun Usage(session: SessionSummary?, breakdown: ContextBreakdown?, provid
             }
             if (brand != null) {
                 // アイコンは枠の行がいくつあっても、全体の上下の中央に（マスター指定 2026-12-01）
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
+                Row(fade, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
                     Icon(
                         painterResource(brand.icon()),
-                        contentDescription = listOfNotNull(name, provider.plan).joinToString(" "),
+                        contentDescription = listOfNotNull(
+                            name, provider.plan,
+                            stringResource(R.string.chat_usage_stale).takeIf { provider.isStale(clock) },
+                        ).joinToString(" "),
                         modifier = Modifier.size(Spacing.l + Spacing.xs),
                     )
                     meters(Modifier.weight(1f))
                 }
             } else {
-                Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
+                Column(fade, verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
                         Text(name, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
                         provider.plan?.let { plan ->
@@ -483,7 +495,7 @@ private fun Usage(session: SessionSummary?, breakdown: ContextBreakdown?, provid
                     meters(Modifier)
                 }
             }
-        }
+        } }
         }
         }
         // プロバイダの使用枠の下に（マスター指定 2026-11-26）
@@ -818,6 +830,30 @@ private fun windowWatermark(label: String): String? = when (windowKind(label)) {
     WindowKind.DAY -> stringResource(R.string.usage_watermark_day)
     null -> null
 }
+
+/**
+ * 使用枠が古くなったかを決める時刻。古くなる瞬間だけ進める（毎分は再構成しない）。表示したまま 2 時間を過ぎても薄くなる。
+ */
+@Composable
+internal fun rememberUsageClock(providers: List<ProviderUsage>?): Long {
+    val clock by produceState(System.currentTimeMillis(), providers) {
+        while (true) {
+            val now = System.currentTimeMillis()
+            value = now
+            val next = providers.orEmpty().map { it.fetchedAt + USAGE_STALE_MS }.filter { it > now }.minOrNull() ?: break
+            delay(next - now)
+        }
+    }
+    return clock
+}
+
+/**
+ * 前回の値として信用できないほど古い（2 時間以上前）使用枠の不透明度（無効と同じ 0.6。マスター指定 2026-12-12）。
+ * 色・不透明度なので弾ませず、描くときに読む。
+ */
+@Composable
+internal fun staleUsageAlpha(stale: Boolean): State<Float> =
+    animateFloatAsState(if (stale) DisabledAlpha else 1f, MaterialTheme.motionScheme.defaultEffectsSpec(), label = "usageStaleAlpha")
 
 /**
  * 組（[UsageWindow.group]）ごとに、5時間と週間が 1 つずつそろっていれば 1 本の帯の組にする。

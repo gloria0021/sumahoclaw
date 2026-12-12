@@ -359,6 +359,7 @@
     <string name="chat_unarchive">アーカイブを解除</string>
     <string name="chat_usage_provider">プロバイダの使用枠</string>
     <string name="chat_usage_reset">リセット %1$s</string>
+    <string name="chat_usage_stale">（2時間以上前の値）</string>
     <string name="chat_usage_unavailable">データなし</string>
     <string name="chat_usage_unknown">—</string>
     <string name="chat_usage_window">%1$s · %2$s 使用済み</string>

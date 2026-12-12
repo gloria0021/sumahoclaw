@@ -343,7 +343,7 @@ internal object Parse {
                 thinkingLevels = thinkingChoices(model),
                 thinkingDefault = model.string("thinkingDefault"),
             )
-        }.distinctBy(ModelChoice::reference)
+        }.distinctBy(ModelChoice::reference).let(::sortedModels)
         val policy = obj.obj("modelSelectionPolicy")
         return ModelCatalog(models, policy == null || policy.string("defaultModel") != null)
     }

@@ -62,4 +62,17 @@ class ReplyQuoteTest {
         assertNull(replyRefs(listOf(listOf(ui(user)), listOf(ui(answer))))[0])
         assertEquals("a1", replyRefs(listOf(listOf(ui(answer)), listOf(ui(user))))[1]?.sourceId)
     }
+
+    @Test fun consecutiveAnswersUseTheSameTextForSendingAndRestoring() {
+        val first = msg("a1", ChatMessage.Role.ASSISTANT, "確認します")
+        val last = msg("a2", ChatMessage.Role.ASSISTANT, "完了しました")
+        fun row(message: ChatMessage) = listOf(MessageUi(message, timeLabel = null, elapsedMs = null))
+        val rows = listOf(row(first), row(last))
+        val quoted = replyExcerpt(replyChains(rows).last().copyText!!)
+        val sent = withReply("了解", ReplyTarget(last.id, quoted), emptyList())
+        val ref = replyRefs(rows + listOf(row(msg("u", ChatMessage.Role.USER, sent)))).last()!!
+        assertEquals("a2", ref.sourceId)
+        assertEquals("確認します 完了しました", ref.excerpt)
+        assertEquals("了解", ref.body)
+    }
 }

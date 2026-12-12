@@ -118,6 +118,9 @@ class GatewayClient(
 
     private val _state = MutableStateFlow<ConnectionState>(ConnectionState.NotConfigured)
     val state: StateFlow<ConnectionState> = _state.asStateFlow()
+    // 接続状態とは別に保持し、同じ接続先の一時切断・復帰では画面のキャッシュを捨てない。
+    private val _configuredEndpoint = MutableStateFlow<String?>(null)
+    val configuredEndpoint = _configuredEndpoint.asStateFlow()
 
     private val _events = MutableSharedFlow<GatewayEvent>(extraBufferCapacity = 512, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     val events: SharedFlow<GatewayEvent> = _events.asSharedFlow()
@@ -148,7 +151,9 @@ class GatewayClient(
      */
     fun startPaused() {
         scope.launch {
-            _state.value = if (secrets.loadConnection() == null) ConnectionState.NotConfigured else ConnectionState.Paused
+            val connection = secrets.loadConnection()
+            _configuredEndpoint.value = connection?.url
+            _state.value = if (connection == null) ConnectionState.NotConfigured else ConnectionState.Paused
         }
     }
 
@@ -164,6 +169,7 @@ class GatewayClient(
                 deviceTokenScopes = if (keepDeviceToken) previous?.deviceTokenScopes.orEmpty() else emptyList(),
             ),
         )
+        _configuredEndpoint.value = url
         launchLoop()
     }
 
@@ -202,6 +208,7 @@ class GatewayClient(
         loopJob?.cancel()
         closeSocket()
         secrets.clearConnection()
+        _configuredEndpoint.value = null
         _state.value = ConnectionState.NotConfigured
     }
 
@@ -317,18 +324,21 @@ class GatewayClient(
         source: String,
         sessionKey: String,
         agentId: String?,
+        expectedEndpoint: String? = null,
         sink: (input: java.io.InputStream, total: Long) -> T,
-    ): T? = withAssistantMedia(source, sessionKey, agentId, accept = "*/*", sink)
+    ): T? = withAssistantMedia(source, sessionKey, agentId, "*/*", expectedEndpoint, sink)
 
     private suspend fun <T> withAssistantMedia(
         source: String,
         sessionKey: String,
         agentId: String?,
         accept: String,
+        expectedEndpoint: String? = null,
         sink: (java.io.InputStream, Long) -> T?,
     ): T? {
         if (!isGatewayMediaSource(source)) return null
         val connection = secrets.loadConnection() ?: return null
+        if (expectedEndpoint != null && connection.url != expectedEndpoint) return null
         val ws = connection.url.wsToHttpUrl() ?: return null
         val trimmed = source.trim()
         val route = GATEWAY_MEDIA_ROUTES.firstOrNull { trimmed.startsWith(it) }
@@ -465,6 +475,7 @@ class GatewayClient(
                 _state.value = ConnectionState.NotConfigured
                 return
             }
+            _configuredEndpoint.value = connection.url
             if (_state.value !is ConnectionState.AwaitingApproval) {
                 _state.value = when {
                     restartPending -> ConnectionState.Restarting

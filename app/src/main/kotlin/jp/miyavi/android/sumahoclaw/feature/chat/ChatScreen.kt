@@ -279,7 +279,9 @@ internal fun ChatScreen(
     val context = androidx.compose.ui.platform.LocalContext.current
     val hintPrefs = remember(context) { context.getSharedPreferences(HINT_PREFS, android.content.Context.MODE_PRIVATE) }
     var panelHintPending by remember { mutableStateOf(!hintPrefs.getBoolean(KEY_PANEL_HINT_SHOWN, false)) }
+    val endpoint by viewModel.endpoint.collectAsStateWithLifecycle()
     ChatContent(
+        endpoint = endpoint,
         panelHintPending = panelHintPending,
         onPanelHintDone = {
             panelHintPending = false
@@ -411,6 +413,7 @@ data class ChatActions(
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ChatContent(
+    endpoint: String?,
     state: ChatScreenState,
     composer: ComposerState,
     snackbar: SnackbarHostState,
@@ -481,9 +484,6 @@ fun ChatContent(
         uris.take(MAX_ATTACH_IMAGES).forEach(actions.addImage)
     }
     var openedImage by remember { mutableStateOf<jp.miyavi.android.sumahoclaw.feature.chat.message.ImageGallery?>(null) }
-    // 添付の PDF・HTML の全画面（マスター指定 2026-12-12）
-    var openedDocument by remember { mutableStateOf<jp.miyavi.android.sumahoclaw.feature.chat.message.DocumentRequest?>(null) }
-    val openDocument = remember { { request: jp.miyavi.android.sumahoclaw.feature.chat.message.DocumentRequest -> openedDocument = request } }
     // プレビュー中の引用・コピーしたテキスト（id。外したり送ったりして無くなったら閉じる）
     var openedText by rememberSaveable { mutableStateOf<String?>(null) }
     var openedVideo by rememberSaveable { mutableStateOf<String?>(null) }
@@ -551,8 +551,8 @@ fun ChatContent(
     // 会話の画像（添付の media://inbound/...、エージェントの MEDIA: のパス）は開いている会話の権限で取る
     val imageSessionKey = state.currentSessionKey
     val imageAgentId = state.currentSession?.agentId ?: state.selectedAgentId
-    val imageSource = remember(inboundImages, imageSessionKey, imageAgentId) {
-        if (inboundImages == null || imageSessionKey == null) null
+    val imageSource = remember(inboundImages, imageSessionKey, imageAgentId, endpoint) {
+        if (inboundImages == null || imageSessionKey == null || endpoint == null) null
         else object : InboundImageSource {
             override suspend fun load(source: String, messageScope: String) = inboundImages.load(source, imageSessionKey, imageAgentId, messageScope)
             override suspend fun bytes(source: String) = inboundImages.loadBytes(source, imageSessionKey, imageAgentId)
@@ -560,13 +560,16 @@ fun ChatContent(
             override suspend fun text(source: String, messageScope: String, maxBytes: Long) =
                 inboundImages.loadText(source, imageSessionKey, imageAgentId, messageScope, maxBytes)
             override suspend fun document(source: String, messageScope: String, maxBytes: Long) =
-                inboundImages.loadDocument(source, imageSessionKey, imageAgentId, messageScope, maxBytes)
+                inboundImages.loadDocument(source, imageSessionKey, imageAgentId, messageScope, maxBytes, endpoint)
             override suspend fun storageKey(source: String, messageId: String) =
-                listOf(inboundImages.endpoint().orEmpty(), imageSessionKey, messageId, source).joinToString("|")
+                listOf(endpoint, imageSessionKey, messageId, source).joinToString("|")
             override suspend fun saveFile(resolver: android.content.ContentResolver, file: jp.miyavi.android.sumahoclaw.core.data.MessagePart.File, onProgress: (Long, Long) -> Unit) =
-                inboundImages.saveFile(resolver, file, imageSessionKey, imageAgentId, onProgress)
+                inboundImages.saveFile(resolver, file, imageSessionKey, imageAgentId, endpoint, onProgress)
         }
     }
+    // 添付の PDF・HTML の全画面（マスター指定 2026-12-12）
+    var openedDocument by remember(imageSource) { mutableStateOf<jp.miyavi.android.sumahoclaw.feature.chat.message.DocumentRequest?>(null) }
+    val openDocument = remember(imageSource) { { request: jp.miyavi.android.sumahoclaw.feature.chat.message.DocumentRequest -> openedDocument = request } }
     CompositionLocalProvider(
         LocalInboundImages provides imageSource,
         jp.miyavi.android.sumahoclaw.feature.chat.message.LocalDocumentViewer provides openDocument,
@@ -1004,7 +1007,9 @@ fun ChatContent(
             }
         }
         ImageOverlay(gallery = openedImage, onDismiss = { openedImage = null })
-        jp.miyavi.android.sumahoclaw.feature.chat.message.DocumentOverlay(openedDocument, onDismiss = { openedDocument = null })
+        key(imageSource) {
+            jp.miyavi.android.sumahoclaw.feature.chat.message.DocumentOverlay(openedDocument, onDismiss = { openedDocument = null })
+        }
         composer.texts.firstOrNull { it.id == openedText }?.let { item ->
             val editorContext = androidx.compose.ui.platform.LocalContext.current
             TextAttachmentSheet(

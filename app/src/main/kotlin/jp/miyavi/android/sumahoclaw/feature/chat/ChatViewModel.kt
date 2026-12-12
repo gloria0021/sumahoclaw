@@ -47,6 +47,7 @@ import jp.miyavi.android.sumahoclaw.core.settings.UsageProvider
 import jp.miyavi.android.sumahoclaw.core.data.providerBrand
 import jp.miyavi.android.sumahoclaw.core.data.ProviderBrand
 import jp.miyavi.android.sumahoclaw.core.settings.visible
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.CancellationException
@@ -67,7 +68,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.flowOf
@@ -374,18 +375,34 @@ class ChatViewModel(
     private var queuedSetting: Triple<ChatSession, SessionSetting, String?>? = null
     val sheetCache = SheetUsageCache()
 
+    val endpoint = gateway.configuredEndpoint
+    private class UsageScope(val endpoint: String)
+    private val usageScope = MutableStateFlow<UsageScope?>(null)
+    @Volatile private var panelUsageLoadedAt = 0L
+    private var panelUsageJob: Job? = null
+
     init {
-        // 前に読んだ使用枠を、読み直す前から出す（サイドパネル・シートとも、読み直したら差分を動かす。マスター指定 2026-12-11）。
-        // 読み直したら覚え直す
+        // 接続先が変わったら前の読み込み、時刻、表示を破棄。保存先は取得開始時の接続先に固定する。
         viewModelScope.launch {
-            val saved = settings.lastProviderUsage.first()?.let { json ->
-                runCatching { usageJson.decodeFromString(kotlinx.serialization.builtins.ListSerializer(ProviderUsage.serializer()), json) }.getOrNull()
-            }
-            val hidden = settings.hiddenUsageProviders.first()
-            if (saved != null && sheetCache.providers == null) sheetCache.providers = saved.filterNot { it.usageProvider() in hidden }
-            sheetCache.providerUpdates.drop(1).collect { usage ->
-                if (!usage.isNullOrEmpty()) {
-                    settings.setLastProviderUsage(usageJson.encodeToString(kotlinx.serialization.builtins.ListSerializer(ProviderUsage.serializer()), usage))
+            endpoint.collectLatest { address ->
+                usageScope.value = null
+                panelUsageJob?.cancel()
+                panelUsageJob = null
+                panelUsageLoadedAt = 0L
+                sheetCache.providers = null
+                if (address == null) return@collectLatest
+                val serializer = kotlinx.serialization.builtins.ListSerializer(ProviderUsage.serializer())
+                val saved = settings.lastProviderUsage(address).first()?.let { json ->
+                    runCatching { usageJson.decodeFromString(serializer, json) }.getOrNull()
+                }
+                val hidden = settings.hiddenUsageProviders.first()
+                sheetCache.providers = saved?.filterNot { it.usageProvider() in hidden }
+                usageScope.value = UsageScope(address)
+                sheetCache.providerUpdates.collect { usage ->
+                    if (usage != null) {
+                        val json = usage.takeIf { it.isNotEmpty() }?.let { usageJson.encodeToString(serializer, it) }
+                        settings.setLastProviderUsage(address, json)
+                    }
                 }
             }
         }
@@ -497,9 +514,6 @@ class ChatViewModel(
     /** サイドパネルの下の使用枠（セッションのシートと同じ控え。どちらにも出す。マスター指定 2026-12-11）。 */
     val panelUsage: StateFlow<List<ProviderUsage>?> get() = sheetCache.providerUpdates
 
-    @Volatile private var panelUsageLoadedAt = 0L
-    private var panelUsageJob: kotlinx.coroutines.Job? = null
-
     /**
      * サイドパネルを開いたとき、使用枠が [PANEL_USAGE_STALE_MS] より古ければ読み直す（マスター指定 2026-12-11）。
      * Claude・Antigravity はホストで CLI を動かすので、開くたびには読まない（電池と通信）。読んでいる最中は重ねない。
@@ -510,7 +524,7 @@ class ChatViewModel(
         val now = System.currentTimeMillis()
         if (sheetCache.providers != null && now - panelUsageLoadedAt < PANEL_USAGE_STALE_MS) return
         panelUsageJob = viewModelScope.launch {
-            runCatching { loadProviderUsage() }.onSuccess { panelUsageLoadedAt = System.currentTimeMillis() }
+            runCatching { loadProviderUsage() }.onSuccess { if (isActive) panelUsageLoadedAt = System.currentTimeMillis() }
         }
     }
 
@@ -615,10 +629,19 @@ class ChatViewModel(
      * マスター指定 2026-12-12）。ホストにコマンドが無いと分かったときと、設定で消したときだけ行を消す。
      */
     suspend fun loadProviderUsage(): List<ProviderUsage> = withContext(Dispatchers.Default) {
+        val address = endpoint.value ?: return@withContext emptyList()
+        val owner = combine(usageScope, endpoint) { scope, active -> scope to active }
+            .first { (scope, active) -> scope?.endpoint == address || active != address }.first
+            ?: return@withContext emptyList()
+        fun currentOwner() = usageScope.value === owner && endpoint.value == address && owner.endpoint == address
+        suspend fun publish(values: List<ProviderUsage>) = withContext(Dispatchers.Main.immediate) {
+            if (currentOwner()) sheetCache.providers = values
+        }
+        if (!currentOwner()) return@withContext emptyList()
         // 設定で消したプロバイダは出さず、CLI も起動しない（マスター指定 2026-12-01）
         val hidden = settings.hiddenUsageProviders.first()
         // すべて消していれば Gateway にも問い合わせない（節ごと出さない。CJ レビュー 2026-12-05）
-        if (hidden.containsAll(UsageProvider.entries)) return@withContext emptyList<ProviderUsage>().also { sheetCache.providers = it }
+        if (hidden.containsAll(UsageProvider.entries)) return@withContext emptyList<ProviderUsage>().also { publish(it) }
         val previous = sheetCache.providers.orEmpty().filterNot { it.usageProvider() in hidden }
         val loaded = gatewayProviderUsage()?.let { fresh -> System.currentTimeMillis().let { now -> fresh.map { it.copy(fetchedAt = now) } } }
         val gatewayUsage = (loaded ?: previous.filterNot { it.isCliUsage() }).filterNot { it.usageProvider() in hidden }
@@ -627,11 +650,12 @@ class ChatViewModel(
         val cliAgent = claudeCliAgent(current, draftModel, loaded ?: previous).takeUnless { UsageProvider.CLAUDE in hidden }
         val agyAgent = current.selectedAgentId.takeUnless { UsageProvider.ANTIGRAVITY in hidden }
         val others = gatewayUsage.filterNot { "claude-cli" in it.ids }
-        if (cliAgent == null && agyAgent == null) return@withContext sortedForCurrent(others).also { sheetCache.providers = it }
+        if (cliAgent == null && agyAgent == null) return@withContext sortedForCurrent(others).also { publish(it) }
         // CLI を待つあいだも、ほかのプロバイダを先に出す（前回の CLI の行があれば残して、高さを変えない）
         val previousClaude = previous.firstOrNull { "claude-cli" in it.ids }.takeIf { cliAgent != null }
         val previousAgy = previous.firstOrNull { it.ids == ANTIGRAVITY_PROVIDER_IDS }.takeIf { agyAgent != null }
-        sheetCache.providers = sortedForCurrent(others + listOfNotNull(previousClaude, previousAgy))
+        if (!currentOwner()) return@withContext emptyList()
+        publish(sortedForCurrent(others + listOfNotNull(previousClaude, previousAgy)))
         // 2 つの CLI は別々のシェルで同時に動かす
         coroutineScope {
             val claude = async { cliAgent?.let { claudeUsage.loadResult(it) } }
@@ -639,10 +663,11 @@ class ChatViewModel(
             val results = listOf(UsageProvider.CLAUDE to claude.await(), UsageProvider.ANTIGRAVITY to agy.await())
             // コマンドがホストに無いと分かったら、設定をオフにして次から取りに行かない（測り損ねではオフにしない。
             // 手でオンに戻せるが、また無ければオフに戻る。マスター指定 2026-12-01）
+            if (!currentOwner()) return@coroutineScope emptyList<ProviderUsage>()
             results.filter { it.second == CliUsageResult.Missing }.forEach { (provider, _) -> settings.setUsageProviderShown(provider, false) }
             // 測り損ねたら前回の値を残す（マスター指定 2026-12-12）
             sortedForCurrent(others + listOfNotNull(keptUsage(results[0].second, previousClaude), keptUsage(results[1].second, previousAgy)))
-        }.also { sheetCache.providers = it }
+        }.also { publish(it) }
     }
 
     /** 今のモデルのプロバイダを先頭にする（ほかは Gateway の並びのまま）。 */

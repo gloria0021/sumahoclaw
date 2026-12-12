@@ -33,7 +33,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -43,7 +42,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.NonCancellable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -58,7 +58,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
@@ -68,7 +68,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.runtime.mutableIntStateOf
-import kotlinx.coroutines.launch
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import jp.miyavi.android.sumahoclaw.R
@@ -132,17 +131,25 @@ private fun DocumentContent(request: DocumentRequest, visible: MutableTransition
     val saving = rememberAttachmentSaving(request.file, request.messageId)
     val content by produceState<DocumentContent>(DocumentContent.Loading, request, source) {
         val file = source?.document(request.file.url, request.messageId, DOCUMENT_PREVIEW_MAX_BYTES)
-        value = when {
-            file == null -> DocumentContent.Failed
-            request.kind == DocumentKind.PDF -> PdfDocument.open(file)?.let { DocumentContent.Pdf(it) } ?: DocumentContent.Failed
-            else -> withContext(Dispatchers.IO) { runCatching { decodeText(file.readBytes()) }.getOrNull() }
-                ?.let { DocumentContent.Html(it) } ?: DocumentContent.Failed
+        if (file != null && request.kind == DocumentKind.PDF) {
+            // IO から戻る途中にキャンセルされても、作成した側が必ず閉じる。
+            var owned: PdfDocument? = null
+            try {
+                withContext(Dispatchers.IO) { owned = PdfDocument.open(file) }
+                val pdf = owned
+                if (pdf != null) {
+                    value = DocumentContent.Pdf(pdf)
+                    awaitCancellation()
+                }
+            } finally {
+                withContext(NonCancellable + Dispatchers.IO) { owned?.close() }
+            }
         }
+        value = if (file == null || request.kind == DocumentKind.PDF) DocumentContent.Failed
+        else withContext(Dispatchers.IO) { runCatching { decodeText(file.readBytes()) }.getOrNull() }
+            ?.let { DocumentContent.Html(it) } ?: DocumentContent.Failed
     }
-    // 閉じたら PDF を閉じる
-    val pdf = (content as? DocumentContent.Pdf)?.document
-    DisposableEffect(pdf) { onDispose { pdf?.release() } }
-    val pages = pdf?.pageSizes?.size
+    val pages = (content as? DocumentContent.Pdf)?.document?.pageCount
     val meta = fileMeta(request.file, FileState.Idle, pages)
 
     AnimatedVisibility(visibleState = visible, enter = fadeIn(motion.defaultEffectsSpec()), exit = fadeOut(motion.fastEffectsSpec())) {
@@ -220,7 +227,7 @@ private fun DocumentContent(request: DocumentRequest, visible: MutableTransition
                         )
                     }
                     VerticalDivider(Modifier.height(Spacing.xl).padding(horizontal = Spacing.xs))
-                    TextButton(onClick = { saving.save(true) }, colors = colors) {
+                    TextButton(onClick = { saving.save(true) }, enabled = state !is FileState.Saving, colors = colors) {
                         Icon(painterResource(R.drawable.ic_huge_open_external), contentDescription = null)
                         Spacer(Modifier.width(Spacing.s))
                         Text(stringResource(R.string.chat_document_open_external))
@@ -265,19 +272,29 @@ private fun PdfPages(document: PdfDocument, padding: PaddingValues) {
         LazyColumn(
             contentPadding = padding,
             verticalArrangement = Arrangement.spacedBy(Spacing.m),
-            modifier = Modifier.fillMaxSize().graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-                translationX = offsetX
-                transformOrigin = TransformOrigin(0.5f, 0f)
-            },
+            modifier = Modifier.fillMaxSize(),
         ) {
-            itemsIndexed(document.pageSizes, key = { index, _ -> index }) { index, (w, h) ->
-                val bitmap by produceState(document.cached(index), index, pageWidthPx) {
-                    if (value == null) value = document.render(index, pageWidthPx)
+            items(document.pageCount, key = { it }) { index ->
+                val bitmap by produceState(document.cached(index, pageWidthPx), document, index, pageWidthPx) {
+                    value = document.render(index, pageWidthPx)
                 }
-                val cd = stringResource(R.string.chat_document_page_cd, index + 1, document.pageSizes.size)
-                Box(Modifier.fillMaxWidth().aspectRatio(w.toFloat() / h).background(MaterialTheme.colorScheme.surfaceContainerLowest)) {
+                val cd = stringResource(R.string.chat_document_page_cd, index + 1, document.pageCount)
+                val ratio = bitmap?.let { it.width.toFloat() / it.height } ?: 1f
+                // 描画用の画像は等倍のまま、一覧には拡大後の高さを渡す。余白は拡大しない。
+                Box(
+                    Modifier.fillMaxWidth().layout { measurable, constraints ->
+                        val page = measurable.measure(constraints)
+                        val zoom = scale
+                        layout(page.width, scaledPageHeight(page.height, zoom)) {
+                            page.placeWithLayer(0, 0) {
+                                scaleX = zoom
+                                scaleY = zoom
+                                translationX = offsetX
+                                transformOrigin = TransformOrigin(0.5f, 0f)
+                            }
+                        }
+                    }.aspectRatio(ratio).background(MaterialTheme.colorScheme.surfaceContainerLowest),
+                ) {
                     bitmap?.let { Image(it, contentDescription = cd, modifier = Modifier.fillMaxSize()) }
                 }
             }
@@ -285,23 +302,25 @@ private fun PdfPages(document: PdfDocument, padding: PaddingValues) {
     }
 }
 
+internal fun scaledPageHeight(height: Int, scale: Float) = (height * scale).roundToInt()
+
 /** 開いている PDF（ページの大きさと、描いたページ）。PdfRenderer は 1 つずつしか使えないので鍵をかける。 */
 @Immutable
 internal class PdfDocument private constructor(
     private val fd: ParcelFileDescriptor,
     private val renderer: PdfRenderer,
-    val pageSizes: List<Pair<Int, Int>>,
+    val pageCount: Int,
 ) {
     private val lock = Mutex()
     private val pages = LruCache<Int, ImageBitmap>(RENDERED_PAGES)
     @Volatile private var closed = false
 
-    fun cached(index: Int): ImageBitmap? = pages.get(index)
+    fun cached(index: Int, width: Int): ImageBitmap? = pages.get(index)?.takeIf { it.width == width }
 
     suspend fun render(index: Int, width: Int): ImageBitmap? = withContext(Dispatchers.IO) {
         lock.withLock {
             if (closed) return@withLock null
-            pages.get(index)?.let { return@withLock it }
+            cached(index, width)?.let { return@withLock it }
             runCatching {
                 renderer.openPage(index).use { page ->
                     val scale = width.toFloat() / page.width
@@ -314,37 +333,29 @@ internal class PdfDocument private constructor(
         }
     }
 
-    /** 閉じる（画面のスレッドを止めず、描いている途中のページを待ってから）。 */
-    fun release() {
-        closer.launch { close() }
-    }
-
-    private suspend fun close() = withContext(Dispatchers.IO) {
-        lock.withLock {
-            if (closed) return@withLock
-            closed = true
-            runCatching { renderer.close() }
-            runCatching { fd.close() }
-        }
+    suspend fun close() = lock.withLock {
+        closed = true
+        pages.evictAll()
+        try { renderer.close() } finally { fd.close() }
     }
 
     companion object {
-        suspend fun open(file: File): PdfDocument? = withContext(Dispatchers.IO) {
-            runCatching {
-                val fd = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
-                val renderer = try { PdfRenderer(fd) } catch (e: Exception) { fd.close(); throw e }
-                val sizes = (0 until renderer.pageCount).map { i -> renderer.openPage(i).use { it.width to it.height } }
-                if (sizes.isEmpty()) {
-                    renderer.close(); fd.close()
-                    null
-                } else PdfDocument(fd, renderer, sizes)
-            }.getOrNull()
+        fun open(file: File): PdfDocument? {
+            val fd = runCatching { ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY) }.getOrNull() ?: return null
+            var renderer: PdfRenderer? = null
+            return try {
+                renderer = PdfRenderer(fd)
+                val count = renderer.pageCount
+                require(count > 0)
+                PdfDocument(fd, renderer, count)
+            } catch (_: Exception) {
+                runCatching { renderer?.close() }
+                runCatching { fd.close() }
+                null
+            }
         }
     }
 }
-
-/** 閉じる処理を流す先（画面を閉じたあとも最後まで流す）。 */
-private val closer = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
 
 private const val MAX_PDF_SCALE = 4f
 private const val RENDERED_PAGES = 6

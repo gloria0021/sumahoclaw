@@ -66,9 +66,6 @@ class InboundImageLoader(
         }
     }
 
-    /** 今つないでいる Gateway の住所（保存先の記録の鍵に使う）。 */
-    suspend fun endpoint(): String? = gateway.endpoint()
-
     private val texts = LruCache<String, String>(TEXT_CACHE_ENTRIES)
 
     /**
@@ -90,30 +87,42 @@ class InboundImageLoader(
      * 添付の PDF・HTML を端末のキャッシュに受け取る（会話の中の縮小と全画面で使う。マスター指定 2026-12-12）。
      * 一度受け取ったら開き直しても取り直さない。[maxBytes] を超える・取れなければ null。進みは画像と同じ [progress] で知らせる。
      */
-    suspend fun loadDocument(source: String, sessionKey: String, agentId: String?, messageScope: String, maxBytes: Long): java.io.File? {
+    suspend fun loadDocument(source: String, sessionKey: String, agentId: String?, messageScope: String, maxBytes: Long, endpoint: String): java.io.File? {
         val dir = documentDir ?: return null
-        val key = listOf(gateway.endpoint().orEmpty(), sessionKey, messageScope, source).joinToString("|")
-        val file = java.io.File(dir, documentCacheName(key))
-        return locks.getOrPut(key) { Mutex() }.withLock {
-            if (file.isFile && file.length() > 0) return@withLock file.also { it.setLastModified(System.currentTimeMillis()) }
-            val bytes = gateway.streamAssistantMedia(source, sessionKey, agentId) { input, total ->
-                if (total > maxBytes) null else GatewayClient.readWithProgress(input, total, maxBytes) { read, all -> report(source, read, all) }
+        if (gateway.endpoint() != endpoint) return null
+        val key = listOf(endpoint, sessionKey, messageScope, source).joinToString("|")
+        val file = java.io.File(dir, cacheKeyDigest(key))
+        return withContext(Dispatchers.IO) {
+            locks.getOrPut(key) { Mutex() }.withLock {
+                if (file.isFile && file.length() in 1..maxBytes) return@withLock file.also { it.setLastModified(System.currentTimeMillis()) }
+                val attempt = "${file.name}:$maxBytes"
+                if (documentFailures.blocked(attempt)) return@withLock null
+                var tooLarge = false
+                try {
+                    val bytes = gateway.streamAssistantMedia(source, sessionKey, agentId, endpoint) { input, total ->
+                        if (total > maxBytes) {
+                            tooLarge = true
+                            null
+                        } else {
+                            // 長さ不明でも readWithProgress が null を返すのは上限を超えたときだけ。
+                            GatewayClient.readWithProgress(input, total, maxBytes) { read, all -> report(source, read, all) }
+                                .also { tooLarge = it == null }
+                        }
+                    }
+                    if (bytes == null || bytes.isEmpty() || !writeDocument(file, bytes)) {
+                        documentFailures.failed(attempt, permanent = tooLarge)
+                        return@withLock null
+                    }
+                    trimDocuments(dir)
+                    file.takeIf { it.isFile }
+                } finally {
+                    _progress.update { it - source }
+                }
             }
-            if (bytes == null || bytes.isEmpty()) {
-                _progress.update { it + (source to (it[source] ?: MediaProgress(0, 0)).copy(failed = true)) }
-                return@withLock null
-            }
-            withContext(Dispatchers.IO) {
-                dir.mkdirs()
-                val partial = java.io.File(dir, file.name + ".part")
-                partial.writeBytes(bytes)
-                partial.renameTo(file)
-                trimDocuments(dir)
-            }
-            _progress.update { it - source }
-            file.takeIf { it.isFile }
         }
     }
+
+    private val documentFailures = DocumentFailures()
 
     /** 元のままのバイト列（保存用。縮めない）。 */
     suspend fun loadBytes(source: String, sessionKey: String, agentId: String?): ByteArray? =
@@ -128,6 +137,7 @@ class InboundImageLoader(
         file: MessagePart.File,
         sessionKey: String,
         agentId: String?,
+        endpoint: String,
         onProgress: (read: Long, total: Long) -> Unit,
     ): DownloadResult {
         val mime = file.mimeType?.takeIf(String::isNotBlank)
@@ -137,7 +147,7 @@ class InboundImageLoader(
         // 受け取りの繰り返しは中断できない読み出しなので、中止されたら塊ごとに確かめて抜ける
         val caller = kotlin.coroutines.coroutineContext
         val ok = try {
-            gateway.streamAssistantMedia(file.url, sessionKey, agentId) { input, total ->
+            gateway.streamAssistantMedia(file.url, sessionKey, agentId, endpoint) { input, total ->
                 resolver.openOutputStream(uri, "wt")?.use { output ->
                     val buffer = ByteArray(DEFAULT_BUFFER_SIZE * 8)
                     var read = 0L
@@ -260,8 +270,40 @@ interface InboundImageSource {
 
 private val EMPTY_PROGRESS: StateFlow<Map<String, MediaProgress>> = MutableStateFlow(emptyMap())
 
-/** キャッシュのファイル名（鍵の SHA-256。パスや会話の名前をファイル名に出さない）。 */
-internal fun documentCacheName(key: String): String =
+/** 容量不足や移動失敗で未完成のファイルを次の表示に使わない。 */
+internal fun writeDocument(file: java.io.File, bytes: ByteArray): Boolean {
+    val partial = java.io.File(file.parentFile, file.name + ".part")
+    return try {
+        file.parentFile?.mkdirs()
+        partial.writeBytes(bytes)
+        partial.renameTo(file)
+    } catch (_: java.io.IOException) {
+        false
+    } finally {
+        partial.delete()
+    }
+}
+
+/** スクロールでの再試行を抑える。上限超過は記録が残る間、通信・描画の失敗は短時間だけ。 */
+internal class DocumentFailures(private val now: () -> Long = { android.os.SystemClock.elapsedRealtime() }) {
+    private val retryAt = object : LinkedHashMap<String, Long>() {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Long>?) = size > 128
+    }
+
+    @Synchronized fun blocked(key: String): Boolean {
+        val until = retryAt[key] ?: return false
+        if (now() < until) return true
+        retryAt.remove(key)
+        return false
+    }
+
+    @Synchronized fun failed(key: String, permanent: Boolean = false) {
+        retryAt[key] = if (permanent) Long.MAX_VALUE else now() + 60_000L
+    }
+}
+
+/** キャッシュの鍵の SHA-256。接続先や会話の名前をファイル名・設定名に出さない。 */
+internal fun cacheKeyDigest(key: String): String =
     java.security.MessageDigest.getInstance("SHA-256").digest(key.toByteArray()).joinToString("") { "%02x".format(it) }
 
 val LocalInboundImages = staticCompositionLocalOf<InboundImageSource?> { null }

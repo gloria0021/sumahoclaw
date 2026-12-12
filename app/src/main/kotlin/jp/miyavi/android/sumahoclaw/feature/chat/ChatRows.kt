@@ -90,7 +90,7 @@ internal fun buildChatRows(
     val rowKeys = chatRowKeys(groups.map { it.first().message.id })
     val oldRows = previous.associateBy { it.key }
     val chains = replyChains(groups)
-    val replies = replyRefs(groups)
+    val replies = replyRefs(groups, chains)
     return groups.mapIndexed { i, group ->
         val old = oldRows[rowKeys[i]]
         if (old != null && old.chain == chains[i] && old.reply == replies[i] && old.items.size == group.size && old.items.indices.all { old.items[it] === group[it] }) old
@@ -102,13 +102,17 @@ internal fun buildChatRows(
  * 行ごとの返信（自分の発言の行だけ）。行は古い順なので、それまでのエージェントの発言を新しい順に [REPLY_SEARCH_LIMIT] 件まで持って比べる。
  * ほかの会話から届いたもの・お知らせは返信先にしない
  */
-internal fun replyRefs(groups: List<List<MessageUi>>): List<ReplyRef?> {
+internal fun replyRefs(groups: List<List<MessageUi>>, chains: List<ReplyChain> = replyChains(groups)): List<ReplyRef?> {
     val recent = ArrayDeque<ChatMessage>()
-    return groups.map { group ->
+    return groups.mapIndexed { index, group ->
         val last = group.last().message
         val reply = if (last.role == ChatMessage.Role.USER && last.text.startsWith(">")) resolveReply(last, recent) else null
+        // 送信側も最後の行の copyText から引用する。ジャンプ先はその行の ID。
+        val combined = chains[index].copyText
         group.forEach { ui ->
-            val m = ui.message
+            val m = if (combined != null && ui.message === last) {
+                last.copy(parts = listOf(MessagePart.Text(combined)))
+            } else ui.message
             if (m.role == ChatMessage.Role.ASSISTANT && m.notice == null && !m.interSession && m.text.isNotBlank()) {
                 recent.addFirst(m)
                 if (recent.size > REPLY_SEARCH_LIMIT) recent.removeLast()

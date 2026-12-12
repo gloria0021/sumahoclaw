@@ -181,7 +181,7 @@ fun ComposerSessionSheet(
     val providers by produceState(cache.providers) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             kotlinx.coroutines.coroutineScope {
-                launch { cache.providers = loadUsage() }
+                launch { loadUsage() }
                 cache.providerUpdates.collect { loaded ->
                     awaitOpened()
                     value = loaded

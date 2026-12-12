@@ -1,6 +1,8 @@
 package jp.miyavi.android.sumahoclaw.feature.chat.message
 
-import android.annotation.SuppressLint
+import jp.miyavi.android.sumahoclaw.core.data.DocumentFailures
+import jp.miyavi.android.sumahoclaw.feature.files.configureOfflineHtml
+import jp.miyavi.android.sumahoclaw.feature.files.loadOfflineHtml
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Matrix
@@ -90,6 +92,7 @@ internal sealed interface DocumentThumbState {
 }
 
 /** 作った縮小を手元に置く（スクロールで戻っても作り直さない）。鍵はキャッシュのファイルの場所。 */
+private val renderFailures = DocumentFailures()
 private val thumbs = LruCache<String, DocumentThumb>(THUMB_CACHE_ENTRIES)
 
 /**
@@ -110,10 +113,15 @@ internal fun rememberDocumentThumb(file: MessagePart.File, kind: DocumentKind, m
             return@produceState
         }
         thumbs.get(cached.path)?.let { value = DocumentThumbState.Ready(it); return@produceState }
+        if (renderFailures.blocked(cached.path)) {
+            value = DocumentThumbState.Failed
+            return@produceState
+        }
         val thumb = when (kind) {
             DocumentKind.PDF -> pdfThumb(cached, width, height)
             DocumentKind.HTML -> root?.let { htmlThumb(it, cached, width, height) }
         }
+        if (thumb == null && root != null) renderFailures.failed(cached.path)
         value = if (thumb == null) DocumentThumbState.Failed else DocumentThumbState.Ready(thumb.also { thumbs.put(cached.path, it) })
     }
     return state
@@ -188,7 +196,6 @@ private val htmlLock = Mutex()
  * （画面に付けないと Chromium が描かないため）。ネットへの接続は止め、スクリプトは動かす（グラフを描くページのため）。
  * 縮小は幅 [HTML_THUMB_ZOOM] 倍のページを縮めたもの（スマホの幅より少し広く見せる）。描けなければ（真っ白なまま）null。
  */
-@SuppressLint("SetJavaScriptEnabled")
 internal suspend fun htmlThumb(root: ViewGroup, file: File, width: Int, height: Int): DocumentThumb? {
     val html = withContext(Dispatchers.IO) { runCatching { decodeText(file.readBytes()) }.getOrNull() } ?: return null
     return htmlLock.withLock {
@@ -197,10 +204,7 @@ internal suspend fun htmlThumb(root: ViewGroup, file: File, width: Int, height: 
             val pageHeight = (height * HTML_THUMB_ZOOM).roundToInt()
             val finished = CompletableDeferred<Unit>()
             val web = WebView(root.context).apply {
-                settings.javaScriptEnabled = true
-                settings.blockNetworkLoads = true
-                settings.allowFileAccess = false
-                settings.allowContentAccess = false
+                configureOfflineHtml()
                 settings.textZoom = 100
                 isVerticalScrollBarEnabled = false
                 isHorizontalScrollBarEnabled = false
@@ -214,7 +218,7 @@ internal suspend fun htmlThumb(root: ViewGroup, file: File, width: Int, height: 
             }
             try {
                 root.addView(web, ViewGroup.LayoutParams(pageWidth, pageHeight))
-                web.loadDataWithBaseURL(null, OFFLINE_POLICY + html, "text/html", "utf-8", null)
+                web.loadOfflineHtml(html)
                 withTimeoutOrNull(HTML_THUMB_TIMEOUT_MS) { finished.await() } ?: return@withContext null
                 // 読み終えてから描き終えるまで少し待つ（フォント・スクリプトの描画）
                 delay(HTML_THUMB_SETTLE_MS)
@@ -225,6 +229,8 @@ internal suspend fun htmlThumb(root: ViewGroup, file: File, width: Int, height: 
                     web.draw(this)
                 }
                 if (bitmap.isBlank()) null else DocumentThumb(bitmap.asImageBitmap(), null)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
             } catch (_: Exception) {
                 null
             } finally {
@@ -242,10 +248,6 @@ private fun Bitmap.isBlank(): Boolean {
     for (y in 0 until height step step) for (x in 0 until width step step) if (getPixel(x, y) != first) return false
     return true
 }
-
-/** 見るだけのページ（ネットに出ない。ファイルビューアの HTML と同じ決まり）。 */
-internal const val OFFLINE_POLICY =
-    """<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline' data:; script-src 'unsafe-inline' data:; font-src data:; form-action 'none'; base-uri 'none'">"""
 
 private const val THUMB_CACHE_ENTRIES = 24
 private const val HTML_THUMB_ZOOM = 2f

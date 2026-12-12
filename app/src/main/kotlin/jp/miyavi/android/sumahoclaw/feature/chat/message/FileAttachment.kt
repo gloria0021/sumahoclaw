@@ -70,11 +70,11 @@ internal fun rememberAttachmentSaving(file: MessagePart.File, messageId: String)
     val store = container.savedFiles
     val center = container.downloads
     // 保存先の記録の鍵: 接続先＋会話＋メッセージ＋添付の場所（CJ レビュー 2026-11-26）
-    var storageKey by remember(file.url, messageId) { mutableStateOf<String?>(null) }
-    var savedUri by remember(file.url, messageId) { mutableStateOf<Uri?>(null) }
-    var failed by remember(file.url, messageId) { mutableStateOf(false) }
+    var storageKey by remember(file.url, messageId, source) { mutableStateOf<String?>(null) }
+    var savedUri by remember(file.url, messageId, source) { mutableStateOf<Uri?>(null) }
+    var failed by remember(file.url, messageId, source) { mutableStateOf(false) }
     // 保存したら開く（押したとき）。保存はカードより長く生きるので、カードが残っているときだけ開く
-    var openWhenSaved by remember(file.url, messageId) { mutableStateOf(false) }
+    var openWhenSaved by remember(file.url, messageId, source) { mutableStateOf(false) }
     androidx.compose.runtime.LaunchedEffect(file.url, messageId, source) {
         val key = source?.storageKey(file.url, messageId) ?: return@LaunchedEffect
         storageKey = key
@@ -147,7 +147,9 @@ internal fun FileAttachment(
     val colors = MaterialTheme.colorScheme
     val document = remember(file) { documentKindOf(file) }
     val openDocument = LocalDocumentViewer.current
-    val thumb = if (document != null) rememberDocumentThumb(file, document, messageId) else null
+    val thumb = if (document != null) androidx.compose.runtime.key(LocalInboundImages.current, file, messageId) {
+        rememberDocumentThumb(file, document, messageId)
+    } else null
 
     val meta = fileMeta(file, state, (thumb as? DocumentThumbState.Ready)?.thumb?.pages)
     val preview = remember(file) { textPreviewOf(file) }

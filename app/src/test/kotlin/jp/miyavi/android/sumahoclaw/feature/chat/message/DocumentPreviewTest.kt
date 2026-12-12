@@ -1,7 +1,11 @@
 package jp.miyavi.android.sumahoclaw.feature.chat.message
 
 import jp.miyavi.android.sumahoclaw.core.data.MessagePart
-import jp.miyavi.android.sumahoclaw.core.data.documentCacheName
+import jp.miyavi.android.sumahoclaw.core.data.cacheKeyDigest
+import jp.miyavi.android.sumahoclaw.core.data.DocumentFailures
+import jp.miyavi.android.sumahoclaw.core.data.writeDocument
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
@@ -25,9 +29,45 @@ class DocumentPreviewTest {
     }
 
     @Test fun cacheNameHidesThePathAndSeparatesKeys() {
-        val name = documentCacheName("wss://host|agent:cj:main|msg1|/home/mi/report.pdf")
+        val name = cacheKeyDigest("wss://host|agent:cj:main|msg1|/home/mi/report.pdf")
         assertEquals(64, name.length)
         assertEquals(false, "report" in name)
-        assertNotEquals(name, documentCacheName("wss://host|agent:cj:main|msg2|/home/mi/report.pdf"))
+        assertNotEquals(name, cacheKeyDigest("wss://host|agent:cj:main|msg2|/home/mi/report.pdf"))
+    }
+
+    @Test fun zoomExpandsTheScrollableHeightOfEveryPage() {
+        assertEquals(800, scaledPageHeight(800, 1f))
+        assertEquals(1600, scaledPageHeight(800, 2f))
+        assertEquals(3200, scaledPageHeight(800, 4f))
+    }
+
+    @Test fun previewFailuresAreScopedAndRetryOnlyTransientErrors() {
+        var time = 0L
+        val failures = DocumentFailures { time }
+        failures.failed("oversized", permanent = true)
+        failures.failed("blank")
+        assertFalse(failures.blocked("other"))
+        time = 59_999
+        assertTrue(failures.blocked("blank"))
+        time++
+        assertFalse(failures.blocked("blank"))
+        assertTrue(failures.blocked("oversized"))
+    }
+
+    @Test fun cacheWriteAndRenameFailuresLeaveNoPartialFile() {
+        val dir = java.nio.file.Files.createTempDirectory("preview-test").toFile()
+        try {
+            val target = dir.resolve("document")
+            val bytes = byteArrayOf(1, 2, 3)
+            assertTrue(target.mkdir()) // 移動先がディレクトリで rename できない
+            assertFalse(writeDocument(target, bytes))
+            assertFalse(dir.resolve("document.part").exists())
+            assertTrue(target.delete())
+            assertTrue(writeDocument(target, bytes))
+            assertTrue(bytes.contentEquals(target.readBytes()))
+            assertFalse(writeDocument(target.resolve("not-a-directory"), bytes))
+        } finally {
+            dir.deleteRecursively()
+        }
     }
 }

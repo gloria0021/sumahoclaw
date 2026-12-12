@@ -3,6 +3,7 @@ package jp.miyavi.android.sumahoclaw.core.settings
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
@@ -276,9 +277,13 @@ class SettingsStore(context: Context) {
      * 前に読んだプロバイダの使用枠（JSON）。起動してすぐ前の値で描き、読み直したら差分を動かして見せる（マスター指定 2026-12-11）。
      * 使用量の割合と枠の名前だけで、秘密は含まない。
      */
-    val lastProviderUsage: Flow<String?> = store.data.map { it[LAST_PROVIDER_USAGE] }
+    fun lastProviderUsage(endpoint: String): Flow<String?> = store.data.map { it[providerUsageKey(endpoint)] }
 
-    suspend fun setLastProviderUsage(json: String) = store.edit { it[LAST_PROVIDER_USAGE] = json }
+    suspend fun setLastProviderUsage(endpoint: String, json: String?) = store.edit { prefs ->
+        // 旧形式は接続先が不明なので、別の Gateway の値として復元しない。
+        prefs.remove(LAST_PROVIDER_USAGE)
+        prefs.saveProviderUsage(endpoint, json)
+    }
 
     /** 触感フィードバック（設定 → 機能）。 */
     val haptics: Flow<HapticSettings> = store.data.map { p ->
@@ -413,3 +418,11 @@ private inline fun <reified T : Enum<T>> String?.toEnum(default: T): T =
 
 /** 使用枠の表示を設定で切り替えられるプロバイダ（設定の並びの順）。 */
 enum class UsageProvider { CHATGPT, CLAUDE, ANTIGRAVITY }
+
+internal fun providerUsageKey(endpoint: String) =
+    stringPreferencesKey("last_provider_usage_${jp.miyavi.android.sumahoclaw.core.data.cacheKeyDigest(endpoint)}")
+
+internal fun MutablePreferences.saveProviderUsage(endpoint: String, json: String?) {
+    val key = providerUsageKey(endpoint)
+    if (json == null) remove(key) else this[key] = json
+}

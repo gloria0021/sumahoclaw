@@ -143,7 +143,6 @@ internal class HtmlFindState {
  * HTML のプレビュー（Web 版と同じく、スクリプトは動かす）。端末のファイル・アプリの中身には触れさせず、
  * リンクはブラウザで開く。上下は浮く面と重ならないように空ける。
  */
-@SuppressLint("SetJavaScriptEnabled")
 @Composable
 internal fun HtmlPreview(
     html: String,
@@ -160,11 +159,7 @@ internal fun HtmlPreview(
         AndroidView(
             factory = { context ->
                 WebView(context).apply {
-                    settings.javaScriptEnabled = true
-                    settings.blockNetworkLoads = true
-                    settings.allowFileAccess = false
-                    settings.allowContentAccess = false
-                    settings.setSupportMultipleWindows(false)
+                    configureOfflineHtml()
                     settings.textZoom = textZoom
                     if (zoomable) {
                         settings.builtInZoomControls = true
@@ -183,8 +178,7 @@ internal fun HtmlPreview(
                         find.active = if (count == 0) 0 else active + 1
                     }
                     find.webView = this
-                    val offlinePolicy = """<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline' data:; script-src 'unsafe-inline' data:; font-src data:; form-action 'none'; base-uri 'none'">"""
-                    loadDataWithBaseURL(null, offlinePolicy + html, "text/html", "utf-8", null)
+                    loadOfflineHtml(html)
                 }
             },
             update = { it.settings.textZoom = textZoom },
@@ -208,3 +202,20 @@ internal fun HtmlPreview(
 }
 
 private const val FULL_TEXT_ZOOM = 100
+
+/** 縮小と全画面で同じ制限を使う。リンクの扱いは各 WebViewClient が決める。 */
+@SuppressLint("SetJavaScriptEnabled")
+internal fun WebView.configureOfflineHtml() {
+    settings.javaScriptEnabled = true
+    settings.blockNetworkLoads = true
+    settings.allowFileAccess = false
+    settings.allowContentAccess = false
+    settings.setSupportMultipleWindows(false)
+}
+
+internal fun WebView.loadOfflineHtml(html: String) {
+    loadDataWithBaseURL(null, OFFLINE_POLICY + html, "text/html", "utf-8", null)
+}
+
+private const val OFFLINE_POLICY =
+    """<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline' data:; script-src 'unsafe-inline' data:; font-src data:; form-action 'none'; base-uri 'none'">"""

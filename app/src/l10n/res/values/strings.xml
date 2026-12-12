@@ -708,11 +708,8 @@
     <string name="notify_approval_target">Target: %1$s</string>
     <string name="notify_approval_title">Approval requested · %1$s</string>
     <string name="notify_approval_unconfirmed">Couldn\'t confirm it was delivered. Tap to check in the app</string>
-    <string name="notify_automation_failed">Run failed</string>
     <string name="notify_channel_approvals">Pending approvals</string>
     <string name="notify_channel_approvals_desc">Notifies you when an agent requests approval</string>
-    <string name="notify_channel_automation">Automation failures</string>
-    <string name="notify_channel_automation_desc">Notifies you when an automation run fails</string>
     <string name="notify_channel_connection">Persistent connection</string>
     <string name="notify_channel_connection_desc">Shows that the connection to the Gateway is kept alive so you can receive notifications</string>
     <string name="notify_channel_replies_desc">Notifies you when %1$s finishes replying</string>
@@ -904,7 +901,7 @@
     <string name="settings_language_system">System</string>
     <string name="settings_notify_approvals">Pending approvals</string>
     <string name="settings_notify_automation">Automation</string>
-    <string name="settings_notify_automation_desc">When a job finishes or fails</string>
+    <string name="settings_notify_automation_desc">When a job result arrives in a conversation</string>
     <string name="settings_notify_background">Always connected</string>
     <string name="settings_notify_background_desc">Receive notifications even when the app is closed. Uses more battery</string>
     <string name="settings_notify_battery">Battery optimization</string>

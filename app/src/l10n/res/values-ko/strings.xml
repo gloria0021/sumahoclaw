@@ -703,11 +703,8 @@
     <string name="notify_approval_target">대상: %1$s</string>
     <string name="notify_approval_title">승인 요청 · %1$s</string>
     <string name="notify_approval_unconfirmed">도착했는지 확인하지 못했어요. 누르면 앱에서 확인합니다</string>
-    <string name="notify_automation_failed">실행에 실패했습니다</string>
     <string name="notify_channel_approvals">승인 대기</string>
     <string name="notify_channel_approvals_desc">에이전트가 승인을 요청하면 알려 줍니다</string>
-    <string name="notify_channel_automation">자동화 실패</string>
-    <string name="notify_channel_automation_desc">자동화 실행이 실패하면 알려 줍니다</string>
     <string name="notify_channel_connection">연결 유지</string>
     <string name="notify_channel_connection_desc">알림을 받을 수 있도록 Gateway와의 연결을 유지하고 있음을 표시합니다</string>
     <string name="notify_channel_replies_desc">%1$s의 응답이 끝나면 알려 줍니다</string>
@@ -898,7 +895,7 @@
     <string name="settings_language_system">시스템</string>
     <string name="settings_notify_approvals">승인 대기</string>
     <string name="settings_notify_automation">자동화</string>
-    <string name="settings_notify_automation_desc">작업 실행이 끝났을 때와 실패했을 때</string>
+    <string name="settings_notify_automation_desc">작업 결과가 대화에 도착했을 때</string>
     <string name="settings_notify_background">상시 연결</string>
     <string name="settings_notify_background_desc">앱을 닫아도 알림을 받습니다. 배터리 소모가 늘어납니다</string>
     <string name="settings_notify_battery">배터리 최적화</string>

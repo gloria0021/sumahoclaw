@@ -7,7 +7,6 @@ import jp.miyavi.android.sumahoclaw.core.gateway.DeviceIdentityRepository
 import jp.miyavi.android.sumahoclaw.core.gateway.GatewayClient
 import jp.miyavi.android.sumahoclaw.core.gateway.long
 import jp.miyavi.android.sumahoclaw.core.gateway.string
-import jp.miyavi.android.sumahoclaw.core.notify.AutomationFailure
 import jp.miyavi.android.sumahoclaw.core.notify.Notifier
 import jp.miyavi.android.sumahoclaw.core.security.SecretStore
 import jp.miyavi.android.sumahoclaw.core.settings.SettingsStore
@@ -264,17 +263,17 @@ internal class PushManager(
         when (message.kind) {
             PushKind.REPLY -> {
                 val sessionKey = message.sessionKey ?: return
-                // 自動化の会話で「自動化の応答」がオフなら、解きもつなぎもしない
-                if (!notifier.wantsReply(sessionKey)) return
+                // その種類（応答の完了・自動化の結果）がオフなら、解きもつなぎもしない
+                if (!notifier.wantsReply(message.automation)) return
                 val content = plain?.let(::parseReplyContent)
-                if (content != null) notifier.showPushReply(message.agentId, sessionKey, content)
+                if (content != null) notifier.showPushReply(message.agentId, sessionKey, message.automation, content)
                 else {
                     // Gateway から取る。取れなかった・時間が尽きたら題だけ出す（題だけの分の時間を残す。CJ 再レビュー 2026-12-06）
                     val result = withTimeoutOrNull(FALLBACK_TIMEOUT_MS) {
                         notifier.withConnection(CONNECT_TIMEOUT_MS) { notifier.notifyReplyFromGateway(sessionKey, FALLBACK_REQUEST_TIMEOUT_MS) }
                     }
                     if (result != Notifier.ReplyResult.SHOWN && result != Notifier.ReplyResult.SUPPRESSED) {
-                        notifier.showPushPlaceholder(PushKind.REPLY, sessionKey, message.agentId)
+                        notifier.showPushPlaceholder(PushKind.REPLY, sessionKey, message.agentId, message.automation)
                     }
                 }
             }
@@ -291,16 +290,6 @@ internal class PushManager(
                     withTimeoutOrNull(LIST_TIMEOUT_MS) { approvals.requests.first { list -> list.any { it.key == key } } } != null
                 }
                 if (listed != true) notifier.showPushPlaceholder(PushKind.APPROVAL, message.ref, message.agentId)
-            }
-            PushKind.AUTOMATION_FAILURE -> {
-                val jobId = message.jobId ?: return
-                val content = plain?.let(::parseAutomationContent)
-                if (content != null) {
-                    // 実行の時刻は送り手が Gateway から受けたもの（006 と同じ印で重ねない）
-                    notifier.showPushAutomationFailure(AutomationFailure(jobId, content.name, message.agentId, content.error, content.runAt ?: message.atMs))
-                } else {
-                    notifier.showPushPlaceholder(PushKind.AUTOMATION_FAILURE, jobId, message.agentId)
-                }
             }
             else -> Unit
         }

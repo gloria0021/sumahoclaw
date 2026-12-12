@@ -19,7 +19,6 @@ export function refOf(kind, data) {
     case 'reply': return data.sessionKey ?? '';
     case 'approval':
     case 'approval-resolved': return `${data.approvalKind ?? ''}:${data.approvalId ?? ''}`;
-    case 'automation-failure': return data.jobId ?? '';
     default: return '';
   }
 }
@@ -68,25 +67,6 @@ export function fitApproval(body) {
     delete fitted.warning;
   }
   return fitted;
-}
-
-/** 文字を、JSON にしたときのバイト数が [limit] に収まるよう文字の境で縮める（末尾に「…」）。 */
-export function clipToBytes(text, limit) {
-  if (typeof text !== 'string' || Buffer.byteLength(JSON.stringify(text)) <= limit) return text;
-  const chars = Array.from(text);
-  let low = 0;
-  let high = chars.length;
-  while (low < high) {
-    const mid = Math.ceil((low + high) / 2);
-    if (Buffer.byteLength(JSON.stringify(chars.slice(0, mid).join('') + '…')) <= limit) low = mid;
-    else high = mid - 1;
-  }
-  return chars.slice(0, low).join('') + '…';
-}
-
-/** 自動化の失敗の本文（名前・エラーの 1 行目を上限に収める。エラー文は長さが決まっていない。CJ レビュー 2026-12-06）。 */
-export function automationBody({ name, error, runAt }) {
-  return { name: clipToBytes(name, 400), error: clipToBytes(error, 1200), runAt };
 }
 
 // ---- 応答（アプリの ReplyCompletion.kt と Parse.message の一部を写す） ----
@@ -150,7 +130,15 @@ export function messageId(message, index) {
   return message?.__openclaw?.id ?? `i${index}-${message?.timestamp ?? 0}`;
 }
 
-/** 通知にする応答。最後の利用者の文より後の、最後のエージェントの応答（エラー・お知らせは除く）。 */
+/** 自動化の結果が会話に直接届いたもの（`openclawAutomation.kind = cron`。アプリの ChatMessage.automationResult と同じ）。 */
+export function isAutomationResult(message) {
+  return message?.openclawAutomation?.kind === 'cron';
+}
+
+/**
+ * 通知にする応答。最後の利用者の文より後の、最後のエージェントの応答（エラー・お知らせは除く）。
+ * automation は自動化の結果か（通知の種類「自動化」で決める）、timestamp は記録の時刻。
+ */
 export function replyToNotify(messages) {
   const list = (messages ?? []).map((message, index) => ({ message, index }));
   let lastUser = -1;
@@ -160,7 +148,13 @@ export function replyToNotify(messages) {
     if (roleOf(message) !== 'assistant' || isErrorMessage(message) || isNoticeOrHidden(message)) continue;
     const { texts, image } = partsOf(message);
     if (texts.length === 0 && !image) continue;
-    return { id: messageId(message, index), markdown: texts.join('\n'), image };
+    return {
+      id: messageId(message, index),
+      markdown: texts.join('\n'),
+      image,
+      automation: isAutomationResult(message),
+      timestamp: typeof message.timestamp === 'number' ? message.timestamp : null,
+    };
   }
   return null;
 }

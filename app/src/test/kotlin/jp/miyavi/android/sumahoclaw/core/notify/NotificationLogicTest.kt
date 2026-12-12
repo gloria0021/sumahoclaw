@@ -2,8 +2,6 @@ package jp.miyavi.android.sumahoclaw.core.notify
 
 import jp.miyavi.android.sumahoclaw.core.data.ChatMessage
 import jp.miyavi.android.sumahoclaw.core.data.MessagePart
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -11,18 +9,34 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NotificationLogicTest {
-    private fun msg(id: String, role: ChatMessage.Role, text: String? = null, error: Boolean = false, image: Boolean = false) = ChatMessage(
+    private fun msg(
+        id: String, role: ChatMessage.Role, text: String? = null, error: Boolean = false, image: Boolean = false,
+        timestamp: Long? = null, automation: Boolean = false,
+    ) = ChatMessage(
         id = id, role = role,
         parts = listOfNotNull(text?.let { MessagePart.Text(it) }, if (image) MessagePart.Image("u", null, "image/png") else null),
-        timestamp = null, runId = null, isError = error, truncated = false,
+        timestamp = timestamp, runId = null, isError = error, truncated = false, automationResult = automation,
     )
 
     @Test
-    fun completion_onlyRunningToIdle() {
-        assertTrue(isRunCompleted(true, false))
-        assertFalse(isRunCompleted(null, false))
-        assertFalse(isRunCompleted(false, false))
-        assertFalse(isRunCompleted(true, true))
+    fun sessionChange_completionAndIdleActivity() {
+        fun o(running: Boolean, at: Long?) = ObservedSession(running, at)
+        assertNull(sessionChange(null, o(false, 5)))
+        assertNull(sessionChange(o(false, 5), o(true, 6)))
+        assertEquals(SessionChange.Completed, sessionChange(o(true, 6), o(false, 7)))
+        assertEquals(SessionChange.Committed(7), sessionChange(o(false, 7), o(false, 9)))
+        assertNull(sessionChange(o(false, 9), o(false, 9)))
+        assertNull(sessionChange(o(false, null), o(false, 9)))
+    }
+
+    // 止まったままの動きでは、それより新しく会話に届いた自動化の結果だけを通知する（マスター指摘 2026-12-13）
+    @Test
+    fun idleActivity_onlyNewAutomationResults() {
+        val a = ChatMessage.Role.ASSISTANT
+        assertTrue(isNewAutomationResult(msg("r", a, "今日の予定", timestamp = 10, automation = true), since = 5))
+        assertFalse(isNewAutomationResult(msg("r", a, "今日の予定", timestamp = 5, automation = true), since = 5))
+        assertFalse(isNewAutomationResult(msg("r", a, "普段の応答", timestamp = 10), since = 5))
+        assertFalse(isNewAutomationResult(msg("r", a, "時刻なし", automation = true), since = 5))
     }
 
     @Test
@@ -46,28 +60,5 @@ class NotificationLogicTest {
         val long = notificationText(msg("c", ChatMessage.Role.ASSISTANT, "あ".repeat(400)), "画像")
         assertEquals(301, long.length)
         assertTrue(long.endsWith("…"))
-    }
-
-    @Test
-    fun automationFailure_onlyFinishedErrors() {
-        fun obj(s: String) = Json.parseToJsonElement(s) as JsonObject
-        val failed = automationFailure(obj("""{"action":"finished","jobId":"j1","status":"error","error":"timeout\nmore","job":{"id":"j1","name":"Daily","agentId":"oracle"}}"""))
-        assertEquals("Daily", failed?.name)
-        assertEquals("timeout", failed?.error)
-        assertEquals("j1", automationFailure(obj("""{"action":"finished","jobId":"j1","job":{"id":"j1","state":{"lastRunStatus":"error"}}}"""))?.jobId)
-        assertNull(automationFailure(obj("""{"action":"finished","jobId":"j1","status":"ok"}""")))
-        assertNull(automationFailure(obj("""{"action":"started","jobId":"j1","status":"error"}""")))
-    }
-
-    // 結果を届けない（届け方 none）ジョブの実行は通知しない（マスター指摘 2026-12-12）
-    @Test fun silentJobsAreRecognizedFromTheSessionKeyAndDelivery() {
-        assertEquals("e9efcedd", automationJobId("agent:oracle:cron:e9efcedd"))
-        assertEquals("e9efcedd", automationJobId("agent:oracle:cron:e9efcedd:run:1"))
-        assertNull(automationJobId("agent:oracle:main"))
-        assertNull(automationJobId("agent:oracle:cron:"))
-        fun job(json: String) = Json.parseToJsonElement(json) as JsonObject
-        assertTrue(isSilentDelivery(job("""{"delivery":{"mode":"none","channel":"last"}}""")))
-        assertFalse(isSilentDelivery(job("""{"delivery":{"mode":"announce"}}""")))
-        assertFalse(isSilentDelivery(job("""{}""")))
     }
 }

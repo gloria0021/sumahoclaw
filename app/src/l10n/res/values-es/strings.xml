@@ -713,11 +713,8 @@
     <string name="notify_approval_target">Destino: %1$s</string>
     <string name="notify_approval_title">Se solicita aprobación · %1$s</string>
     <string name="notify_approval_unconfirmed">No se pudo comprobar si llegó. Toca para comprobarlo en la app</string>
-    <string name="notify_automation_failed">La ejecución falló</string>
     <string name="notify_channel_approvals">Aprobaciones pendientes</string>
     <string name="notify_channel_approvals_desc">Te avisa cuando un agente solicita aprobación</string>
-    <string name="notify_channel_automation">Fallos de automatización</string>
-    <string name="notify_channel_automation_desc">Te avisa cuando falla la ejecución de una automatización</string>
     <string name="notify_channel_connection">Conexión persistente</string>
     <string name="notify_channel_connection_desc">Indica que se mantiene la conexión con el Gateway para poder recibir notificaciones</string>
     <string name="notify_channel_replies_desc">Te avisa cuando %1$s termina de responder</string>
@@ -910,7 +907,7 @@
     <string name="settings_language_system">Sistema</string>
     <string name="settings_notify_approvals">Aprobaciones pendientes</string>
     <string name="settings_notify_automation">Automatización</string>
-    <string name="settings_notify_automation_desc">Cuando un trabajo termina o falla</string>
+    <string name="settings_notify_automation_desc">Cuando llega a una conversación el resultado de un trabajo</string>
     <string name="settings_notify_background">Conexión permanente</string>
     <string name="settings_notify_background_desc">Recibe notificaciones aunque la app esté cerrada. Aumenta el consumo de batería</string>
     <string name="settings_notify_battery">Optimización de batería</string>

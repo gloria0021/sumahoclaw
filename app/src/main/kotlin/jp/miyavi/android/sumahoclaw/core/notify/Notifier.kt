@@ -38,7 +38,8 @@ import kotlinx.serialization.json.put
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * 通知のまとめ役（spec 006）。アプリ全体の出来事を見て、応答の完了・承認待ち・自動化の失敗を通知し、常駐を始める・止める。
+ * 通知のまとめ役（spec 006）。アプリ全体の出来事を見て、応答の完了・自動化の結果・承認待ちを通知し、常駐を始める・止める。
+ * 通知するのは会話に出たメッセージだけ（マスター指摘 2026-12-13。会話に無いものを通知すると、開いても見当たらず混乱する）。
  * 接続は既存の GatewayClient をそのまま使う（新しい接続を作らない。plan Summary）。
  */
 internal class Notifier(
@@ -58,14 +59,11 @@ internal class Notifier(
     val center = NotificationCenter(context)
     private val notified = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     @Volatile private var config = NotificationSettings()
-    /** 会話ごとの「実行中か」（前の状態が無い会話では完了としない）。 */
-    private val running = ConcurrentHashMap<String, Boolean>()
-    /** ジョブごとの「結果を届けない」か（ジョブの id → 調べた時刻と答え）。届け方はめったに変わらないので少し覚える。 */
-    private val silentJobs = ConcurrentHashMap<String, Pair<Long, Boolean>>()
+    /** 会話ごとの「実行中か」と最後の動きの時刻（前の状態が無い会話では通知しない）。 */
+    private val observed = ConcurrentHashMap<String, ObservedSession>()
     private val shownApprovals = mutableSetOf<ApprovalKey>()
     /** 通知のボタンで決めて、結果を出している承認（一覧から消えても結果の通知は消さない）。 */
     val decidedApprovals: MutableSet<ApprovalKey> = ConcurrentHashMap.newKeySet()
-    private val shownFailures = ConcurrentHashMap.newKeySet<String>()
     @Volatile private var wantService = false
     /** 常駐が要るか（通知と裏での接続がオンで、接続情報がある）。端末の起動で待つのに使う。 */
     private val serviceWanted = kotlinx.coroutines.flow.MutableStateFlow(false)
@@ -85,9 +83,8 @@ internal class Notifier(
         scope.launch { settings.notifications.collect { config = it } }
         scope.launch {
             gateway.events.collect { event ->
-                when (event.name) {
-                    "sessions.changed" -> (event.payload as? JsonObject)?.obj("session")?.let { Parse.session(it) }?.let(::onSession)
-                    "cron" -> automationFailure(event.payload as? JsonObject)?.let(::onAutomationFailure)
+                if (event.name == "sessions.changed") {
+                    (event.payload as? JsonObject)?.obj("session")?.let { Parse.session(it) }?.let(::onSession)
                 }
             }
         }
@@ -181,10 +178,10 @@ internal class Notifier(
      * 本文を解いた応答の通知（spec 011）。同じ応答は 006 と同じ印で重ねて出さない。印は表示し終えてから付ける
      * （先に付けると、FCM で起きたプロセスが表示の前に止められたとき、二度と出ない。CJ レビュー 2026-12-06）。
      */
-    suspend fun showPushReply(agentId: String?, sessionKey: String, content: jp.miyavi.android.sumahoclaw.core.push.ReplyContent) {
+    suspend fun showPushReply(agentId: String?, sessionKey: String, automation: Boolean, content: jp.miyavi.android.sumahoclaw.core.push.ReplyContent) {
         val config = currentConfig()
-        if (!config.enabled || !wantsReply(sessionKey) || foreground.isViewing(sessionKey)) return
-        val id = agentId ?: return showPushPlaceholder(jp.miyavi.android.sumahoclaw.core.push.PushKind.REPLY, sessionKey, null)
+        if (!config.enabled || !wantsReply(automation) || foreground.isViewing(sessionKey)) return
+        val id = agentId ?: return showPushPlaceholder(jp.miyavi.android.sumahoclaw.core.push.PushKind.REPLY, sessionKey, null, automation)
         replyLock.withLock {
             if (content.replyId != null && notified.getString(sessionKey, null) == content.replyId) return
             val agentName = content.agentName ?: sessions.agents.value.agents.firstOrNull { it.id == id }?.name ?: context.getString(R.string.notify_agent_fallback)
@@ -203,41 +200,30 @@ internal class Notifier(
         center.showApproval(item, content.agentName, content.sessionTitle, item.agentId?.let { avatarOrNull(it) })
     }
 
-    suspend fun showPushAutomationFailure(failure: AutomationFailure) {
-        currentConfig()
-        onAutomationFailure(failure)
-    }
-
     /**
-     * この会話の応答を通知するか。普段の会話は「応答の完了」、自動化（ジョブ）の会話は「自動化」で決める（互いに独立。
-     * マスター指定 2026-12-09。見回りのたびに鳴っていた。自動化は応答と失敗を 1 つのスイッチにまとめた。マスター指定 2026-12-10）。
-     * 自動化の会話は、記録の印（`createdVia: cron`）か会話のキー（`agent:<id>:cron:…`）で見分ける（即時通知はキーしか届かない）
+     * 応答を通知するか。普段の応答は「応答の完了」、会話に届いた自動化の結果は「自動化」で決める（互いに独立。
+     * マスター指定 2026-12-09・2026-12-10）。どちらかはメッセージで決まる（[ChatMessage.automationResult]、即時通知は `automation`）。
      */
-    fun wantsReply(sessionKey: String, automation: Boolean = false): Boolean {
-        val job = automation || jp.miyavi.android.sumahoclaw.core.data.isAutomationSessionKey(sessionKey)
-        return if (job) config.notifyAutomation else config.notifyReplies
-    }
+    fun wantsReply(automation: Boolean): Boolean = if (automation) config.notifyAutomation else config.notifyReplies
 
     /** 種類ごとの通知がオンか（受け取ったときに、つなぐ前に確かめる。spec 011）。 */
     suspend fun wants(kind: jp.miyavi.android.sumahoclaw.core.push.PushKind): Boolean {
         val config = currentConfig()
         if (!config.enabled) return false
         return when (kind) {
-            // どちらの応答かは会話のキーで [wantsReply] が決める
+            // どちらの応答かは知らせの印で [wantsReply] が決める
             jp.miyavi.android.sumahoclaw.core.push.PushKind.REPLY -> config.notifyReplies || config.notifyAutomation
             jp.miyavi.android.sumahoclaw.core.push.PushKind.APPROVAL -> config.notifyApprovals
-            jp.miyavi.android.sumahoclaw.core.push.PushKind.AUTOMATION_FAILURE -> config.notifyAutomation
             else -> true
         }
     }
 
     /** 本文を解けず、Gateway からも取れなかったときの題だけの通知（spec 011 FR-022）。 */
-    fun showPushPlaceholder(kind: jp.miyavi.android.sumahoclaw.core.push.PushKind, ref: String, agentId: String?) {
+    fun showPushPlaceholder(kind: jp.miyavi.android.sumahoclaw.core.push.PushKind, ref: String, agentId: String?, automation: Boolean = false) {
         if (!config.enabled) return
         when (kind) {
-            jp.miyavi.android.sumahoclaw.core.push.PushKind.REPLY -> if (wantsReply(ref) && !foreground.isViewing(ref)) center.showPlaceholder(kind, ref, agentId)
+            jp.miyavi.android.sumahoclaw.core.push.PushKind.REPLY -> if (wantsReply(automation) && !foreground.isViewing(ref)) center.showPlaceholder(kind, ref, agentId)
             jp.miyavi.android.sumahoclaw.core.push.PushKind.APPROVAL -> if (config.notifyApprovals && !foreground.inForeground.value) center.showPlaceholder(kind, ref, agentId)
-            jp.miyavi.android.sumahoclaw.core.push.PushKind.AUTOMATION_FAILURE -> if (config.notifyAutomation && !foreground.inForeground.value) center.showPlaceholder(kind, ref, agentId)
             else -> Unit
         }
     }
@@ -249,19 +235,6 @@ internal class Notifier(
         }.getOrNull() ?: return ReplyResult.FAILED
         val session = rows.mapNotNull { (it as? JsonObject)?.let(Parse::session) }.firstOrNull { it.key == sessionKey } ?: return ReplyResult.FAILED
         return notifyReply(session, timeoutMs)
-    }
-
-    /**
-     * 自動化の会話で、そのジョブの届け方が none（結果をどこにも届けない）か。ジョブを読めなければ false（今までどおり通知する）。
-     */
-    private suspend fun isSilentAutomation(sessionKey: String, timeoutMs: Long): Boolean {
-        val jobId = automationJobId(sessionKey) ?: return false
-        val now = android.os.SystemClock.elapsedRealtime()
-        silentJobs[jobId]?.takeIf { now - it.first < SILENT_JOB_CACHE_MS }?.let { return it.second }
-        val job = runCatching {
-            gateway.request("cron.get", buildJsonObject { put("id", jobId) }, timeoutMs).asObject()?.let { it.obj("job") ?: it }
-        }.getOrNull() ?: return false
-        return isSilentDelivery(job).also { silentJobs[jobId] = now to it }
     }
 
     /** 応答の通知の結果。SUPPRESSED は決まりで出さなかった（開いている・オフ・通知済み）。FAILED は取れなかった。 */
@@ -299,8 +272,17 @@ internal class Notifier(
     }
 
     private fun onSession(session: SessionSummary, notify: Boolean = true) {
-        val was = running.put(session.key, session.running)
-        if (notify && isRunCompleted(was, session.running)) scope.launch { notifyReply(session) }
+        // 自動化の会話（作業用）は一覧にも出さないので見ない。結果は届け先の会話に届いたときに通知する（FR-021）
+        if (session.isAutomation) return
+        val prev = observed[session.key]
+        val next = ObservedSession(session.running, session.updatedAt ?: prev?.updatedAt)
+        observed[session.key] = next
+        if (!notify) return
+        when (val change = sessionChange(prev, next)) {
+            SessionChange.Completed -> scope.launch { notifyReply(session) }
+            is SessionChange.Committed -> scope.launch { notifyReply(session, automationSince = change.since) }
+            null -> Unit
+        }
     }
 
     private suspend fun catchUp(notify: Boolean) {
@@ -310,10 +292,15 @@ internal class Notifier(
         rows.mapNotNull { (it as? JsonObject)?.let(Parse::session) }.forEach { onSession(it, notify) }
     }
 
-    private suspend fun notifyReply(session: SessionSummary, timeoutMs: Long = GatewayClient.DEFAULT_REQUEST_TIMEOUT_MS): ReplyResult {
-        if (!config.enabled || !wantsReply(session.key, session.isAutomation) || foreground.isViewing(session.key)) return ReplyResult.SUPPRESSED
-        // 結果を届けない（届け方 none）ジョブの実行は、会話に出ないのと同じく通知もしない（マスター指摘 2026-12-12）
-        if (isSilentAutomation(session.key, timeoutMs)) return ReplyResult.SUPPRESSED
+    /**
+     * 会話の最後の応答を通知する。[automationSince] があれば（止まったままの動き）、それより新しい自動化の結果だけを通知する。
+     */
+    private suspend fun notifyReply(
+        session: SessionSummary,
+        timeoutMs: Long = GatewayClient.DEFAULT_REQUEST_TIMEOUT_MS,
+        automationSince: Long? = null,
+    ): ReplyResult {
+        if (!config.enabled || !(config.notifyReplies || config.notifyAutomation) || foreground.isViewing(session.key)) return ReplyResult.SUPPRESSED
         val agentId = session.agentId ?: return ReplyResult.FAILED
         val messages = runCatching {
             gateway.request("chat.history", buildJsonObject {
@@ -323,6 +310,8 @@ internal class Notifier(
             }, timeoutMs).asObject()?.array("messages").orEmpty()
         }.getOrNull()?.mapIndexedNotNull { i, el -> (el as? JsonObject)?.let { Parse.message(it, i) } } ?: return ReplyResult.FAILED
         val reply = replyToNotify(messages) ?: return ReplyResult.FAILED
+        if (automationSince != null && !isNewAutomationResult(reply, automationSince)) return ReplyResult.SUPPRESSED
+        if (!wantsReply(reply.automationResult)) return ReplyResult.SUPPRESSED
         // 同じ応答は重ねて出さない（つなぎ直し・プロセスの再起動を越えて。即時通知と同じ印。印は表示し終えてから付ける）
         replyLock.withLock {
             if (notified.getString(session.key, null) == reply.id) return ReplyResult.SUPPRESSED
@@ -386,16 +375,9 @@ internal class Notifier(
         return avatars.load(sessions.agents.value.agents.firstOrNull { it.id == agentId }, AVATAR_PX, circle = true)
     }
 
-    private fun onAutomationFailure(failure: AutomationFailure) {
-        if (!config.enabled || !config.notifyAutomation || foreground.inForeground.value) return
-        if (!shownFailures.add("${failure.jobId}:${failure.runAt}")) return
-        center.showAutomationFailure(failure)
-    }
-
     private companion object {
         const val PREFS = "notified_replies"
         const val HISTORY_LIMIT = 6
-        const val SILENT_JOB_CACHE_MS = 10 * 60_000L
         const val CATCH_UP_LIMIT = 200
         /** 常時接続がオフのとき、裏に回ってから接続を休むまでの待ち時間（マスター指定 2026-11-26）。 */
         const val BACKGROUND_GRACE_MS = 60_000L

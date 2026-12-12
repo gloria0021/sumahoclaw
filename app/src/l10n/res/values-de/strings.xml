@@ -708,11 +708,8 @@
     <string name="notify_approval_target">Ziel: %1$s</string>
     <string name="notify_approval_title">Freigabe angefordert · %1$s</string>
     <string name="notify_approval_unconfirmed">Zustellung konnte nicht bestätigt werden. Tippen, um in der App nachzusehen</string>
-    <string name="notify_automation_failed">Ausführung fehlgeschlagen</string>
     <string name="notify_channel_approvals">Ausstehende Freigaben</string>
     <string name="notify_channel_approvals_desc">Benachrichtigt dich, wenn ein Agent eine Freigabe anfordert</string>
-    <string name="notify_channel_automation">Fehlgeschlagene Automatisierungen</string>
-    <string name="notify_channel_automation_desc">Benachrichtigt dich, wenn eine Automatisierung fehlschlägt</string>
     <string name="notify_channel_connection">Dauerhafte Verbindung</string>
     <string name="notify_channel_connection_desc">Zeigt an, dass die Verbindung zum Gateway aufrechterhalten wird, damit du Benachrichtigungen erhältst</string>
     <string name="notify_channel_replies_desc">Benachrichtigt dich, wenn %1$s mit der Antwort fertig ist</string>
@@ -904,7 +901,7 @@
     <string name="settings_language_system">System</string>
     <string name="settings_notify_approvals">Ausstehende Genehmigungen</string>
     <string name="settings_notify_automation">Automatisierung</string>
-    <string name="settings_notify_automation_desc">Wenn ein Job abgeschlossen wird oder fehlschlägt</string>
+    <string name="settings_notify_automation_desc">Wenn ein Job-Ergebnis in einer Unterhaltung eintrifft</string>
     <string name="settings_notify_background">Dauerhaft verbunden</string>
     <string name="settings_notify_background_desc">Benachrichtigungen auch bei geschlossener App erhalten. Erhöht den Akkuverbrauch</string>
     <string name="settings_notify_battery">Akkuoptimierung</string>

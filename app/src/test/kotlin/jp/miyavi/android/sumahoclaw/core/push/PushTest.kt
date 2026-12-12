@@ -46,7 +46,10 @@ class PushTest {
         val approval = parsePushMessage(mapOf("v" to "1", "kind" to "approval", "at" to "5", "approvalKind" to "exec", "approvalId" to "a1"))!!
         assertEquals("exec:a1", approval.ref)
         assertEquals(ApprovalKind.EXEC, approval.approvalKey!!.kind)
-        assertEquals("j", parsePushMessage(mapOf("kind" to "automation-failure", "jobId" to "j", "at" to "1"))!!.ref)
+        // 自動化の失敗はやめた（会話に出ないものは通知しない。マスター指摘 2026-12-13）。古い送り手から届いても何もしない
+        assertNull(parsePushMessage(mapOf("kind" to "automation-failure", "jobId" to "j", "at" to "1")))
+        assertTrue(parsePushMessage(mapOf("kind" to "reply", "at" to "1", "sessionKey" to "s", "automation" to "1"))!!.automation)
+        assertFalse(reply.automation)
         assertFalse(parsePushMessage(mapOf("v" to "2", "kind" to "reply", "at" to "1"))!!.supported)
         assertTrue(reply.expired(1796513583849 + PushProtocol.MAX_AGE_MS + 1))
         assertFalse(reply.expired(1796513583849 + 1000))
@@ -64,12 +67,6 @@ class PushTest {
         assertEquals(listOf("/w"), content.approval.target)
         assertEquals("s", content.approval.sessionKey)
         assertNull(parseApprovalContent(message, """{"detail":""}"""))
-    }
-
-    @Test fun automationContentCarriesRunAt() {
-        val content = parseAutomationContent("""{"name":"朝","error":"boom","runAt":9}""")!!
-        assertEquals(9L, content.runAt)
-        assertNull(parseAutomationContent("""{"name":"朝"}""")!!.runAt)
     }
 
     @Test fun replyContentImageOnly() {

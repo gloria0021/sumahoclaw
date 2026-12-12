@@ -16,7 +16,7 @@ import kotlinx.serialization.json.jsonObject
 
 /** 送り手から届く出来事の種類（spec 011 contracts/fcm-message.md）。 */
 internal enum class PushKind(val wire: String) {
-    REPLY("reply"), APPROVAL("approval"), APPROVAL_RESOLVED("approval-resolved"), AUTOMATION_FAILURE("automation-failure"), TEST("test");
+    REPLY("reply"), APPROVAL("approval"), APPROVAL_RESOLVED("approval-resolved"), TEST("test");
 
     companion object {
         fun of(wire: String?): PushKind? = entries.firstOrNull { it.wire == wire }
@@ -32,7 +32,8 @@ internal data class PushMessage(
     val sessionKey: String?,
     val approvalKind: ApprovalKind?,
     val approvalId: String?,
-    val jobId: String?,
+    /** 応答が会話に届いた自動化の結果か（通知の種類「自動化」で決める）。 */
+    val automation: Boolean,
     val body: String?,
 ) {
     /** この版の本文を読めるか。知らない版なら題だけの通知にする（黙って捨てない）。 */
@@ -42,7 +43,6 @@ internal data class PushMessage(
     val ref: String get() = when (kind) {
         PushKind.REPLY -> sessionKey.orEmpty()
         PushKind.APPROVAL, PushKind.APPROVAL_RESOLVED -> "${approvalKind?.let(::approvalWire).orEmpty()}:${approvalId.orEmpty()}"
-        PushKind.AUTOMATION_FAILURE -> jobId.orEmpty()
         PushKind.TEST -> ""
     }
 
@@ -78,7 +78,7 @@ internal fun parsePushMessage(data: Map<String, String>): PushMessage? {
             else -> null
         },
         approvalId = data["approvalId"]?.takeIf(String::isNotBlank),
-        jobId = data["jobId"]?.takeIf(String::isNotBlank),
+        automation = data["automation"] == "1",
         body = data["body"]?.takeIf(String::isNotBlank),
     )
 }
@@ -93,8 +93,6 @@ internal fun PushMessage.expired(now: Long): Boolean {
 
 internal data class ReplyContent(val agentName: String?, val sessionTitle: String?, val text: String, val replyId: String?, val imageOnly: Boolean)
 
-internal data class AutomationContent(val name: String?, val error: String?, val runAt: Long?)
-
 private val bodyJson = Json { ignoreUnknownKeys = true }
 
 private fun parseObject(plain: String): JsonObject? = runCatching { bodyJson.parseToJsonElement(plain).jsonObject }.getOrNull()
@@ -105,11 +103,6 @@ internal fun parseReplyContent(plain: String): ReplyContent? {
     val image = obj.bool("image") == true
     if (text.isBlank() && !image) return null
     return ReplyContent(obj.string("agentName"), obj.string("sessionTitle"), text, obj.string("replyId"), image && text.isBlank())
-}
-
-internal fun parseAutomationContent(plain: String): AutomationContent? {
-    val obj = parseObject(plain) ?: return null
-    return AutomationContent(obj.string("name"), obj.string("error"), obj.long("runAt"))
 }
 
 /** 承認の本文から、006 と同じ承認待ち（[PendingApproval]）を作る。名前と会話名も返す。 */

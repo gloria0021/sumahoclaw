@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// SumahoClaw の即時通知の送り手（spec 011）。Gateway に operator としてつなぎ、応答の完了・承認待ち・自動化の失敗を
+// SumahoClaw の即時通知の送り手（spec 011）。Gateway に operator としてつなぎ、応答の完了・自動化の結果・承認待ちを
 // 登録された端末へ FCM で送る。本文は端末ごとの鍵で暗号化する。OpenClaw には手を入れない。
 //
 //   node sender.mjs            # 常駐（systemd のユーザーサービスから）
@@ -10,8 +10,8 @@
 import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { aadOf, automationBody, encryptBody, fitApproval, MESSAGE_VERSION, refOf, replyBody, replyToNotify } from './lib/content.mjs';
-import { agentNames, approvalEvent, automationFailure, automationJobId, isSilentJob, readApproval, readSession, RunTracker } from './lib/detect.mjs';
+import { aadOf, encryptBody, fitApproval, MESSAGE_VERSION, refOf, replyBody, replyToNotify } from './lib/content.mjs';
+import { agentNames, approvalEvent, readApproval, readSession, SessionTracker } from './lib/detect.mjs';
 import { buildMessage, DATA_LIMIT_BYTES, dataBytes, FcmClient } from './lib/fcm.mjs';
 import { createDeviceIdentity, GatewayConnection } from './lib/gateway.mjs';
 import { createHandler, listen } from './lib/http.mjs';
@@ -20,8 +20,7 @@ import { readJson, Registry, writeJsonPrivate } from './lib/registry.mjs';
 const VERSION = '1.0.0';
 const HISTORY_LIMIT = 6;
 const CATCH_UP_LIMIT = 200;
-const SILENT_JOB_CACHE_MS = 10 * 60_000;
-const TTL = { reply: 3600, 'approval-resolved': 600, 'automation-failure': 86400, test: 60 };
+const TTL = { reply: 3600, 'approval-resolved': 600, test: 60 };
 
 const log = (text) => console.log(`${new Date().toISOString()} ${text}`);
 const expandHome = (path) => (path?.startsWith('~/') ? join(homedir(), path.slice(2)) : path);
@@ -96,7 +95,7 @@ async function main() {
     process.exit(result === 'connected' ? 0 : 1);
   }
 
-  const tracker = new RunTracker();
+  const tracker = new SessionTracker();
   const titles = new Map();
   let names = new Map();
   const lastReply = new Map();
@@ -139,29 +138,12 @@ async function main() {
     }
   };
 
-  // ジョブごとの「結果を届けない」か（id → [調べた時刻, 答え]）
-  const silentJobs = new Map();
-  const isSilentAutomation = async (key) => {
-    const jobId = automationJobId(key);
-    if (!jobId) return false;
-    const cached = silentJobs.get(jobId);
-    if (cached && Date.now() - cached[0] < SILENT_JOB_CACHE_MS) return cached[1];
-    try {
-      const res = await gateway.request('cron.get', { id: jobId });
-      const silent = isSilentJob(res?.job ?? res);
-      silentJobs.set(jobId, [Date.now(), silent]);
-      return silent;
-    } catch (error) {
-      // 読めなければ今までどおり通知する
-      log(`cron.get failed: ${error.message}`);
-      return false;
-    }
-  };
-
-  const onReplyCompleted = async (session) => {
+  /**
+   * 会話に出たメッセージを知らせる（マスター指摘 2026-12-13。会話に無いものを知らせると、開いても見当たらず混乱する）。
+   * 応答の完了は最後の応答を、止まったままの動き（[since] あり）は、それより新しい自動化の結果だけを知らせる。
+   */
+  const onSessionActivity = async (session, since) => {
     if (!session.agentId || registry.devices.length === 0) return;
-    // 結果を届けない（届け方 none）ジョブの実行は、会話に出ないのと同じく通知もしない（マスター指摘 2026-12-12）
-    if (await isSilentAutomation(session.key)) return;
     let payload;
     try {
       payload = await gateway.request('chat.history', { sessionKey: session.key, agentId: session.agentId, limit: HISTORY_LIMIT });
@@ -171,23 +153,26 @@ async function main() {
     }
     const reply = replyToNotify(payload?.messages);
     if (!reply || lastReply.get(session.key) === reply.id) return;
+    if (since !== undefined && !(reply.automation && (reply.timestamp ?? 0) > since)) return;
     lastReply.set(session.key, reply.id);
     const body = replyBody(reply, { agentName: await agentName(session.agentId), sessionTitle: session.title ?? titles.get(session.key) ?? null });
-    await broadcast('reply', { agentId: session.agentId, sessionKey: session.key }, body, TTL.reply);
+    const fields = { agentId: session.agentId, sessionKey: session.key, ...(reply.automation ? { automation: '1' } : {}) };
+    await broadcast('reply', fields, body, TTL.reply);
   };
 
   const observeSession = (row, notify = true) => {
     const session = readSession(row);
     if (!session) return;
     if (session.title) titles.set(session.key, session.title);
-    if (tracker.observe(session, { notify })) onReplyCompleted(session).catch((e) => log(`reply: ${e.message}`));
+    const change = tracker.observe(session, { notify });
+    if (change) onSessionActivity(session, change.since).catch((e) => log(`reply: ${e.message}`));
   };
 
   gateway.on('hello', async () => {
     try {
       await gateway.request('sessions.subscribe', {});
       await refreshAgents();
-      // 切れていたあいだに終わった応答を補う（初めて見た会話では出さない）
+      // 切れていたあいだに終わった応答・届いた自動化の結果を補う（初めて見た会話では出さない）
       const list = await gateway.request('sessions.list', { limit: CATCH_UP_LIMIT });
       for (const row of list?.sessions ?? []) observeSession(row);
       if (process.env.SUMAHOCLAW_PUSH_DEBUG) log(`debug seeded ${list?.sessions?.length ?? 0} sessions, running ${(list?.sessions ?? []).filter((r) => readSession(r)?.running).map((r) => r.key).join(' ')}`);
@@ -204,14 +189,6 @@ async function main() {
         log(`debug sessions.changed top=${Object.keys(payload ?? {}).join(',')} key=${row?.key ?? payload?.key} hasActiveRun=${row?.hasActiveRun}/${payload?.hasActiveRun} status=${row?.status}/${payload?.status}`);
       }
       if (payload?.session) observeSession(payload.session);
-      return;
-    }
-    if (name === 'cron') {
-      const failure = automationFailure(payload);
-      if (failure && registry.devices.length) {
-        broadcast('automation-failure', { agentId: failure.agentId, jobId: failure.jobId }, automationBody(failure), TTL['automation-failure'])
-          .catch((e) => log(`cron: ${e.message}`));
-      }
       return;
     }
     const approval = approvalEvent(name);

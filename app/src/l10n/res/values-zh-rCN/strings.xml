@@ -703,11 +703,8 @@
     <string name="notify_approval_target">对象：%1$s</string>
     <string name="notify_approval_title">请求审批 · %1$s</string>
     <string name="notify_approval_unconfirmed">无法确认是否已送达。点按后将在应用中确认</string>
-    <string name="notify_automation_failed">运行失败</string>
     <string name="notify_channel_approvals">待审批</string>
     <string name="notify_channel_approvals_desc">智能体请求审批时通知你</string>
-    <string name="notify_channel_automation">自动化失败</string>
-    <string name="notify_channel_automation_desc">自动化运行失败时通知你</string>
     <string name="notify_channel_connection">常驻连接</string>
     <string name="notify_channel_connection_desc">表示正在保持与 Gateway 的连接，以便接收通知</string>
     <string name="notify_channel_replies_desc">%1$s 回复完成时通知你</string>
@@ -898,7 +895,7 @@
     <string name="settings_language_system">跟随系统</string>
     <string name="settings_notify_approvals">待审批</string>
     <string name="settings_notify_automation">自动化</string>
-    <string name="settings_notify_automation_desc">任务运行完成时和失败时</string>
+    <string name="settings_notify_automation_desc">任务结果送达对话时</string>
     <string name="settings_notify_background">保持连接</string>
     <string name="settings_notify_background_desc">即使关闭应用也能接收通知。会增加耗电</string>
     <string name="settings_notify_battery">电池优化</string>

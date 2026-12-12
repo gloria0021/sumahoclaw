@@ -713,11 +713,8 @@
     <string name="notify_approval_target">Cible : %1$s</string>
     <string name="notify_approval_title">Approbation demandée · %1$s</string>
     <string name="notify_approval_unconfirmed">Impossible de vérifier la réception. Touchez pour vérifier dans l\'app</string>
-    <string name="notify_automation_failed">Échec de l\'exécution</string>
     <string name="notify_channel_approvals">Approbations en attente</string>
     <string name="notify_channel_approvals_desc">Vous avertit lorsqu\'un agent demande une approbation</string>
-    <string name="notify_channel_automation">Échecs d\'automatisation</string>
-    <string name="notify_channel_automation_desc">Vous avertit lorsqu\'une exécution d\'automatisation échoue</string>
     <string name="notify_channel_connection">Connexion persistante</string>
     <string name="notify_channel_connection_desc">Indique que la connexion à Gateway est maintenue pour vous permettre de recevoir des notifications</string>
     <string name="notify_channel_replies_desc">Vous avertit lorsque %1$s a fini de répondre</string>
@@ -910,7 +907,7 @@
     <string name="settings_language_system">Système</string>
     <string name="settings_notify_approvals">Approbations en attente</string>
     <string name="settings_notify_automation">Automatisation</string>
-    <string name="settings_notify_automation_desc">Quand une tâche se termine ou échoue</string>
+    <string name="settings_notify_automation_desc">Lorsqu\'un résultat de tâche arrive dans une conversation</string>
     <string name="settings_notify_background">Connexion permanente</string>
     <string name="settings_notify_background_desc">Recevez des notifications même lorsque l\'application est fermée. Consomme plus de batterie</string>
     <string name="settings_notify_battery">Optimisation de la batterie</string>

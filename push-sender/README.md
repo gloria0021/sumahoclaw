@@ -1,6 +1,6 @@
 # SumahoClaw push sender
 
-SumahoClaw の自分用ビルド（flavor `push`）に、OpenClaw Gateway の出来事（応答の完了・承認待ち・自動化の失敗）を FCM で即時に届ける送り手です。
+SumahoClaw の自分用ビルド（flavor `push`）に、OpenClaw Gateway の出来事（応答の完了・会話に届いた自動化の結果・承認待ち）を FCM で即時に届ける送り手です。会話に出ないもの（自動化の作業用の会話・自動化の失敗）は送りません。
 仕様は [`specs/011-push-notifications/`](../specs/011-push-notifications/spec.md)。
 
 - OpenClaw には手を入れません。Gateway に operator（読み取りと承認の出来事だけ）として WebSocket でつなぎ、公開のプロトコルだけを使います

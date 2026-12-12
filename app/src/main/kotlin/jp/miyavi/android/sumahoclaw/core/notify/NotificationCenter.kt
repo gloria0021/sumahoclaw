@@ -45,10 +45,6 @@ internal class NotificationCenter(private val context: Context) {
                     description = context.getString(R.string.notify_channel_approvals_desc)
                     enableVibration(true)
                 },
-                NotificationChannel(CHANNEL_AUTOMATION, context.getString(R.string.notify_channel_automation), NotificationManager.IMPORTANCE_HIGH).apply {
-                    description = context.getString(R.string.notify_channel_automation_desc)
-                    enableVibration(true)
-                },
             ),
         )
     }
@@ -142,20 +138,6 @@ internal class NotificationCenter(private val context: Context) {
 
     fun cancel(id: Int) = manager.cancel(id)
 
-    fun showAutomationFailure(failure: AutomationFailure) {
-        val text = failure.error ?: context.getString(R.string.notify_automation_failed)
-        post(
-            failure.jobId.hashCode(),
-            base(CHANNEL_AUTOMATION, context.getString(R.string.notify_automation_failed))
-                .setContentTitle(failure.name ?: context.getString(R.string.notify_automation_failed))
-                .setContentText(text)
-                .setStyle(NotificationCompat.BigTextStyle().bigText(text))
-                .setAutoCancel(true)
-                .setContentIntent(openIntent(OpenTarget.Automation(failure.jobId), failure.jobId.hashCode()))
-                .build(),
-        )
-    }
-
     /**
      * テスト通知。本物の応答の通知と同じ形（エージェントの顔・名前・チャンネル）で出す（マスター指定 2026-11-26）。
      * エージェントを読めていなければ、名前だけ「SumahoClaw」で出す。押すとアプリを開く。
@@ -175,7 +157,7 @@ internal class NotificationCenter(private val context: Context) {
 
     /**
      * 即時通知の本文を解けず、Gateway からも取れなかったときの題だけの通知（spec 011 FR-022）。id は本物と同じにし、
-     * あとで本物が出れば書き換わる。押すとアプリが開く（応答は会話、承認は承認の画面、自動化は詳細）。
+     * あとで本物が出れば書き換わる。押すとアプリが開く（応答は会話、承認は承認の画面）。
      */
     fun showPlaceholder(kind: jp.miyavi.android.sumahoclaw.core.push.PushKind, ref: String, agentId: String?) {
         val app = context.getString(R.string.app_name)
@@ -192,12 +174,6 @@ internal class NotificationCenter(private val context: Context) {
                 base(CHANNEL_APPROVALS, context.getString(R.string.notify_approval_hidden))
                     .setContentTitle(context.getString(R.string.notify_push_approval_placeholder)).setAutoCancel(true)
                     .setContentIntent(openIntent(OpenTarget.Approvals, "approval-push:$ref".hashCode())).build(),
-            )
-            jp.miyavi.android.sumahoclaw.core.push.PushKind.AUTOMATION_FAILURE -> post(
-                ref.hashCode(),
-                base(CHANNEL_AUTOMATION, context.getString(R.string.notify_automation_failed))
-                    .setContentTitle(context.getString(R.string.notify_automation_failed)).setAutoCancel(true)
-                    .setContentIntent(openIntent(OpenTarget.Automation(ref), ref.hashCode())).build(),
             )
             else -> Unit
         }
@@ -267,10 +243,9 @@ internal class NotificationCenter(private val context: Context) {
         private const val REQUEST_CONNECTION = 6_003
         private const val CHANNEL_CONNECTION = "connection"
         private const val CHANNEL_APPROVALS = "approvals-v2"
-        private const val CHANNEL_AUTOMATION = "automation-failures-v2"
         private const val CHANNEL_REPLIES_PREFIX = "replies-v2-"
-        /** 重要度を変える前の版（消す）。 */
-        private val OLD_CHANNELS = setOf("approvals", "automation-failures")
+        /** 重要度を変える前の版と、やめた自動化の失敗の通知（消す。会話に出ないものは通知しない。マスター指摘 2026-12-13）。 */
+        private val OLD_CHANNELS = setOf("approvals", "automation-failures", "automation-failures-v2")
         private const val OLD_REPLIES_PREFIX = "replies-"
         private const val GROUP_REPLIES = "replies"
         private const val TEST_AGENT = "test"

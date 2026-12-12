@@ -1,5 +1,12 @@
 // Gateway の出来事から、端末に知らせるものを見つける（spec 011 research R4）。
-// 判定はアプリの core/notify（Notifier・ReplyCompletion・AutomationFailure・ApprovalsRepository）と同じ。
+// 判定はアプリの core/notify（Notifier・ReplyCompletion・ApprovalsRepository）と同じ。
+// 知らせるのは「会話に出たメッセージ」だけ。アプリの一覧に出さない自動化の会話（作業用）は見ない（マスター指摘 2026-12-13）。
+
+/** 自動化の会話（`agent:<id>:cron:<ジョブの id>…`）のジョブの id。自動化でなければ null（アプリの isAutomationSessionKey と同じ）。 */
+export function automationJobId(key) {
+  const parts = typeof key === 'string' ? key.split(':') : [];
+  return parts.length >= 4 && parts[0] === 'agent' && parts[2] === 'cron' && parts[3] ? parts[3] : null;
+}
 
 /** 会話の行（`sessions.changed` の session、`sessions.list` の行）を読む。 */
 export function readSession(row) {
@@ -9,37 +16,40 @@ export function readSession(row) {
   const title = ['label', 'displayName', 'derivedTitle', 'autoLabel']
     .map((k) => (typeof row[k] === 'string' ? row[k].trim() : ''))
     .find(Boolean) ?? null;
+  const updatedAt = [row.lastActivityAt, row.updatedAt].find((v) => typeof v === 'number') ?? null;
   return {
     key,
     agentId: typeof row.agentId === 'string' ? row.agentId : null,
     title,
     running: row.hasActiveRun === true || row.status === 'running' || row.status === 'queued',
+    updatedAt,
+    // アプリの SessionSummary.isAutomation と同じ見分け方
+    automation: row.createdVia === 'cron' || automationJobId(key) !== null,
   };
 }
 
-/** 会話ごとの「実行中か」を覚え、実行中 → 止まった を完了として返す。初めて見た行では完了としない。 */
-export class RunTracker {
-  #running = new Map();
+/**
+ * 会話ごとの「実行中か」と最後の動きの時刻を覚え、知らせる契機を返す（アプリの Notifier.onSession と同じ）。
+ * - `{ kind: 'completed' }`: 実行中 → 止まった（応答の完了）
+ * - `{ kind: 'committed', since }`: 止まったまま新しい動きがあった（自動化の結果が会話に届いたかもしれない。since より新しいものだけ）
+ * 初めて見た会話と、自動化の会話では何も返さない。
+ */
+export class SessionTracker {
+  #seen = new Map();
 
-  /** @returns 完了なら true */
   observe(session, { notify = true } = {}) {
-    const was = this.#running.get(session.key);
-    this.#running.set(session.key, session.running);
-    return notify && was === true && !session.running;
+    if (session.automation) return null;
+    const prev = this.#seen.get(session.key);
+    // 行に時刻が無ければ変わっていない（差分の行は省いた項目を「変化なし」とする）
+    const updatedAt = session.updatedAt ?? prev?.updatedAt ?? null;
+    this.#seen.set(session.key, { running: session.running, updatedAt });
+    if (!notify || !prev || session.running) return null;
+    if (prev.running) return { kind: 'completed' };
+    if (updatedAt !== null && prev.updatedAt !== null && updatedAt > prev.updatedAt) return { kind: 'committed', since: prev.updatedAt };
+    return null;
   }
 
-  get size() { return this.#running.size; }
-}
-
-/** 自動化の会話（`agent:<id>:cron:<ジョブの id>…`）のジョブの id。自動化でなければ null（アプリの automationJobId と同じ）。 */
-export function automationJobId(key) {
-  const parts = typeof key === 'string' ? key.split(':') : [];
-  return parts.length >= 4 && parts[0] === 'agent' && parts[2] === 'cron' && parts[3] ? parts[3] : null;
-}
-
-/** ジョブの届け方が none（結果をどこにも届けない）か。会話に出ないジョブは通知もしない（アプリの isSilentDelivery と同じ）。 */
-export function isSilentJob(job) {
-  return job?.delivery?.mode === 'none';
+  get size() { return this.#seen.size; }
 }
 
 const APPROVAL_KINDS = { 'exec.approval': 'exec', 'plugin.approval': 'plugin' };
@@ -81,27 +91,6 @@ export function readApproval(kind, row) {
     createdAtMs: created,
     expiresAtMs: expires,
     decisions,
-  };
-}
-
-/** `cron` の出来事が「実行が終わって失敗した」ものなら、その中身（アプリの automationFailure と同じ）。 */
-export function automationFailure(payload) {
-  if (!payload || payload.action !== 'finished') return null;
-  const job = payload.job;
-  const state = job?.state;
-  const status = payload.status ?? state?.lastRunStatus ?? state?.lastStatus;
-  if (status !== 'error') return null;
-  const jobId = payload.jobId ?? job?.id;
-  if (typeof jobId !== 'string') return null;
-  const error = typeof payload.error === 'string'
-    ? payload.error.split('\n').find((line) => line.trim())?.trim() ?? null
-    : null;
-  return {
-    jobId,
-    name: typeof job?.name === 'string' ? job.name : null,
-    agentId: typeof job?.agentId === 'string' ? job.agentId : null,
-    error,
-    runAt: payload.runAtMs ?? state?.lastRunAtMs ?? null,
   };
 }
 

@@ -60,6 +60,8 @@ internal class Notifier(
     @Volatile private var config = NotificationSettings()
     /** 会話ごとの「実行中か」（前の状態が無い会話では完了としない）。 */
     private val running = ConcurrentHashMap<String, Boolean>()
+    /** ジョブごとの「結果を届けない」か（ジョブの id → 調べた時刻と答え）。届け方はめったに変わらないので少し覚える。 */
+    private val silentJobs = ConcurrentHashMap<String, Pair<Long, Boolean>>()
     private val shownApprovals = mutableSetOf<ApprovalKey>()
     /** 通知のボタンで決めて、結果を出している承認（一覧から消えても結果の通知は消さない）。 */
     val decidedApprovals: MutableSet<ApprovalKey> = ConcurrentHashMap.newKeySet()
@@ -249,6 +251,19 @@ internal class Notifier(
         return notifyReply(session, timeoutMs)
     }
 
+    /**
+     * 自動化の会話で、そのジョブの届け方が none（結果をどこにも届けない）か。ジョブを読めなければ false（今までどおり通知する）。
+     */
+    private suspend fun isSilentAutomation(sessionKey: String, timeoutMs: Long): Boolean {
+        val jobId = automationJobId(sessionKey) ?: return false
+        val now = android.os.SystemClock.elapsedRealtime()
+        silentJobs[jobId]?.takeIf { now - it.first < SILENT_JOB_CACHE_MS }?.let { return it.second }
+        val job = runCatching {
+            gateway.request("cron.get", buildJsonObject { put("id", jobId) }, timeoutMs).asObject()?.let { it.obj("job") ?: it }
+        }.getOrNull() ?: return false
+        return isSilentDelivery(job).also { silentJobs[jobId] = now to it }
+    }
+
     /** 応答の通知の結果。SUPPRESSED は決まりで出さなかった（開いている・オフ・通知済み）。FAILED は取れなかった。 */
     enum class ReplyResult { SHOWN, SUPPRESSED, FAILED }
 
@@ -297,6 +312,8 @@ internal class Notifier(
 
     private suspend fun notifyReply(session: SessionSummary, timeoutMs: Long = GatewayClient.DEFAULT_REQUEST_TIMEOUT_MS): ReplyResult {
         if (!config.enabled || !wantsReply(session.key, session.isAutomation) || foreground.isViewing(session.key)) return ReplyResult.SUPPRESSED
+        // 結果を届けない（届け方 none）ジョブの実行は、会話に出ないのと同じく通知もしない（マスター指摘 2026-12-12）
+        if (isSilentAutomation(session.key, timeoutMs)) return ReplyResult.SUPPRESSED
         val agentId = session.agentId ?: return ReplyResult.FAILED
         val messages = runCatching {
             gateway.request("chat.history", buildJsonObject {
@@ -378,6 +395,7 @@ internal class Notifier(
     private companion object {
         const val PREFS = "notified_replies"
         const val HISTORY_LIMIT = 6
+        const val SILENT_JOB_CACHE_MS = 10 * 60_000L
         const val CATCH_UP_LIMIT = 200
         /** 常時接続がオフのとき、裏に回ってから接続を休むまでの待ち時間（マスター指定 2026-11-26）。 */
         const val BACKGROUND_GRACE_MS = 60_000L

@@ -25,3 +25,10 @@ internal fun automationFailure(payload: JsonObject?): AutomationFailure? {
         runAt = payload.long("runAtMs") ?: state?.long("lastRunAtMs"),
     )
 }
+
+/** 自動化の会話（`agent:<id>:cron:<ジョブの id>…`）のジョブの id。自動化の会話でなければ null。 */
+internal fun automationJobId(sessionKey: String): String? =
+    sessionKey.split(':').takeIf { it.size >= 4 && it[0] == "agent" && it[2] == "cron" }?.get(3)?.takeIf(String::isNotBlank)
+
+/** ジョブの届け方が none（結果を会話にもどこにも届けない）か。push-sender の isSilentJob と同じ。 */
+internal fun isSilentDelivery(job: JsonObject): Boolean = job.obj("delivery")?.string("mode") == "none"

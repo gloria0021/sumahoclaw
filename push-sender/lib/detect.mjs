@@ -31,6 +31,17 @@ export class RunTracker {
   get size() { return this.#running.size; }
 }
 
+/** 自動化の会話（`agent:<id>:cron:<ジョブの id>…`）のジョブの id。自動化でなければ null（アプリの automationJobId と同じ）。 */
+export function automationJobId(key) {
+  const parts = typeof key === 'string' ? key.split(':') : [];
+  return parts.length >= 4 && parts[0] === 'agent' && parts[2] === 'cron' && parts[3] ? parts[3] : null;
+}
+
+/** ジョブの届け方が none（結果をどこにも届けない）か。会話に出ないジョブは通知もしない（アプリの isSilentDelivery と同じ）。 */
+export function isSilentJob(job) {
+  return job?.delivery?.mode === 'none';
+}
+
 const APPROVAL_KINDS = { 'exec.approval': 'exec', 'plugin.approval': 'plugin' };
 const DECISIONS = { 'allow-once': 'once', 'allow-always': 'always', deny: 'deny' };
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { agentNames, approvalEvent, automationFailure, readApproval, readSession, RunTracker } from '../lib/detect.mjs';
+import { agentNames, approvalEvent, automationFailure, automationJobId, isSilentJob, readApproval, readSession, RunTracker } from '../lib/detect.mjs';
 
 test('RunTracker reports running -> stopped, not first sight', () => {
   const tracker = new RunTracker();
@@ -48,4 +48,14 @@ test('agentNames prefers identity name', () => {
   assert.equal(names.get('a'), 'キノ');
   assert.equal(names.get('b'), 'B');
   assert.equal(names.get('c'), 'c');
+});
+
+test('jobs that deliver nowhere are silent', () => {
+  assert.equal(automationJobId('agent:oracle:cron:e9efcedd'), 'e9efcedd');
+  assert.equal(automationJobId('agent:oracle:cron:e9efcedd:run:1'), 'e9efcedd');
+  assert.equal(automationJobId('agent:oracle:main'), null);
+  assert.equal(automationJobId('agent:oracle:cron:'), null);
+  assert.equal(isSilentJob({ delivery: { mode: 'none', channel: 'last' } }), true);
+  assert.equal(isSilentJob({ delivery: { mode: 'announce' } }), false);
+  assert.equal(isSilentJob({}), false);
 });

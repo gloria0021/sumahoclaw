@@ -58,4 +58,16 @@ class NotificationLogicTest {
         assertNull(automationFailure(obj("""{"action":"finished","jobId":"j1","status":"ok"}""")))
         assertNull(automationFailure(obj("""{"action":"started","jobId":"j1","status":"error"}""")))
     }
+
+    // 結果を届けない（届け方 none）ジョブの実行は通知しない（マスター指摘 2026-12-12）
+    @Test fun silentJobsAreRecognizedFromTheSessionKeyAndDelivery() {
+        assertEquals("e9efcedd", automationJobId("agent:oracle:cron:e9efcedd"))
+        assertEquals("e9efcedd", automationJobId("agent:oracle:cron:e9efcedd:run:1"))
+        assertNull(automationJobId("agent:oracle:main"))
+        assertNull(automationJobId("agent:oracle:cron:"))
+        fun job(json: String) = Json.parseToJsonElement(json) as JsonObject
+        assertTrue(isSilentDelivery(job("""{"delivery":{"mode":"none","channel":"last"}}""")))
+        assertFalse(isSilentDelivery(job("""{"delivery":{"mode":"announce"}}""")))
+        assertFalse(isSilentDelivery(job("""{}""")))
+    }
 }

@@ -11,7 +11,7 @@ import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { aadOf, automationBody, encryptBody, fitApproval, MESSAGE_VERSION, refOf, replyBody, replyToNotify } from './lib/content.mjs';
-import { agentNames, approvalEvent, automationFailure, readApproval, readSession, RunTracker } from './lib/detect.mjs';
+import { agentNames, approvalEvent, automationFailure, automationJobId, isSilentJob, readApproval, readSession, RunTracker } from './lib/detect.mjs';
 import { buildMessage, DATA_LIMIT_BYTES, dataBytes, FcmClient } from './lib/fcm.mjs';
 import { createDeviceIdentity, GatewayConnection } from './lib/gateway.mjs';
 import { createHandler, listen } from './lib/http.mjs';
@@ -20,6 +20,7 @@ import { readJson, Registry, writeJsonPrivate } from './lib/registry.mjs';
 const VERSION = '1.0.0';
 const HISTORY_LIMIT = 6;
 const CATCH_UP_LIMIT = 200;
+const SILENT_JOB_CACHE_MS = 10 * 60_000;
 const TTL = { reply: 3600, 'approval-resolved': 600, 'automation-failure': 86400, test: 60 };
 
 const log = (text) => console.log(`${new Date().toISOString()} ${text}`);
@@ -138,8 +139,29 @@ async function main() {
     }
   };
 
+  // ジョブごとの「結果を届けない」か（id → [調べた時刻, 答え]）
+  const silentJobs = new Map();
+  const isSilentAutomation = async (key) => {
+    const jobId = automationJobId(key);
+    if (!jobId) return false;
+    const cached = silentJobs.get(jobId);
+    if (cached && Date.now() - cached[0] < SILENT_JOB_CACHE_MS) return cached[1];
+    try {
+      const res = await gateway.request('cron.get', { id: jobId });
+      const silent = isSilentJob(res?.job ?? res);
+      silentJobs.set(jobId, [Date.now(), silent]);
+      return silent;
+    } catch (error) {
+      // 読めなければ今までどおり通知する
+      log(`cron.get failed: ${error.message}`);
+      return false;
+    }
+  };
+
   const onReplyCompleted = async (session) => {
     if (!session.agentId || registry.devices.length === 0) return;
+    // 結果を届けない（届け方 none）ジョブの実行は、会話に出ないのと同じく通知もしない（マスター指摘 2026-12-12）
+    if (await isSilentAutomation(session.key)) return;
     let payload;
     try {
       payload = await gateway.request('chat.history', { sessionKey: session.key, agentId: session.agentId, limit: HISTORY_LIMIT });

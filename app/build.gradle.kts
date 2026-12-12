@@ -197,8 +197,9 @@ tasks.named("preBuild") { dependsOn(syncJapaneseCopy) }
 googleServices {
     missingGoogleServicesStrategy = com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy.IGNORE
 }
-val pushFirebaseConfig = layout.projectDirectory.file("src/push/google-services.json")
 tasks.matching { it.name.matches(Regex("compilePush(Debug|Release)Kotlin")) }.configureEach {
+    // Configuration Cache にスクリプト全体を取り込まず、実行時にはファイルだけを参照する。
+    val pushFirebaseConfig = layout.projectDirectory.file("src/push/google-services.json")
     doFirst {
         if (!pushFirebaseConfig.asFile.exists()) {
             throw GradleException(

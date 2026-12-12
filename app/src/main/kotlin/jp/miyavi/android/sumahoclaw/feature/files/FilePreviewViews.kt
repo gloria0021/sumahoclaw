@@ -145,7 +145,15 @@ internal class HtmlFindState {
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-internal fun HtmlPreview(html: String, query: String, find: HtmlFindState, contentPadding: PaddingValues, modifier: Modifier = Modifier) {
+internal fun HtmlPreview(
+    html: String,
+    query: String,
+    find: HtmlFindState,
+    contentPadding: PaddingValues,
+    modifier: Modifier = Modifier,
+    /** ピンチで拡大できるようにする（会話の添付の全画面。マスター指定 2026-12-12）。 */
+    zoomable: Boolean = false,
+) {
     val openLink by rememberUpdatedState(rememberChatLinkOpener(onFailure = {}))
     val textZoom = (LocalDensity.current.fontScale * FULL_TEXT_ZOOM).roundToInt()
     key(html) {
@@ -158,6 +166,10 @@ internal fun HtmlPreview(html: String, query: String, find: HtmlFindState, conte
                     settings.allowContentAccess = false
                     settings.setSupportMultipleWindows(false)
                     settings.textZoom = textZoom
+                    if (zoomable) {
+                        settings.builtInZoomControls = true
+                        settings.displayZoomControls = false
+                    }
                     webViewClient = object : WebViewClient() {
                         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                             val url = request.url

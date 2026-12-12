@@ -91,7 +91,7 @@ class AppContainer(app: Application) {
         ),
         secrets,
     )
-    val inboundImages = jp.miyavi.android.sumahoclaw.core.data.InboundImageLoader(gateway)
+    val inboundImages = jp.miyavi.android.sumahoclaw.core.data.InboundImageLoader(gateway, java.io.File(app.cacheDir, "documents"))
     /** 会話のリンクのタイトルとファビコン（端末から読む）。 */
     val linkPreviews = jp.miyavi.android.sumahoclaw.core.data.LinkPreviewLoader(httpClient)
     /** 会話の添付ファイルを保存した先（「開く」を出し続けるため）。 */

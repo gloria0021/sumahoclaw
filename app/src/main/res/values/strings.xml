@@ -311,6 +311,13 @@
     <string name="chat_file_open">開く</string>
     <string name="chat_file_save_cd">ダウンロード</string>
     <string name="chat_file_saved">保存しました</string>
+    <string name="chat_document_view_cd">開いて見る</string>
+    <string name="chat_document_download">ダウンロード</string>
+    <string name="chat_document_open_external">外のアプリで開く</string>
+    <string name="chat_document_page_cd">%1$d / %2$d ページ</string>
+    <plurals name="chat_document_pages">
+        <item quantity="other">%d ページ</item>
+    </plurals>
     <string name="chat_file_failed">保存できませんでした</string>
     <string name="chat_file_kind">ファイル</string>
     <string name="chat_file_copy_too_long">長いのでコピーできません。ダウンロードして開いてください</string>

@@ -199,6 +199,13 @@
     <string name="chat_context_title">上下文窗口</string>
     <string name="chat_context_tokens">%1$s / %2$s 个 token</string>
     <string name="chat_document_block">写作</string>
+    <string name="chat_document_download">下载</string>
+    <string name="chat_document_open_external">用其他应用打开</string>
+    <string name="chat_document_page_cd">第 %1$d 页，共 %2$d 页</string>
+    <plurals name="chat_document_pages">
+        <item quantity="other">%d 页</item>
+    </plurals>
+    <string name="chat_document_view_cd">打开查看</string>
     <string name="chat_elapsed">约 %1$s 后回答</string>
     <string name="chat_elapsed_automation">任务运行 %1$s</string>
     <string name="chat_elapsed_minutes_seconds">%1$d 分 %2$d 秒</string>

@@ -75,6 +75,8 @@ object Dimens {
     val imagePlaceholder = 160.dp
     /** 会話の中の画像のプレビューの最大の辺。 */
     val messageImageMax = 240.dp
+    /** 会話の中の PDF・HTML の添付の縮小の高さ（行の上に載せる。マスター指定 2026-12-12）。 */
+    val documentThumb = 150.dp
     /** 入力欄の中の添付のサムネイル。 */
     val attachmentThumbnail = 64.dp
     /** Markdown の表の列の最低幅（列を縮めてもこれを割るなら、表を横にスクロール）。 */

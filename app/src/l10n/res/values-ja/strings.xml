@@ -199,6 +199,13 @@
     <string name="chat_context_title">コンテキストウィンドウ</string>
     <string name="chat_context_tokens">%1$s / %2$s トークン</string>
     <string name="chat_document_block">文章作成</string>
+    <string name="chat_document_download">ダウンロード</string>
+    <string name="chat_document_open_external">外のアプリで開く</string>
+    <string name="chat_document_page_cd">%1$d / %2$d ページ</string>
+    <plurals name="chat_document_pages">
+        <item quantity="other">%d ページ</item>
+    </plurals>
+    <string name="chat_document_view_cd">開いて見る</string>
     <string name="chat_elapsed">回答まで約%1$s</string>
     <string name="chat_elapsed_automation">ジョブ実行 %1$s</string>
     <string name="chat_elapsed_minutes_seconds">%1$d分%2$d秒</string>

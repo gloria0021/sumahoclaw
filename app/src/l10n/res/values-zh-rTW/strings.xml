@@ -199,6 +199,13 @@
     <string name="chat_context_title">上下文視窗</string>
     <string name="chat_context_tokens">%1$s / %2$s 個 token</string>
     <string name="chat_document_block">撰寫文件</string>
+    <string name="chat_document_download">下載</string>
+    <string name="chat_document_open_external">用其他 App 開啟</string>
+    <string name="chat_document_page_cd">第 %1$d 頁，共 %2$d 頁</string>
+    <plurals name="chat_document_pages">
+        <item quantity="other">%d 頁</item>
+    </plurals>
+    <string name="chat_document_view_cd">開啟檢視</string>
     <string name="chat_elapsed">約 %1$s 後回答</string>
     <string name="chat_elapsed_automation">工作執行 %1$s</string>
     <string name="chat_elapsed_minutes_seconds">%1$d 分 %2$d 秒</string>

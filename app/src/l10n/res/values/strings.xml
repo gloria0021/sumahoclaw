@@ -200,6 +200,14 @@
     <string name="chat_context_title">Context window</string>
     <string name="chat_context_tokens">%1$s / %2$s tokens</string>
     <string name="chat_document_block">Writing</string>
+    <string name="chat_document_download">Download</string>
+    <string name="chat_document_open_external">Open in another app</string>
+    <string name="chat_document_page_cd">Page %1$d of %2$d</string>
+    <plurals name="chat_document_pages">
+        <item quantity="one">%d page</item>
+        <item quantity="other">%d pages</item>
+    </plurals>
+    <string name="chat_document_view_cd">Open to view</string>
     <string name="chat_elapsed">Answered in about %1$s</string>
     <string name="chat_elapsed_automation">Job run %1$s</string>
     <string name="chat_elapsed_minutes_seconds">%1$d min %2$d s</string>

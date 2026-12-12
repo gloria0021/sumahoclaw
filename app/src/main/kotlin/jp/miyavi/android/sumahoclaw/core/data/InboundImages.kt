@@ -35,7 +35,11 @@ data class MediaProgress(val read: Long, val total: Long, val failed: Boolean = 
  * 会話の画像を Gateway から取り、縮めて復号し、手元に置いておく。利用者の添付（`media://inbound/...`）と、
  * エージェントが `MEDIA:` で示したホストのパスの両方。受け取りの進みを [progress] で知らせる。
  */
-class InboundImageLoader(private val gateway: GatewayClient) {
+class InboundImageLoader(
+    private val gateway: GatewayClient,
+    /** 会話の中で縮小を出す添付（PDF・HTML）を置く端末のキャッシュ。null なら置かない（テスト）。 */
+    private val documentDir: java.io.File? = null,
+) {
     private val cache = object : LruCache<String, ImageBitmap>(CACHE_BYTES) {
         override fun sizeOf(key: String, value: ImageBitmap): Int = value.width * value.height * 4
     }
@@ -80,6 +84,35 @@ class InboundImageLoader(private val gateway: GatewayClient) {
         val text = withContext(Dispatchers.Default) { decodeText(bytes) } ?: return null
         texts.put(key, text)
         return text
+    }
+
+    /**
+     * 添付の PDF・HTML を端末のキャッシュに受け取る（会話の中の縮小と全画面で使う。マスター指定 2026-12-12）。
+     * 一度受け取ったら開き直しても取り直さない。[maxBytes] を超える・取れなければ null。進みは画像と同じ [progress] で知らせる。
+     */
+    suspend fun loadDocument(source: String, sessionKey: String, agentId: String?, messageScope: String, maxBytes: Long): java.io.File? {
+        val dir = documentDir ?: return null
+        val key = listOf(gateway.endpoint().orEmpty(), sessionKey, messageScope, source).joinToString("|")
+        val file = java.io.File(dir, documentCacheName(key))
+        return locks.getOrPut(key) { Mutex() }.withLock {
+            if (file.isFile && file.length() > 0) return@withLock file.also { it.setLastModified(System.currentTimeMillis()) }
+            val bytes = gateway.streamAssistantMedia(source, sessionKey, agentId) { input, total ->
+                if (total > maxBytes) null else GatewayClient.readWithProgress(input, total, maxBytes) { read, all -> report(source, read, all) }
+            }
+            if (bytes == null || bytes.isEmpty()) {
+                _progress.update { it + (source to (it[source] ?: MediaProgress(0, 0)).copy(failed = true)) }
+                return@withLock null
+            }
+            withContext(Dispatchers.IO) {
+                dir.mkdirs()
+                val partial = java.io.File(dir, file.name + ".part")
+                partial.writeBytes(bytes)
+                partial.renameTo(file)
+                trimDocuments(dir)
+            }
+            _progress.update { it - source }
+            file.takeIf { it.isFile }
+        }
     }
 
     /** 元のままのバイト列（保存用。縮めない）。 */
@@ -151,7 +184,18 @@ class InboundImageLoader(private val gateway: GatewayClient) {
 
     private fun decodeScaled(bytes: ByteArray): ImageBitmap? = decodeImageScaled(bytes)
 
+    /** キャッシュが [DOCUMENT_CACHE_BYTES] を超えたら、使っていない順に消す。 */
+    private fun trimDocuments(dir: java.io.File) {
+        val files = dir.listFiles()?.filter { it.isFile && !it.name.endsWith(".part") }?.sortedByDescending { it.lastModified() } ?: return
+        var total = 0L
+        files.forEach { f ->
+            total += f.length()
+            if (total > DOCUMENT_CACHE_BYTES) f.delete()
+        }
+    }
+
     private companion object {
+        const val DOCUMENT_CACHE_BYTES = 64L * 1024 * 1024
         const val CACHE_BYTES = 48 * 1024 * 1024
         const val TEXT_CACHE_ENTRIES = 16
         const val UNKNOWN_SIZE_STEP = 64 * 1024L
@@ -203,6 +247,9 @@ interface InboundImageSource {
     /** 添付の文字のファイルの中身（会話の中で開いて見る）。取れなければ null。 */
     suspend fun text(source: String, messageScope: String, maxBytes: Long): String? = null
 
+    /** 添付の PDF・HTML を端末のキャッシュに受け取ったファイル（会話の中の縮小と全画面用）。取れなければ null。 */
+    suspend fun document(source: String, messageScope: String, maxBytes: Long): java.io.File? = null
+
     /** 添付ファイルの保存先の記録の鍵（接続先・会話・メッセージ・場所で区別する）。 */
     suspend fun storageKey(source: String, messageId: String): String = "$messageId|$source"
 
@@ -212,6 +259,10 @@ interface InboundImageSource {
 }
 
 private val EMPTY_PROGRESS: StateFlow<Map<String, MediaProgress>> = MutableStateFlow(emptyMap())
+
+/** キャッシュのファイル名（鍵の SHA-256。パスや会話の名前をファイル名に出さない）。 */
+internal fun documentCacheName(key: String): String =
+    java.security.MessageDigest.getInstance("SHA-256").digest(key.toByteArray()).joinToString("") { "%02x".format(it) }
 
 val LocalInboundImages = staticCompositionLocalOf<InboundImageSource?> { null }
 

@@ -201,6 +201,15 @@
     <string name="chat_context_title">Fenêtre de contexte</string>
     <string name="chat_context_tokens">%1$s / %2$s jetons</string>
     <string name="chat_document_block">Rédaction</string>
+    <string name="chat_document_download">Télécharger</string>
+    <string name="chat_document_open_external">Ouvrir dans une autre appli</string>
+    <string name="chat_document_page_cd">Page %1$d sur %2$d</string>
+    <plurals name="chat_document_pages">
+        <item quantity="one">%d page</item>
+        <item quantity="many">%d pages</item>
+        <item quantity="other">%d pages</item>
+    </plurals>
+    <string name="chat_document_view_cd">Ouvrir pour afficher</string>
     <string name="chat_elapsed">Réponse en %1$s environ</string>
     <string name="chat_elapsed_automation">Exécution du job %1$s</string>
     <string name="chat_elapsed_minutes_seconds">%1$d min %2$d s</string>

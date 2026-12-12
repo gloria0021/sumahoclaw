@@ -481,6 +481,9 @@ fun ChatContent(
         uris.take(MAX_ATTACH_IMAGES).forEach(actions.addImage)
     }
     var openedImage by remember { mutableStateOf<jp.miyavi.android.sumahoclaw.feature.chat.message.ImageGallery?>(null) }
+    // 添付の PDF・HTML の全画面（マスター指定 2026-12-12）
+    var openedDocument by remember { mutableStateOf<jp.miyavi.android.sumahoclaw.feature.chat.message.DocumentRequest?>(null) }
+    val openDocument = remember { { request: jp.miyavi.android.sumahoclaw.feature.chat.message.DocumentRequest -> openedDocument = request } }
     // プレビュー中の引用・コピーしたテキスト（id。外したり送ったりして無くなったら閉じる）
     var openedText by rememberSaveable { mutableStateOf<String?>(null) }
     var openedVideo by rememberSaveable { mutableStateOf<String?>(null) }
@@ -556,13 +559,18 @@ fun ChatContent(
             override val progress get() = inboundImages.progress
             override suspend fun text(source: String, messageScope: String, maxBytes: Long) =
                 inboundImages.loadText(source, imageSessionKey, imageAgentId, messageScope, maxBytes)
+            override suspend fun document(source: String, messageScope: String, maxBytes: Long) =
+                inboundImages.loadDocument(source, imageSessionKey, imageAgentId, messageScope, maxBytes)
             override suspend fun storageKey(source: String, messageId: String) =
                 listOf(inboundImages.endpoint().orEmpty(), imageSessionKey, messageId, source).joinToString("|")
             override suspend fun saveFile(resolver: android.content.ContentResolver, file: jp.miyavi.android.sumahoclaw.core.data.MessagePart.File, onProgress: (Long, Long) -> Unit) =
                 inboundImages.saveFile(resolver, file, imageSessionKey, imageAgentId, onProgress)
         }
     }
-    CompositionLocalProvider(LocalInboundImages provides imageSource) {
+    CompositionLocalProvider(
+        LocalInboundImages provides imageSource,
+        jp.miyavi.android.sumahoclaw.feature.chat.message.LocalDocumentViewer provides openDocument,
+    ) {
     ProvideScreenHaze(hazeState) {
         // 会話の上に重ねず、会話を右へ押し出して横から出す（Gemini 型。暗くしない）。M3 の標準部品のまま
         // （マスター指定 2026-11-26。以前は ModalNavigationDrawer で上に重ねていた）
@@ -996,6 +1004,7 @@ fun ChatContent(
             }
         }
         ImageOverlay(gallery = openedImage, onDismiss = { openedImage = null })
+        jp.miyavi.android.sumahoclaw.feature.chat.message.DocumentOverlay(openedDocument, onDismiss = { openedDocument = null })
         composer.texts.firstOrNull { it.id == openedText }?.let { item ->
             val editorContext = androidx.compose.ui.platform.LocalContext.current
             TextAttachmentSheet(

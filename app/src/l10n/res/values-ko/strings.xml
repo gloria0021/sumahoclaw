@@ -199,6 +199,13 @@
     <string name="chat_context_title">컨텍스트 윈도우</string>
     <string name="chat_context_tokens">%1$s / %2$s 토큰</string>
     <string name="chat_document_block">문서 작성</string>
+    <string name="chat_document_download">다운로드</string>
+    <string name="chat_document_open_external">다른 앱에서 열기</string>
+    <string name="chat_document_page_cd">%2$d페이지 중 %1$d페이지</string>
+    <plurals name="chat_document_pages">
+        <item quantity="other">%d페이지</item>
+    </plurals>
+    <string name="chat_document_view_cd">열어서 보기</string>
     <string name="chat_elapsed">답변까지 약 %1$s</string>
     <string name="chat_elapsed_automation">작업 실행 %1$s</string>
     <string name="chat_elapsed_minutes_seconds">%1$d분 %2$d초</string>

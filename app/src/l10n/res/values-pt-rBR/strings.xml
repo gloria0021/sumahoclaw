@@ -201,6 +201,15 @@
     <string name="chat_context_title">Janela de contexto</string>
     <string name="chat_context_tokens">%1$s / %2$s tokens</string>
     <string name="chat_document_block">Redação</string>
+    <string name="chat_document_download">Baixar</string>
+    <string name="chat_document_open_external">Abrir em outro app</string>
+    <string name="chat_document_page_cd">Página %1$d de %2$d</string>
+    <plurals name="chat_document_pages">
+        <item quantity="one">%d página</item>
+        <item quantity="many">%d de páginas</item>
+        <item quantity="other">%d páginas</item>
+    </plurals>
+    <string name="chat_document_view_cd">Abrir para visualizar</string>
     <string name="chat_elapsed">Respondeu em cerca de %1$s</string>
     <string name="chat_elapsed_automation">Execução do job %1$s</string>
     <string name="chat_elapsed_minutes_seconds">%1$d min %2$d s</string>

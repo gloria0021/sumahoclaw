@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -24,7 +26,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,31 +41,29 @@ import jp.miyavi.android.sumahoclaw.core.data.MessagePart
 import jp.miyavi.android.sumahoclaw.core.designsystem.Dimens
 import jp.miyavi.android.sumahoclaw.core.designsystem.Spacing
 import jp.miyavi.android.sumahoclaw.core.designsystem.bodyContainerColor
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
 
 /** 添付ファイルの受け取りの状態（カードごと）。 */
-private sealed interface FileState {
+internal sealed interface FileState {
     data object Idle : FileState
     data class Saving(val read: Long, val total: Long, val openAfter: Boolean) : FileState
     data class Saved(val uri: Uri) : FileState
     data object Failed : FileState
 }
 
+/** 添付ファイルの保存（カードと全画面のビューアで同じものを使う）。 */
+internal class AttachmentSaving(
+    val state: FileState,
+    /** 保存する。[openAfter] なら保存できたら外のアプリで開く。保存できていれば開くだけ、受け取り中なら中止。 */
+    val save: (openAfter: Boolean) -> Unit,
+    val open: (Uri) -> Unit,
+)
+
 /**
- * 会話の中の添付ファイル（Web 版と同じく、種類のアイコン・名前・種類と大きさ。マスター指定 2026-11-26）。
- * 押すと端末の「ダウンロード」に保存してから、そのファイルを開けるアプリで開く。右のボタンは保存だけ。
- * 文字のファイル（txt・md など）は、押すと保存せずにその場で中身をシートで見せる（マスター指定 2026-11-28）。
- * 受け取っているあいだは、ボタンの場所に割合の輪を出す（もう一度押すと中止）。
+ * 添付ファイルの保存の状態と操作。保存は画面の外（ダウンロードの帯と同じ仕組み）で進み、ここはその進みと結果を見るだけ。
+ * 前に保存したことがあり、保存した先がまだあれば「開く」を出す（アプリを閉じても・会話を切り替えても残す）。
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun FileAttachment(
-    file: MessagePart.File,
-    /** 添付の載ったメッセージの ID（保存先の記録の鍵。同じパスに作り直されたファイルを取り違えない）。 */
-    messageId: String,
-    modifier: Modifier = Modifier,
-) {
+internal fun rememberAttachmentSaving(file: MessagePart.File, messageId: String): AttachmentSaving {
     val context = LocalContext.current
     val source = LocalInboundImages.current
     val container = remember(context) { (context.applicationContext as jp.miyavi.android.sumahoclaw.SumahoClawApp).container }
@@ -74,15 +73,13 @@ internal fun FileAttachment(
     var storageKey by remember(file.url, messageId) { mutableStateOf<String?>(null) }
     var savedUri by remember(file.url, messageId) { mutableStateOf<Uri?>(null) }
     var failed by remember(file.url, messageId) { mutableStateOf(false) }
-    // 保存したら開く（カードを押したとき）。保存はカードより長く生きるので、カードが残っているときだけ開く
+    // 保存したら開く（押したとき）。保存はカードより長く生きるので、カードが残っているときだけ開く
     var openWhenSaved by remember(file.url, messageId) { mutableStateOf(false) }
-    // 前に保存したことがあり、保存した先がまだあれば「開く」を出す（アプリを閉じても・会話を切り替えても残す）
     androidx.compose.runtime.LaunchedEffect(file.url, messageId, source) {
         val key = source?.storageKey(file.url, messageId) ?: return@LaunchedEffect
         storageKey = key
         store.existing(context.contentResolver, key)?.let { if (savedUri == null) savedUri = it }
     }
-    // 保存は画面の外（ダウンロードの帯と同じ仕組み）で進む。カードはその進みと結果を見るだけ
     val tasks by center.tasks.collectAsStateWithLifecycle()
     val task = storageKey?.let { key -> tasks.firstOrNull { it.key == key } }
     androidx.compose.runtime.LaunchedEffect(storageKey) {
@@ -107,20 +104,16 @@ internal fun FileAttachment(
         failed -> FileState.Failed
         else -> FileState.Idle
     }
-    val colors = MaterialTheme.colorScheme
-
-    fun open(uri: Uri) = open(context, file, uri)
-
-    fun save(openAfter: Boolean) {
-        val current = state
-        if (current is FileState.Saved) {
-            if (openAfter) open(current.uri)
-            return
+    val openUri: (Uri) -> Unit = { open(context, file, it) }
+    val save: (Boolean) -> Unit = save@{ openAfter ->
+        if (state is FileState.Saved) {
+            if (openAfter) openUri(state.uri)
+            return@save
         }
         // 受け取り中にもう一度押したら中止
-        task?.let { center.cancel(it.id); return }
-        val key = storageKey ?: return
-        val src = source ?: return
+        task?.let { center.cancel(it.id); return@save }
+        val key = storageKey ?: return@save
+        val src = source ?: return@save
         val resolver = context.applicationContext.contentResolver
         failed = false
         openWhenSaved = openAfter
@@ -131,8 +124,32 @@ internal fun FileAttachment(
             }
         }
     }
+    return AttachmentSaving(state, save, openUri)
+}
 
-    val meta = fileMeta(file, state)
+/**
+ * 会話の中の添付ファイル（Web 版と同じく、種類のアイコン・名前・種類と大きさ。マスター指定 2026-11-26）。
+ * 押すと端末の「ダウンロード」に保存してから、そのファイルを開けるアプリで開く。右のボタンは保存だけ。
+ * 文字のファイル（txt・md など）は、押すと保存せずにその場で中身をシートで見せる（マスター指定 2026-11-28）。
+ * PDF・HTML は行の上に 1 ページ目（HTML はページの上の部分）の縮小を載せ、押すと全画面で見る（マスター指定 2026-12-12）。
+ * 受け取っているあいだは、ボタンの場所に割合の輪を出す（もう一度押すと中止）。
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun FileAttachment(
+    file: MessagePart.File,
+    /** 添付の載ったメッセージの ID（保存先の記録の鍵。同じパスに作り直されたファイルを取り違えない）。 */
+    messageId: String,
+    modifier: Modifier = Modifier,
+) {
+    val saving = rememberAttachmentSaving(file, messageId)
+    val state = saving.state
+    val colors = MaterialTheme.colorScheme
+    val document = remember(file) { documentKindOf(file) }
+    val openDocument = LocalDocumentViewer.current
+    val thumb = if (document != null) rememberDocumentThumb(file, document, messageId) else null
+
+    val meta = fileMeta(file, state, (thumb as? DocumentThumbState.Ready)?.thumb?.pages)
     val preview = remember(file) { textPreviewOf(file) }
     var previewing by androidx.compose.runtime.saveable.rememberSaveable(file.url, messageId) { mutableStateOf(false) }
     if (previewing && preview != null) {
@@ -144,56 +161,78 @@ internal fun FileAttachment(
             saved = state is FileState.Saved,
             saving = state is FileState.Saving,
             progress = (state as? FileState.Saving)?.let { s -> if (s.total > 0) (s.read.toFloat() / s.total).coerceIn(0f, 1f) else null },
-            onSave = { save(openAfter = false) },
-            onOpen = { (state as? FileState.Saved)?.let { open(it.uri) } },
+            onSave = { saving.save(false) },
+            onOpen = { (state as? FileState.Saved)?.let { saving.open(it.uri) } },
             onDismiss = { previewing = false },
         )
     }
-    Row(
+    val viewable = document != null && openDocument != null && thumb !is DocumentThumbState.Failed
+    Column(
         modifier
-            .widthIn(max = Dimens.messageImageMax)
+            .then(if (document != null) Modifier.width(Dimens.messageImageMax) else Modifier.widthIn(max = Dimens.messageImageMax))
             .clip(MaterialTheme.shapes.large)
             .background(bodyContainerColor())
-            .clickable(onClickLabel = stringResource(if (preview != null) R.string.chat_text_preview_cd else R.string.chat_file_open)) {
-                if (preview != null) previewing = true else save(openAfter = true)
-            }
-            .padding(start = Spacing.m, top = Spacing.xs, bottom = Spacing.xs),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.m),
-    ) {
-        Icon(painterResource(R.drawable.ic_huge_file), contentDescription = null, tint = colors.onSurfaceVariant)
-        Column(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            Text(file.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
-            Text(
-                meta,
-                style = MaterialTheme.typography.labelMedium,
-                color = if (state is FileState.Failed) colors.error else colors.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        val saved = state as? FileState.Saved
-        if (saved != null) {
-            // 保存できたら、右のボタンは「開く」（Web 版と同じ。マスター指定 2026-11-26）
-            androidx.compose.material3.TextButton(onClick = { open(saved.uri) }, modifier = Modifier.padding(end = Spacing.xs)) {
-                Text(stringResource(R.string.chat_file_open))
-            }
-        } else Box(contentAlignment = Alignment.Center) {
-            IconButton(onClick = { save(openAfter = false) }) {
-                when (val s = state) {
-                    is FileState.Saving -> {
-                        val fraction = if (s.total > 0) (s.read.toFloat() / s.total).coerceIn(0f, 1f) else null
-                        if (fraction != null) {
-                            val shown by animateFloatAsState(fraction, MaterialTheme.motionScheme.fastSpatialSpec(), label = "fileProgress")
-                            CircularWavyProgressIndicator(progress = { shown }, modifier = Modifier.size(Dimens.smallIcon + Spacing.xs))
-                        } else {
-                            androidx.compose.material3.LoadingIndicator(Modifier.size(Dimens.smallIcon + Spacing.xs))
-                        }
-                    }
-                    else -> Icon(painterResource(R.drawable.ic_huge_download), contentDescription = stringResource(R.string.chat_file_save_cd))
+            .clickable(
+                onClickLabel = stringResource(
+                    when {
+                        viewable -> R.string.chat_document_view_cd
+                        preview != null -> R.string.chat_text_preview_cd
+                        else -> R.string.chat_file_open
+                    },
+                ),
+            ) {
+                when {
+                    viewable -> openDocument?.invoke(DocumentRequest(file, document!!, messageId))
+                    preview != null -> previewing = true
+                    else -> saving.save(true)
                 }
+            },
+    ) {
+        if (thumb != null) DocumentThumbnail(file, thumb)
+        Row(
+            Modifier.padding(start = Spacing.m, top = Spacing.xs, bottom = Spacing.xs),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.m),
+        ) {
+            Icon(painterResource(R.drawable.ic_huge_file), contentDescription = null, tint = colors.onSurfaceVariant)
+            Column(Modifier.weight(1f, fill = document != null), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                Text(file.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
+                Text(
+                    meta,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (state is FileState.Failed) colors.error else colors.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            val saved = state as? FileState.Saved
+            if (saved != null) {
+                // 保存できたら、右のボタンは「開く」（Web 版と同じ。マスター指定 2026-11-26）
+                androidx.compose.material3.TextButton(onClick = { saving.open(saved.uri) }, modifier = Modifier.padding(end = Spacing.xs)) {
+                    Text(stringResource(R.string.chat_file_open))
+                }
+            } else Box(contentAlignment = Alignment.Center) {
+                IconButton(onClick = { saving.save(false) }) { SaveIcon(state) }
             }
         }
+    }
+}
+
+/** 保存のボタンの中身: 受け取り中は割合の輪、それ以外はダウンロードのアイコン。 */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun SaveIcon(state: FileState) {
+    when (state) {
+        is FileState.Saving -> {
+            val fraction = if (state.total > 0) (state.read.toFloat() / state.total).coerceIn(0f, 1f) else null
+            if (fraction != null) {
+                val shown by animateFloatAsState(fraction, MaterialTheme.motionScheme.fastSpatialSpec(), label = "fileProgress")
+                CircularWavyProgressIndicator(progress = { shown }, modifier = Modifier.size(Dimens.smallIcon + Spacing.xs))
+            } else {
+                androidx.compose.material3.LoadingIndicator(Modifier.size(Dimens.smallIcon + Spacing.xs))
+            }
+        }
+        else -> Icon(painterResource(R.drawable.ic_huge_download), contentDescription = stringResource(R.string.chat_file_save_cd))
     }
 }
 
@@ -215,9 +254,9 @@ private fun open(context: android.content.Context, file: MessagePart.File, uri: 
     }
 }
 
-/** 2 行目: 種類と大きさ。受け取り中は量、保存できたら「保存しました」、失敗したら「保存できませんでした」。 */
+/** 2 行目: 種類と大きさ（PDF はページ数も）。受け取り中は量、保存できたら「保存しました」、失敗したら「保存できませんでした」。 */
 @Composable
-private fun fileMeta(file: MessagePart.File, state: FileState): String {
+internal fun fileMeta(file: MessagePart.File, state: FileState, pages: Int? = null): String {
     val context = LocalContext.current
     return when (state) {
         is FileState.Saving -> if (state.total > 0) {
@@ -227,6 +266,7 @@ private fun fileMeta(file: MessagePart.File, state: FileState): String {
         FileState.Failed -> stringResource(R.string.chat_file_failed)
         FileState.Idle -> listOfNotNull(
             file.name.substringAfterLast('.', "").takeIf { it.isNotEmpty() && it.length <= MAX_EXTENSION }?.uppercase(),
+            pages?.let { pluralStringResource(R.plurals.chat_document_pages, it, it) },
             file.size?.let { Formatter.formatShortFileSize(context, it) },
         ).joinToString(" · ").ifEmpty { stringResource(R.string.chat_file_kind) }
     }

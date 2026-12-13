@@ -33,6 +33,7 @@ import jp.miyavi.android.sumahoclaw.core.data.SessionListState
 import jp.miyavi.android.sumahoclaw.core.settings.OfficeSettings
 import jp.miyavi.android.sumahoclaw.core.settings.OfficeTheme
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.coroutines.launch
 import androidx.compose.ui.graphics.asImageBitmap
 import kotlinx.serialization.json.buildJsonObject
@@ -124,12 +125,17 @@ internal class DeskTracker {
 /** 動き終わってからデスクに残る時間。 */
 internal const val DESK_LINGER_MS = 20_000L
 
+/** タブでエージェントを選んだとき、寄り切ってから全体へ戻るまで（押して寄ったときの 4 秒の半分。マスター指定 2026-12-13）。 */
+internal const val TAB_FOCUS_HOLD_MS = 2_000
+
 /**
  * サイドパネルの頭の看板に置くバーチャルオフィス。同梱の HTML（assets/office）を WebView で見る専用に描く。
  * - 外へは通信しない。同梱のファイルだけを、決まった https の住所に見せかけて渡す（ES モジュールは file:// では読めない）
  * - タッチは受けない（下のサイドパネルにそのまま渡す。閉じる横のスワイプも邪魔しない）。タップだけは位置を `office.tapAt` で渡し、
  *   全体と同じ向きのままその人へカメラを寄せる（寄り切って 4 秒で全体へ戻る。寄っているあいだのタップは次のエージェントへ。マスター指定 2026-12-05）。
  *   動かしたらタップにならないので、スワイプはそのまま
+ * - 下のタブで選んだエージェント（[focusAgentId]）が変わったら、押したときと同じ寄り方でその人へ寄る。戻るまでは半分の 2 秒
+ *   （パネルが見えているときだけ。開いたときや、裏で選び直されたときは寄らない。マスター指定 2026-12-13）
  * - Gateway にはつながない。アプリが状態だけを `office.setAgents` で流し込む
  * - [active] が false（パネルが閉じている）・アプリが裏に回ったあいだは描かない
  */
@@ -141,6 +147,8 @@ internal fun AgentOffice(
     modifier: Modifier = Modifier,
     /** 枠の上に重なる部品（はみ出し・ステータスバー・閉じるボタン）の高さ。部屋はその下に収める。 */
     topInset: androidx.compose.ui.unit.Dp = androidx.compose.ui.unit.Dp(0f),
+    /** タブで選んでいるエージェント。変わったときだけ、その人へ寄る。 */
+    focusAgentId: String? = null,
 ) {
     val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
@@ -216,6 +224,15 @@ internal fun AgentOffice(
     LaunchedEffect(ready, running) {
         if (running) webView.web.onResume() else webView.web.onPause()
         if (ready) webView.call("office.setPaused(${!running})")
+    }
+    // タブで選び直したら、その人へ寄る（最初に見えたときの選択では寄らない。前の値は描き直しのたびに読まないので状態にしない）
+    val lastFocus = remember { arrayOf(focusAgentId) }
+    LaunchedEffect(focusAgentId) {
+        val previous = lastFocus[0]
+        lastFocus[0] = focusAgentId
+        if (ready && running && focusAgentId != null && previous != null && previous != focusAgentId) {
+            webView.call("office.focus(${JsonPrimitive(focusAgentId)}, $TAB_FOCUS_HOLD_MS)")
+        }
     }
 
     AndroidView(

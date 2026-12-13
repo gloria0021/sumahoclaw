@@ -282,6 +282,8 @@ fun SidePanel(
                                     .heroBottomFade(Dimens.officeFadeHeight),
                                 // デスクと寝室は、見えている枠（上にはみ出した分を除く）の真ん中に置く（マスター指定 2026-11-28）
                                 topInset = liftRange,
+                                // タブで選び直したら、その人へ寄る（押したときの半分の時間で全体へ戻る。マスター指定 2026-12-13）
+                                focusAgentId = currentAgent?.id,
                             )
                         } else currentAgent?.let { agent ->
                             jp.miyavi.android.sumahoclaw.feature.chat.AgentHero(

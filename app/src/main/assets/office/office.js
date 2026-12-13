@@ -2065,10 +2065,12 @@ function near(p){const r=p.c.root, bed=p.place==='bed';
  const q=camera.quaternion.clone(), pos=target.clone().add(camera.position);   // 全体の視点は原点を見ているので、その位置をずらす
  const aspect=hero.clientWidth/hero.clientHeight,w=Math.max(1.35,.92*aspect)*SHOT_WIDE,h=w/aspect;
  pos.addScaledVector(new THREE.Vector3(0,1,0).applyQuaternion(q),(insets.top-insets.bottom)/hero.clientHeight*h);return {pos,q,w,h};}
-function focusOn(id){if(!people.has(id))return;const now=performance.now();shot={id,from:state(shot?followCam:camera),start:now,back:false};hero.dataset.focus=id;invalidate();}
+// 寄り切ってから全体へ戻るまで（押したとき。アプリのタブで選んだときはその半分。マスター指定 2026-12-13）
+const SHOT_HOLD_MS = 4000;
+function focusOn(id,hold=SHOT_HOLD_MS){if(!people.has(id))return;const now=performance.now();shot={id,from:state(shot?followCam:camera),start:now,back:false,hold};hero.dataset.focus=id;invalidate();}
 function shotCamera(now){if(!shot)return camera;
  const duration=matchMedia('(prefers-reduced-motion: reduce)').matches?0:420;
- if(!shot.back&&(now-shot.start>=duration+4000||!people.has(shot.id))){shot.from=state(followCam);shot.start=now;shot.back=true;}
+ if(!shot.back&&(now-shot.start>=duration+shot.hold||!people.has(shot.id))){shot.from=state(followCam);shot.start=now;shot.back=true;}
  const goal=shot.back?state(camera):near(people.get(shot.id));let t=duration?Math.min(1,Math.max(0,(now-shot.start)/duration)):1;t=t*t*(3-2*t);
  if(shot.back&&t===1){shot=null;delete hero?.dataset.focus;return camera;}
  const a=shot.from,w=THREE.MathUtils.lerp(a.w,goal.w,t),h=THREE.MathUtils.lerp(a.h,goal.h,t);
@@ -2156,7 +2158,9 @@ export const office = {
   setPaused(v) { paused = !!v; if (running()) { refreshAutoSky(); catchUp(false); invalidate(); } else noteStopped(); },
   setInsets(v) { insets = { top: 0, right: 0, bottom: 0, left: 0, ...v }; layout(); },
   // タップした人へ全体と同じ向きのまま寄り、寄り切って 4 秒で全体へ戻る。寄っているあいだのタップは次の人へ。x, y は枠の左上からの CSS px（アプリの WebView はタッチを受けないので、アプリが渡す）
-  tapAt, focus: focusOn,
+  tapAt,
+  /** その人へ同じ寄り方で寄る。holdMs は寄り切ってから全体へ戻るまで（省けば押したときと同じ 4 秒）。 */
+  focus(id, holdMs) { focusOn(id, holdMs ?? SHOT_HOLD_MS); },
 };
 
 /** 試作の画面（index.html の操作盤）と確かめ用だけが使う口。アプリとプラグインは使わない。 */

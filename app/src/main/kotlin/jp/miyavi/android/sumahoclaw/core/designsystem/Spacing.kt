@@ -41,6 +41,8 @@ object Dimens {
     /** サイドパネルの行の「実行中」の小さな回るプログレスと、その線の太さ。 */
     val runningIndicator = 12.dp
     val runningIndicatorStroke = 2.dp
+    /** サイドパネルの行の実行中の印（LoadingIndicator。12dp では形の変化が見えないので一回り大きく。行の高さは変えない）。 */
+    val runningLoadingIndicator = 18.dp
     val emptyStateIcon = 72.dp
     /** 接続の画面のマスコットの丸。 */
     val onboardingMascot = 96.dp
@@ -59,8 +61,6 @@ object Dimens {
     val smallIcon = 18.dp
     /** 見出しの横の小さな操作のアイコン（サイドパネルのエージェント名の横の編集。標準の 24dp より一回り小さい）。 */
     val inlineActionIcon = 20.dp
-    /** サイドパネルのホーム・自動化の枠の線の太さ。 */
-    val panelEntryBorder = 1.dp
     /** 設定のメニューの最大幅。 */
     val settingMenuMaxWidth = 320.dp
     /** 設定のメニューの最大の高さ（超えるとメニューの中でスクロール）。 */

@@ -22,6 +22,16 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlin.math.abs
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,6 +59,13 @@ fun <T> PillTabs(
     tabHorizontalPadding: Dp = if (fillWidth) Spacing.xs else Spacing.xxl,
     /** 選んだタブの下にガラスの選択面を敷くか（中身で選択を見せるタブは false）。 */
     showIndicator: Boolean = true,
+    /**
+     * 指を置いたまま横になぞって選ぶ（サイドパネルのエージェントのタブ。マスター指定 2026-12-13）。指の下のタブを [onSelect] で
+     * 次々に選び、なぞり始め（true）と指を離したとき（false）を知らせる。null ならなぞらない（押して選ぶだけ）。
+     */
+    onScrub: ((Boolean) -> Unit)? = null,
+    /** なぞって端まで来たら送る横のスクロール（タブが並びきらないとき。なぞっているあいだは指で横に送れないため）。 */
+    scrollState: androidx.compose.foundation.ScrollState? = null,
     content: @Composable (T) -> Unit,
 ) {
     val motion = MaterialTheme.motionScheme
@@ -88,7 +105,69 @@ fun <T> PillTabs(
                 }.then(surface),
             )
         }
-        Row(Modifier.selectableGroup(), verticalAlignment = Alignment.CenterVertically) {
+        val scrub = if (onScrub != null) {
+            val onSelectLatest by rememberUpdatedState(onSelect)
+            val onScrubLatest by rememberUpdatedState(onScrub)
+            val haptics = LocalAppHaptics.current
+            val scope = rememberCoroutineScope()
+            Modifier.pointerInput(scrollState) {
+                // タブの真ん中がいちばん近いもの（縦の位置は見ない。指がピルから上へずれても横の位置で選ぶ）
+                fun tabAt(x: Float): T? = bounds.entries.minByOrNull { (_, b) -> abs(x - (b.first + b.second / 2)) }?.key
+                awaitEachGesture {
+                    // タブの押す処理が先に受けるので、消費済みの押し下げも拾う
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    var current = tabAt(down.position.x)
+                    onScrubLatest(true)
+                    current?.let(onSelectLatest)
+                    // 指の位置（枠に対する x）。端の自動送りで、指が止まっていても下のタブを選び直すのに使う
+                    var viewportX = down.position.x - (scrollState?.value ?: 0)
+                    var edge: Job? = null
+                    fun follow(x: Float) {
+                        val tab = tabAt(x) ?: return
+                        if (tab != current) {
+                            current = tab
+                            // 指の下のエージェントが変わった瞬間（AGENTS.md 2.12。押した最初は鳴らさない）
+                            haptics.detent()
+                            onSelectLatest(tab)
+                        }
+                    }
+                    try {
+                        while (true) {
+                            val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                            if (!change.pressed) break
+                            // なぞる動きはタブで受ける（パネルを閉じるスワイプ・横のスクロールに渡さない）。押す処理も取り消される
+                            if (change.positionChanged()) change.consume()
+                            viewportX = change.position.x - (scrollState?.value ?: 0)
+                            follow(change.position.x)
+                            val scroll = scrollState?.takeIf { it.maxValue > 0 }
+                            val zone = Dimens.minTouchTarget.toPx()
+                            val direction = when {
+                                scroll == null -> 0
+                                viewportX < zone && scroll.canScrollBackward -> -1
+                                viewportX > scroll.viewportSize - zone && scroll.canScrollForward -> 1
+                                else -> 0
+                            }
+                            if (direction == 0) {
+                                edge?.cancel(); edge = null
+                            } else if (edge == null && scroll != null) {
+                                val step = zone / EDGE_SCROLL_FRAMES * direction
+                                edge = scope.launch {
+                                    while (true) {
+                                        withFrameNanos { }
+                                        if (scroll.dispatchRawDelta(step) == 0f) break
+                                        follow(viewportX + scroll.value)
+                                    }
+                                }
+                            }
+                        }
+                    } finally {
+                        edge?.cancel()
+                        onScrubLatest(false)
+                    }
+                }
+            }
+        } else Modifier
+        Row(Modifier.selectableGroup().then(scrub), verticalAlignment = Alignment.CenterVertically) {
             tabs.forEach { tab ->
                 val isSelected = selected == tab
                 val interactions = remember { MutableInteractionSource() }
@@ -122,6 +201,9 @@ fun <T> PillTabs(
         }
     }
 }
+
+/** なぞって端に来たとき、タブ 1 つ分（押せる幅）を送るのにかけるコマ数。 */
+private const val EDGE_SCROLL_FRAMES = 12f
 
 /** タブの選択面の縁の影と光の強さ（ふつうの面の倍率）。 */
 private const val SELECTED_RIM_STRENGTH = 2.5f

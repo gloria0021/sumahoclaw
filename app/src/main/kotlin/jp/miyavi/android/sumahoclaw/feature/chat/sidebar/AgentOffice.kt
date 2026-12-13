@@ -19,7 +19,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
@@ -125,15 +126,15 @@ internal class DeskTracker {
 /** 動き終わってからデスクに残る時間。 */
 internal const val DESK_LINGER_MS = 20_000L
 
-/** タブでエージェントを選んだとき、寄り切ってから全体へ戻るまで（押して寄ったときの 4 秒の半分。マスター指定 2026-12-13）。 */
+/** タブでエージェントを選んだとき、寄り切ってから全体へ戻るまで（以前の押して寄ったときの 4 秒の半分。マスター指定 2026-12-13）。 */
 internal const val TAB_FOCUS_HOLD_MS = 2_000
 
 /**
  * サイドパネルの頭の看板に置くバーチャルオフィス。同梱の HTML（assets/office）を WebView で見る専用に描く。
  * - 外へは通信しない。同梱のファイルだけを、決まった https の住所に見せかけて渡す（ES モジュールは file:// では読めない）
- * - タッチは受けない（下のサイドパネルにそのまま渡す。閉じる横のスワイプも邪魔しない）。タップだけは位置を `office.tapAt` で渡し、
- *   全体と同じ向きのままその人へカメラを寄せる（寄り切って 4 秒で全体へ戻る。寄っているあいだのタップは次のエージェントへ。マスター指定 2026-12-05）。
- *   動かしたらタップにならないので、スワイプはそのまま
+ * - タッチは受けない（下のサイドパネルにそのまま渡す。閉じる横のスワイプも邪魔しない）。指を置いた位置だけを `office.peekAt` で渡し、
+ *   押しているあいだその所を全体の 2 倍にして見続ける。離す（または指が動いてスワイプになる）と `office.peekEnd` で、1 秒後に全体へ戻る
+ *   （マスター指定 2026-12-13。以前は押した人へ寄って 4 秒で戻った）。指の動きは消費しないので、スワイプはそのまま
  * - 下のタブで選んだエージェント（[focusAgentId]）が変わったら、押したときと同じ寄り方でその人へ寄る。戻るまでは半分の 2 秒
  *   （パネルが見えているときだけ。開いたときや、裏で選び直されたときは寄らない。マスター指定 2026-12-13）
  * - Gateway にはつながない。アプリが状態だけを `office.setAgents` で流し込む
@@ -244,7 +245,21 @@ internal fun AgentOffice(
             .graphicsLayer { alpha = opacity.value }
             // 位置は WebView の左上から（上へはみ出した分を含む）。WebView の CSS の 1px は 1dp
             .pointerInput(ready) {
-                if (ready) detectTapGestures { at -> webView.call("office.tapAt(${at.x / density}, ${at.y / density})") }
+                if (!ready) return@pointerInput
+                // 押しているあいだ、押した所を 2 倍にして見続ける。離す・動いてスワイプになる・ほかに取られたら終える（消費はしない）
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    webView.call("office.peekAt(${down.position.x / density}, ${down.position.y / density})")
+                    try {
+                        while (true) {
+                            val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                            if (!change.pressed || change.isConsumed) break
+                            if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) break
+                        }
+                    } finally {
+                        webView.call("office.peekEnd()")
+                    }
+                }
             },
     )
 }

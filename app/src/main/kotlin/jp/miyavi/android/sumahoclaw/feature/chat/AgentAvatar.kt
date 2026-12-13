@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.toPath
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -76,7 +77,17 @@ internal fun AgentAvatar(
     ringOutside: Boolean = false,
     /** 選ばれていない（タブ）。顔だけを薄くし、アメーバは薄くしない（稼働中は見えたままにする）。 */
     dimmed: Boolean = false,
+    /**
+     * 選んでいる（サイドパネルのタブ）。顔を丸からクッキー形（MaterialShapes.Cookie9Sided）へばねで変え、少し大きくする
+     * （Expressive。選んでいない顔は薄くしない。マスター指定 2026-12-13）。null はタブではない所（いつも丸。形の層を作らない）。
+     */
+    chosen: Boolean? = null,
 ) {
+    val chosenProgress by animateFloatAsState(
+        if (chosen == true) 1f else 0f,
+        MaterialTheme.motionScheme.defaultSpatialSpec(),
+        label = "avatarChosenShape",
+    )
     val faceAlpha by animateFloatAsState(
         if (dimmed) DimmedFaceAlpha else 1f,
         if (dimmed) MaterialTheme.motionScheme.fastEffectsSpec() else MaterialTheme.motionScheme.defaultEffectsSpec(),
@@ -94,7 +105,38 @@ internal fun AgentAvatar(
             // 色は利用者のメッセージの面と同じ（マスター指定 2026-11-26。以前は送信ボタンの primary）
             AmoebaRing(jp.miyavi.android.sumahoclaw.core.designsystem.accentContainer().container, Modifier.requiredSize(ringSize))
         }
-        Box(Modifier.graphicsLayer { alpha = faceAlpha }) { AgentAvatarImage(agent, label, faceSize) }
+        Box(
+            Modifier.graphicsLayer {
+                alpha = faceAlpha
+                // 大きさは描くときだけ変える（配置は組み直さない）
+                val scale = 1f + (ChosenFaceScale - 1f) * chosenProgress
+                scaleX = scale
+                scaleY = scale
+            },
+        ) { AgentAvatarImage(agent, label, faceSize, shapeProgress = if (chosen != null) ({ chosenProgress }) else null) }
+    }
+}
+
+/** 選んでいるタブの顔の大きさ（クッキー形は丸より内側に凹むので、そのぶん大きくする）。 */
+private const val ChosenFaceScale = 1.08f
+
+/** 丸 → クッキー形（9 つの山）の変形。形は描くときに作り、再構成を起こさない。 */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+private val ChosenMorph by lazy {
+    androidx.graphics.shapes.Morph(androidx.compose.material3.MaterialShapes.Circle, androidx.compose.material3.MaterialShapes.Cookie9Sided)
+}
+
+/** [ChosenMorph] の [progress] の所の形（0 = 丸、1 = クッキー形）。MaterialShapes は 1×1 の正方形に収めてあるので、枠の大きさへ広げる。 */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+private class ChosenShape(private val progress: Float) : androidx.compose.ui.graphics.Shape {
+    override fun createOutline(
+        size: androidx.compose.ui.geometry.Size,
+        layoutDirection: androidx.compose.ui.unit.LayoutDirection,
+        density: androidx.compose.ui.unit.Density,
+    ): androidx.compose.ui.graphics.Outline {
+        val path = ChosenMorph.toPath(progress.coerceIn(0f, 1f))
+        path.transform(androidx.compose.ui.graphics.Matrix().apply { scale(size.width, size.height) })
+        return androidx.compose.ui.graphics.Outline.Generic(path)
     }
 }
 
@@ -157,13 +199,23 @@ private fun AmoebaRing(color: Color, modifier: Modifier) {
 }
 
 @Composable
-private fun AgentAvatarImage(agent: Agent?, label: String?, size: Dp) {
+private fun AgentAvatarImage(agent: Agent?, label: String?, size: Dp, shapeProgress: (() -> Float)? = null) {
     val url = remember(agent?.avatarUrl) {
         jp.miyavi.android.sumahoclaw.core.data.AgentAvatarBitmaps.usableUrl(agent?.avatarUrl)
     }
     var loaded by remember(url) { mutableStateOf(false) }
     Box(
-        Modifier.size(size).clip(CircleShape).clearAndSetSemantics {
+        Modifier.size(size)
+            // 選んだタブの顔は丸からクッキー形へ（形は描くときに読み、組み直さない）。それ以外は丸
+            .then(
+                if (shapeProgress == null) Modifier.clip(CircleShape)
+                else Modifier.graphicsLayer {
+                    val p = shapeProgress()
+                    shape = if (p <= 0f) CircleShape else ChosenShape(p)
+                    clip = true
+                },
+            )
+            .clearAndSetSemantics {
             if (label != null) contentDescription = label
         },
         contentAlignment = Alignment.Center,

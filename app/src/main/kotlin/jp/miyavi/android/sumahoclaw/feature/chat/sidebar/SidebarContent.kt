@@ -13,6 +13,11 @@ import jp.miyavi.android.sumahoclaw.core.designsystem.GlassTint
 import jp.miyavi.android.sumahoclaw.core.designsystem.TITLE_BAR_OPACITY
 import jp.miyavi.android.sumahoclaw.core.designsystem.hazeSurface
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.layout.layout
 import jp.miyavi.android.sumahoclaw.core.designsystem.FloatingIconButton
@@ -33,7 +38,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.heightIn
-import jp.miyavi.android.sumahoclaw.core.designsystem.accentContainer
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -53,7 +57,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -80,7 +83,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Badge
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -141,8 +143,8 @@ import jp.miyavi.android.sumahoclaw.feature.chat.AgentAvatar
 internal const val LauncherForegroundViewportScale = 1.5f
 /** サイドパネルのフェード（エージェントの切り替え・選んだ行の色）の速さ。slowEffects に対する倍率で、約 0.5 秒になる（マスター指定 2026-11-23）。 */
 private const val PanelFadeSpeed = 0.5f
-/** ホーム・自動化を囲む枠の線（outlineVariant）の不透明度。40%（マスター指定 2026-12-06）。 */
-private const val ShortcutBorderAlpha = 0.4f
+/** タブをなぞっているあいだ、切り替わったエージェントの中身を出し始める不透明度（0 から出すと、なぞるたびに点滅して見える）。 */
+private const val SCRUB_FADE_FROM = 0.4f
 
 /** 行の面（ピル）を画面の端からあける幅。M3 のナビゲーションドロワーの項目と同じ 12dp。 */
 private val PanelItemInset = Spacing.m
@@ -220,15 +222,24 @@ fun SidePanel(
     val agentOpacity = remember { Animatable(1f) }
     var revealedAgentId by remember { mutableStateOf(currentAgent?.id) }
     val fadeSpec = panelFadeSpec<Float>()
+    val scrubFadeSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+    // タブを指でなぞっているあいだ（指の下のエージェントを仮に見せ、離したら確定する。マスター指定 2026-12-13）
+    var scrubbing by remember { mutableStateOf(false) }
     LaunchedEffect(currentAgent?.id) {
         val id = currentAgent?.id
         if (revealedAgentId == id) return@LaunchedEffect
         val switchingAgents = revealedAgentId != null && id != null
-        agentOpacity.snapTo(if (switchingAgents) 0f else 1f)
+        // なぞっているあいだは、切り替わるたびに長いフェードをやり直さない（薄い所から短く出す）
+        agentOpacity.snapTo(if (!switchingAgents) 1f else if (scrubbing) SCRUB_FADE_FROM else 0f)
         revealedAgentId = id
-        if (switchingAgents) agentOpacity.animateTo(1f, fadeSpec)
-        // 動きが終わってから選択を確定する（裏で会話を開く重い処理をフェードと重ねない）
-        if (id != null && id == requestedAgentId) onSelectAgentLatest(id)
+        if (switchingAgents) agentOpacity.animateTo(1f, if (scrubbing) scrubFadeSpec else fadeSpec)
+        // 動きが終わってから選択を確定する（裏で会話を開く重い処理をフェードと重ねない）。なぞっているあいだは指を離すまで待つ
+        if (id != null && id == requestedAgentId && !scrubbing) onSelectAgentLatest(id)
+    }
+    val onTabScrub: (Boolean) -> Unit = { active ->
+        scrubbing = active
+        // 指を離したとき、最後のフェードが終わっていればここで確定する（まだならフェードの終わりで確定する）
+        if (!active && revealedAgentId == currentAgent?.id && !agentOpacity.isRunning) commitAgent()
     }
     val selectAgent: (String) -> Unit = { id ->
         if (id != currentAgent?.id) requestedAgentId = id.takeUnless { it == selectedAgentId }
@@ -345,7 +356,8 @@ fun SidePanel(
                                     var nameOverflow by remember(agent.name) { mutableStateOf(false) }
                                     Text(
                                         agent.name,
-                                        style = MaterialTheme.typography.titleLarge,
+                                        // 強調スタイルで一段大きく（Expressive。行の高さは編集ボタンの 48dp で決まり、一覧は下がらない。マスター指定 2026-12-13）
+                                        style = MaterialTheme.typography.headlineSmallEmphasized,
                                         maxLines = 1,
                                         softWrap = false,
                                         overflow = TextOverflow.Clip,
@@ -372,15 +384,28 @@ fun SidePanel(
                             if (panelVisible && connected && id != null) loadAutomationCount(id)
                         }
                         val automationCount = currentAgent?.id?.let { LocalAutomationCounts.current[it] }
-                        Row(Modifier.fillMaxWidth().padding(horizontal = PanelItemInset), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                        // つながったボタンの組（Expressive の connected ButtonGroup の形。マスター指定 2026-12-13。以前は 1dp の枠の 2 つの行）。
+                        // 押した側が広がり、隣が縮む（周りの配置も動かすので、幅は組み直して動かす）
+                        val homeInteractions = remember { MutableInteractionSource() }
+                        val automationInteractions = remember { MutableInteractionSource() }
+                        val homePressed by homeInteractions.collectIsPressedAsState()
+                        val automationPressed by automationInteractions.collectIsPressedAsState()
+                        val groupSpec = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
+                        val homeWeight by animateFloatAsState(if (homePressed) SHORTCUT_PRESSED_WEIGHT else 1f, groupSpec, label = "homeWeight")
+                        val automationWeight by animateFloatAsState(if (automationPressed) SHORTCUT_PRESSED_WEIGHT else 1f, groupSpec, label = "automationWeight")
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = PanelItemInset),
+                            horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+                        ) {
                             if (home != null) {
                                 PanelShortcutItem(
                                     icon = R.drawable.ic_huge_home,
                                     label = stringResource(R.string.panel_home),
-                                    // 開いていても選択の面で塗らない（枠で十分に目立つ。マスター指定 2026-12-05）
-                                    selected = false,
+                                    // 開いていても選択の面で塗らない（マスター指定 2026-12-05）
+                                    leading = true,
+                                    interactions = homeInteractions,
                                     onClick = { commitAgent(); onSelectSession(home) },
-                                    modifier = Modifier.weight(1f),
+                                    modifier = Modifier.weight(homeWeight),
                                     menu = { dismiss -> CopySessionInfoItem(home, dismiss) },
                                 ) {
                                     TrailingTime(home.updatedAt?.let(timeLabel), MaterialTheme.colorScheme.onSurfaceVariant)
@@ -391,9 +416,10 @@ fun SidePanel(
                                 PanelShortcutItem(
                                     icon = R.drawable.ic_huge_automation,
                                     label = stringResource(R.string.sidebar_automations),
-                                    selected = false,
+                                    leading = false,
+                                    interactions = automationInteractions,
                                     onClick = { commitAgent(); onOpenAutomations(currentAgent) },
-                                    modifier = Modifier.weight(1f),
+                                    modifier = Modifier.weight(automationWeight),
                                 ) {
                                     // 有効な自動化の件数（「有効 9 件」。数と単位のあいだは時刻の表記と同じく空ける。マスター指定 2026-12-05）
                                     automationCount?.let {
@@ -424,7 +450,8 @@ fun SidePanel(
                             },
                         )
                         if (currentAgent != null) {
-                            Box(Modifier.weight(1f).fillMaxWidth().hazeSource(hazeState)) {
+                            // 下端は硬く切らず、透かして消す（最後の行が途中で切れて、下の使用枠と重なって見えたため。マスター指定 2026-12-13）
+                            Box(Modifier.weight(1f).fillMaxWidth().heroBottomFade(Spacing.xl).hazeSource(hazeState)) {
                                 historyState.SaveableStateProvider(currentAgent.id) {
                                     SessionList(
                                         state = sessionsByAgent[currentAgent.id] ?: SessionListState(),
@@ -478,15 +505,19 @@ fun SidePanel(
                             .then(if (showUsage) Modifier.padding(bottom = usageHeight) else Modifier.windowInsetsPadding(WindowInsets.navigationBars))
                             .padding(horizontal = Spacing.l, vertical = if (showUsage) Spacing.s else Spacing.l),
                     ) {
-                        Row(Modifier.horizontalScroll(rememberScrollState())) {
+                        val tabScroll = rememberScrollState()
+                        Row(Modifier.horizontalScroll(tabScroll)) {
                             PillTabs(
                                 tabs = agentsById.keys.toList(),
                                 selected = currentAgent?.id ?: agents.first().id,
                                 onSelect = selectAgent,
                                 label = { id -> agentsById.getValue(id).name },
                                 tabHorizontalPadding = Spacing.m,
-                                // 選択はガラスの面ではなく顔の濃さで見せる（面の縁の線がアメーバと重なって見えるため。マスター指定 2026-11-26）
+                                // 選択はガラスの面ではなく顔の形で見せる（面の縁の線がアメーバと重なって見えるため。マスター指定 2026-11-26・12-13）
                                 showIndicator = false,
+                                // 指を置いたまま横になぞると、指の下のエージェントを次々に見せ、離して確定（マスター指定 2026-12-13）
+                                onScrub = onTabScrub,
+                                scrollState = tabScroll,
                             ) { id ->
                                 // サイドパネルのタブのアイコンは大きめ（ふつうのアイコンの 2 倍）
                                 val selectedTab = id == (currentAgent?.id ?: agents.first().id)
@@ -497,7 +528,8 @@ fun SidePanel(
                                         size = Dimens.avatarLarge,
                                         busy = id in busyAgents,
                                         ringOutside = true,
-                                        dimmed = !selectedTab,
+                                        // 選んだ顔はクッキー形に変わる（Expressive。選んでいない顔は薄くしない。マスター指定 2026-12-13）
+                                        chosen = selectedTab,
                                     )
                                     unreadCounts[id]?.let { count ->
                                             val cd = androidx.compose.ui.res.pluralStringResource(R.plurals.agent_unread_cd, count, count)
@@ -528,12 +560,13 @@ fun SidePanel(
 /** ホーム・自動化・並べ方の切り替えの文字の大きさ: labelLarge より 1sp 大きくする（マスター指定 2026-11-23）。 */
 private const val PART_LABEL_EXTRA_SP = 1f
 
-/** ホーム・自動化・新規セッションの文字。セッションの行と同じ bodyLarge（16sp）の太字（マスター指定 2026-12-05・12-06）。 */
+/**
+ * ホーム・自動化・新規セッションの文字。セッションの行と同じ 16sp の強調スタイル（Expressive の titleMediumEmphasized。
+ * 太字を直書きしない。マスター指定 2026-12-13。以前は bodyLarge の太字）。
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun panelEntryLabelStyle(): TextStyle {
-    val base = MaterialTheme.typography.bodyLarge
-    return remember(base) { base.copy(fontWeight = FontWeight.Bold) }
-}
+private fun panelEntryLabelStyle(): TextStyle = MaterialTheme.typography.titleMediumEmphasized
 
 /** 並べ方の切り替えの文字。labelLarge を 1sp 大きく、太字に（マスター指定 2026-11-23）。 */
 @Composable
@@ -580,18 +613,32 @@ private fun NewSessionItem(enabled: Boolean, onClick: () -> Unit, trailing: (@Co
 }
 
 /**
- * 選んでいる行の色。背景の面と文字色を、出すときは約 0.5 秒（panelFadeSpec）、消すときは fast でフェードさせる。
- * 背景は行の幅いっぱいではなく、左右を 12dp あけたピル型（M3 のナビゲーションドロワーの項目と同じ寸法。マスター指定 2026-11-23）。
+ * 選んでいる行の色と形。背景の面と文字色を、出すときは約 0.5 秒（panelFadeSpec）、消すときは fast でフェードさせる。
+ * 背景は行の幅いっぱいではなく、左右を 12dp あけた面（M3 のナビゲーションドロワーの項目と同じ寸法。マスター指定 2026-11-23）。
+ * 面は secondaryContainer（Expressive。以前は利用者のメッセージと同じ強い色）。選ぶと角がばねで丸くなってピル型に、
+ * 押しているあいだは角が締まる（[roundness] は短い辺に対する角の丸みの割合。マスター指定 2026-12-13）。
  */
-private class SelectionHighlight(val container: State<Color>, val headline: Color, val interactions: MutableInteractionSource)
+private class SelectionHighlight(
+    val container: State<Color>,
+    val headline: Color,
+    val interactions: MutableInteractionSource,
+    val roundness: State<Float>,
+)
 
-/** 行の後ろに敷くピル型の面。押した反応（ripple）も同じ形に収める。文字は切り取らない。 */
+/** 選んだ行の角の丸み（短い辺に対する割合）。50% でピル型。 */
+private const val ROW_ROUND_SELECTED = 50f
+/** 押しているあいだ・選んでいない行の角の丸み（押した反応の形）。48dp の行で 12dp。 */
+private const val ROW_ROUND_PRESSED = 25f
+
+/** 行の後ろに敷く面。押した反応（ripple）も同じ形に収める。文字は切り取らない。形と色は描くときに読み、行を組み直さない。 */
 @Composable
-private fun BoxScope.SelectionPill(highlight: SelectionHighlight, shape: androidx.compose.ui.graphics.Shape = CircleShape) {
+private fun BoxScope.SelectionPill(highlight: SelectionHighlight) {
     Box(
         Modifier.matchParentSize()
-            .clip(shape)
-            // 背景は描画の中で読み、フェードのあいだ行を組み立て直さない
+            .graphicsLayer {
+                shape = RoundedCornerShape(CornerSize(highlight.roundness.value.coerceIn(0f, ROW_ROUND_SELECTED)))
+                clip = true
+            }
             .drawBehind { drawRect(highlight.container.value) }
             .indication(highlight.interactions, ripple()),
     )
@@ -599,22 +646,28 @@ private fun BoxScope.SelectionPill(highlight: SelectionHighlight, shape: android
 
 @Composable
 private fun selectionHighlight(selected: Boolean): SelectionHighlight {
-    val accent = accentContainer()
+    val colors = MaterialTheme.colorScheme
     val appear = panelFadeSpec<Color>()
     val spec = if (selected) appear else MaterialTheme.motionScheme.fastEffectsSpec()
     // 透明は同じ色の不透明度 0 にする（黒の透明を経由すると、途中で暗くなる）
     val container = animateColorAsState(
-        if (selected) accent.container else accent.container.copy(alpha = 0f),
+        if (selected) colors.secondaryContainer else colors.secondaryContainer.copy(alpha = 0f),
         spec,
         label = "selectionContainer",
     )
     val headline by animateColorAsState(
-        if (selected) accent.content else MaterialTheme.colorScheme.onSurface,
+        if (selected) colors.onSecondaryContainer else colors.onSurface,
         spec,
         label = "selectionHeadline",
     )
     val interactions = remember { MutableInteractionSource() }
-    return SelectionHighlight(container, headline, interactions)
+    val pressed by interactions.collectIsPressedAsState()
+    val roundness = animateFloatAsState(
+        if (selected && !pressed) ROW_ROUND_SELECTED else ROW_ROUND_PRESSED,
+        if (pressed) MaterialTheme.motionScheme.fastSpatialSpec() else MaterialTheme.motionScheme.defaultSpatialSpec(),
+        label = "selectionRoundness",
+    )
+    return SelectionHighlight(container, headline, interactions, roundness)
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -777,35 +830,65 @@ private fun SessionList(
     }
 }
 
+/** つながったボタンの組で、押した側の幅の倍率（M3 Expressive の ButtonGroup と同じく、押すと 15% 広がる）。 */
+private const val SHORTCUT_PRESSED_WEIGHT = 1.15f
+/** つながったボタンの組の内側の角（connected ButtonGroup の既定）。押すと [ShortcutInnerCornerPressed] へ締まる。 */
+private val ShortcutInnerCorner = Spacing.s
+private val ShortcutInnerCornerPressed = Spacing.xs
+/** つながったボタンの組の外側の角（短い辺に対する割合。50% で丸い端）。 */
+private const val SHORTCUT_OUTER_ROUND = 50f
+
 /**
- * 操作の行の半分の幅の行（ホーム・自動化）。アイコン・名前・右に [trailing]（ホームは時刻と印、自動化は件数）を 1 行で。
- * 高さ・余白・文字はセッションの 1 行の行と同じ。[menu] があれば長押しで出す（ホームは「セッション情報をコピー」だけ。マスター指定 2026-12-05）。
+ * 操作の行の半分の幅のボタン（ホーム・自動化）。アイコン・名前・右に [trailing]（ホームは時刻と印、自動化は件数）を 1 行で。
+ * 2 つでつながったボタンの組の形（[leading] は左＝外側の角が左。Expressive の connected ButtonGroup。マスター指定 2026-12-13）。
+ * 面は surfaceContainerHigh、押すと一段濃く、内側の角が締まる。高さ・余白・文字はセッションの 1 行の行と同じ。
+ * [menu] があれば長押しで出す（ホームは「セッション情報をコピー」だけ。マスター指定 2026-12-05）。
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun PanelShortcutItem(
     icon: Int,
     label: String,
-    selected: Boolean,
+    leading: Boolean,
+    interactions: MutableInteractionSource,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     menu: (@Composable (dismiss: () -> Unit) -> Unit)? = null,
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
-    val highlight = selectionHighlight(selected)
+    val colors = MaterialTheme.colorScheme
     var menuOpen by remember { mutableStateOf(false) }
-    // 角丸 8dp（shapes.small）の枠で囲み、一覧の行と分ける。中は透かし、縁だけ 1dp の線。
-    // 線は中立の outlineVariant を 40% に薄めたもの（テーマカラーは操作と今いる場所だけに絞る。AGENTS.md 2.2。マスター承認 2026-12-05。以前は primary）
-    val shape = MaterialTheme.shapes.small
+    val pressed by interactions.collectIsPressedAsState()
+    val inner = animateDpAsState(
+        if (pressed) ShortcutInnerCornerPressed else ShortcutInnerCorner,
+        MaterialTheme.motionScheme.fastSpatialSpec(),
+        label = "shortcutInnerCorner",
+    )
+    val container = animateColorAsState(
+        if (pressed) colors.surfaceContainerHighest else colors.surfaceContainerHigh,
+        MaterialTheme.motionScheme.fastEffectsSpec(),
+        label = "shortcutContainer",
+    )
     val haptics = jp.miyavi.android.sumahoclaw.core.designsystem.LocalAppHaptics.current
-    Box(modifier.border(Dimens.panelEntryBorder, MaterialTheme.colorScheme.outlineVariant.copy(alpha = ShortcutBorderAlpha), shape)) {
-        SelectionPill(highlight, shape)
+    Box(
+        modifier
+            // 形と色は描くときに読み、押しているあいだ行を組み直さない
+            .graphicsLayer {
+                val outer = CornerSize(SHORTCUT_OUTER_ROUND)
+                val innerCorner = CornerSize(inner.value)
+                shape = if (leading) RoundedCornerShape(outer, innerCorner, innerCorner, outer)
+                else RoundedCornerShape(innerCorner, outer, outer, innerCorner)
+                clip = true
+            }
+            .drawBehind { drawRect(container.value) }
+            .indication(interactions, ripple()),
+    ) {
         Row(
             Modifier
                 .fillMaxWidth()
                 .heightIn(min = Dimens.minTouchTarget)
                 .combinedClickable(
-                    interactionSource = highlight.interactions,
+                    interactionSource = interactions,
                     indication = null,
                     onClick = onClick,
                     onLongClick = menu?.let { { haptics.longPress(); menuOpen = true } },
@@ -813,17 +896,17 @@ private fun PanelShortcutItem(
                     // 長押しの触覚は設定に従わせる（AGENTS.md 2.12）
                     hapticFeedbackEnabled = false,
                 )
-                .padding(horizontal = Spacing.m, vertical = Spacing.s),
+                .padding(horizontal = Spacing.l, vertical = Spacing.s),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Spacing.s),
         ) {
-            Icon(painterResource(icon), contentDescription = null, tint = highlight.headline, modifier = Modifier.size(Dimens.smallIcon))
+            Icon(painterResource(icon), contentDescription = null, tint = colors.onSurface, modifier = Modifier.size(Dimens.smallIcon))
             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
                 Text(
                     label,
-                    // ホーム・自動化・新規セッションは行き先と操作の見出しなので太字（セッションの名前は太字にしない。マスター指定 2026-12-05）
+                    // ホーム・自動化・新規セッションは行き先と操作の見出しなので強調（セッションの名前は強調しない。マスター指定 2026-12-05）
                     style = panelEntryLabelStyle(),
-                    color = highlight.headline,
+                    color = colors.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
@@ -1097,17 +1180,18 @@ private fun WorktreeBranchLabel(branch: String, rowColor: Color, worktree: Boole
 
 /**
  * 実行中・未読の目印（実行中 = tertiary、未読 = primary。AGENTS.md 2.2）。
- * 実行中は小さな回るプログレス、終わったら未読の点。両方は同時に出さない（実行中を優先。マスター指定 2026-11-24）。
+ * 実行中は形を変えながら回る LoadingIndicator（Expressive。マスター指定 2026-12-13。以前は小さな CircularProgressIndicator）、
+ * 終わったら未読の点。両方は同時に出さない（実行中を優先。マスター指定 2026-11-24）。
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun SessionMarks(session: SessionSummary) {
     when {
         session.running -> {
             val cd = stringResource(R.string.session_running_cd)
-            CircularProgressIndicator(
+            LoadingIndicator(
                 color = MaterialTheme.colorScheme.tertiary,
-                strokeWidth = Dimens.runningIndicatorStroke,
-                modifier = Modifier.size(Dimens.runningIndicator).semantics { contentDescription = cd },
+                modifier = Modifier.size(Dimens.runningLoadingIndicator).semantics { contentDescription = cd },
             )
         }
         session.unread -> {

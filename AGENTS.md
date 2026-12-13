@@ -100,7 +100,7 @@
 ### 2.5 形・高さ・影
 
 - 角の丸みは `MaterialTheme.shapes.*`（シート = `extraLarge` の上側、ダイアログ = `extraLarge`、バッジ = `full`）
-- リストの項目は角丸にせず、影も付けない。**`Card` は使わない**（本文の下地の角丸の面は、背景色だけで描く）
+- リストの項目は角丸にせず、影も付けない。**`Card` は使わない**（本文の下地の角丸の面は、背景色だけで描く）。例外はサイドパネルの選んだ行と押した反応の面だけ（Expressive の形の変化。`docs/design/screens.md`）
 - 階層は影ではなく M3 の tonal elevation（スクロール時の TopAppBar の色の変化）で表す。影を付けるのは、会話の上に浮く入力欄（6dp）と会話の中の画像（3dp）だけ
 - ボトムシートは共通部品 1 つで描く（ガラス風の面。高さは TopAppBar より上に伸ばさない）。読む・書く中身は、シートより明るい不透明な面（ライト `surfaceContainerLowest`、ダーク `surfaceContainerHighest`）に載せ、長ければその面の中だけをスクロールさせる。待っているあいだも同じ面の中にプレースホルダーを置く
 
@@ -237,6 +237,7 @@
 |---|---|---|
 | サイドパネルを指で開く・閉じると決めた瞬間。ゆっくり引けば真ん中（離せば近い方へ戻る位置）を越えたとき、素早く払えば離したとき（引いているあいだに同じ行き先で鳴らしていれば重ねない。`PanelHaptics.kt`）。ボタン・戻る・会話の側を押して閉じる・初回の案内の動きでは鳴らさない | `threshold()`（GestureThresholdActivate） | サイドパネルの開け閉め |
 | 段のあるスライダー（エフォート・文字の大きさ・屈折率・ぼかし）の段が変わった | `detent()`（SegmentTick） | 目盛り |
+| サイドパネルのタブを指でなぞって、指の下のエージェントが変わった（押した最初と離したときは鳴らさない） | `detent()`（SegmentTick） | 目盛り |
 | 高速スクロールバーで、吹き出しの日時が変わった | `frequentDetent()`（SegmentFrequentTick） | 目盛り |
 | スイッチを切り替えた（行を押しての切り替えも） | `toggle(on)`（ToggleOn / ToggleOff）。`withToggleHaptics()` で包む | スイッチと切り替え |
 | 1 つを選ぶ切り替え（`ConnectedChoiceRow`、チャット ⇔ 開発を TalkBack で切り替えたとき） | `select()`（SegmentTick） | スイッチと切り替え |

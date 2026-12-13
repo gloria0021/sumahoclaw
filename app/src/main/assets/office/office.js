@@ -2056,14 +2056,14 @@ let shot=null;
 function state(cam){const w=(cam.right-cam.left)/cam.zoom/2,h=(cam.top-cam.bottom)/cam.zoom/2;
  const center=new THREE.Vector3((cam.left+cam.right)/2,(cam.top+cam.bottom)/2,0).applyQuaternion(cam.quaternion).add(cam.position);
  return {pos:center,q:cam.quaternion.clone(),w,h};}
-// 寄ったときの写す幅の倍率（1 で最初の寄り。少し引いて、まわりの机や人も入れる。マスター指定 2026-12-05）
-const SHOT_WIDE = 1.5;
+// 寄ったときの拡大率（全体の見え方に対する倍率。枠の大きさによらず同じ。マスター指定 2026-12-13。以前は写す幅を決め打ちして、スマホで約 3.5 倍）
+const SHOT_ZOOM = 2;
 // 寄るときも全体と同じ向きから見る（後ろへ回り込まない。こちらを向いて歩く姿もそのまま見える。マスター指定 2026-12-05）。
 // 寄る先は体の真ん中（寝ているときは枕の上の頭）
 function near(p){const r=p.c.root, bed=p.place==='bed';
  const target=r.position.clone().add(new THREE.Vector3(0,bed?.52:.6,bed?-.25:0));
  const q=camera.quaternion.clone(), pos=target.clone().add(camera.position);   // 全体の視点は原点を見ているので、その位置をずらす
- const aspect=hero.clientWidth/hero.clientHeight,w=Math.max(1.35,.92*aspect)*SHOT_WIDE,h=w/aspect;
+ const aspect=hero.clientWidth/hero.clientHeight,w=state(camera).w/SHOT_ZOOM,h=w/aspect;
  pos.addScaledVector(new THREE.Vector3(0,1,0).applyQuaternion(q),(insets.top-insets.bottom)/hero.clientHeight*h);return {pos,q,w,h};}
 // 寄り切ってから全体へ戻るまで（押したとき。アプリのタブで選んだときはその半分。マスター指定 2026-12-13）
 const SHOT_HOLD_MS = 4000;

@@ -2074,14 +2074,16 @@ const shotDuration=()=>matchMedia('(prefers-reduced-motion: reduce)').matches?0:
 // エージェントへ寄る（タブ・一覧で選んだとき）。hold は寄り切ってから全体へ戻るまで
 function focusOn(id,hold=SHOT_HOLD_MS){if(!people.has(id))return;const now=performance.now();shot={id,from:state(shot?followCam:camera),start:now,back:false,hold};hero.dataset.focus=id;invalidate();}
 // 押した所を全体の SHOT_ZOOM 倍にして見続ける（マスター指定 2026-12-13。以前は押した人へ寄って 4 秒で戻った）。
-// 押した所は指の下に残したまま広げる（全体を見ているときは、元の見え方からはみ出さない）。x, y は枠の左上からの CSS px
-function peekAt(x,y){if(!hero)return;const W=hero.clientWidth,H=hero.clientHeight;if(!W||!H)return;
- const cur=state(shot?followCam:camera),base=state(camera),q=cur.q;
+// 全体の見え方で指の下にある所を、拡大しても指の下に残す（虫眼鏡と同じ。全体の見え方からはみ出さない）。x, y は枠の左上からの CSS px
+function peekPose(x,y){const W=hero.clientWidth,H=hero.clientHeight,base=state(camera),q=base.q;
  const right=new THREE.Vector3(1,0,0).applyQuaternion(q),up=new THREE.Vector3(0,1,0).applyQuaternion(q);
- const sx=2*x/W-1,sy=1-2*y/H,w=base.w/SHOT_ZOOM,h=base.h/SHOT_ZOOM;
- const point=cur.pos.clone().addScaledVector(right,sx*cur.w).addScaledVector(up,sy*cur.h);
- const pos=point.addScaledVector(right,-sx*w).addScaledVector(up,-sy*h);
- shot={peek:{pos,q:q.clone(),w,h},from:cur,start:performance.now(),back:false,held:true,releasedAt:0};delete hero.dataset.focus;invalidate();}
+ const sx=THREE.MathUtils.clamp(2*x/W-1,-1,1),sy=THREE.MathUtils.clamp(1-2*y/H,-1,1),w=base.w/SHOT_ZOOM,h=base.h/SHOT_ZOOM;
+ const pos=base.pos.clone().addScaledVector(right,sx*(base.w-w)).addScaledVector(up,sy*(base.h-h));
+ return {pos,q:q.clone(),w,h};}
+function peekAt(x,y){if(!hero||!hero.clientWidth||!hero.clientHeight)return;
+ shot={peek:peekPose(x,y),from:state(shot?followCam:camera),start:performance.now(),back:false,held:true,releasedAt:0};delete hero.dataset.focus;invalidate();}
+// 押したまま指を動かした。拡大する所を指に付いて動かす（寄り切ったあとは指にそのまま付く。マスター指定 2026-12-13）
+function peekMove(x,y){if(!hero||!shot?.peek||!shot.held||!hero.clientWidth||!hero.clientHeight)return;shot.peek=peekPose(x,y);invalidate();}
 // 指を離した（またはスワイプに変わった）。PEEK_RELEASE_MS 後に全体へ戻る
 function peekEnd(){if(shot?.peek&&shot.held){shot.held=false;shot.releasedAt=performance.now();invalidate();}}
 function shotCamera(now){if(!shot)return camera;
@@ -2095,7 +2097,8 @@ function shotCamera(now){if(!shot)return camera;
  const a=shot.from,w=THREE.MathUtils.lerp(a.w,goal.w,t),h=THREE.MathUtils.lerp(a.h,goal.h,t);
  followCam.position.lerpVectors(a.pos,goal.pos,t);followCam.quaternion.slerpQuaternions(a.q,goal.q,t);Object.assign(followCam,{left:-w,right:w,top:h,bottom:-h,zoom:1});followCam.updateProjectionMatrix();followCam.updateMatrixWorld();return followCam;}
 // Web 版はマウス・指をそのまま受ける（アプリの WebView はタッチを受けないので、アプリが peekAt / peekEnd を呼ぶ）
-function onPointerDown(e){if(e.button>0)return;const b=hero.getBoundingClientRect();peekAt(e.clientX-b.left,e.clientY-b.top);}
+function onPointerDown(e){if(e.button>0)return;try{hero.setPointerCapture(e.pointerId);}catch{}const b=hero.getBoundingClientRect();peekAt(e.clientX-b.left,e.clientY-b.top);}
+function onPointerMove(e){if(!e.buttons)return;const b=hero.getBoundingClientRect();peekMove(e.clientX-b.left,e.clientY-b.top);}
 
 // ============================================================
 // キャラクターの見本の絵
@@ -2140,6 +2143,7 @@ function attach(el) {
   el.prepend(renderer.domElement);
   resizer.observe(el);
   el.addEventListener('pointerdown', onPointerDown);
+  el.addEventListener('pointermove', onPointerMove);
   for (const t of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(t, peekEnd);
   layout();
   if (running()) { catchUp(false); invalidate(); }
@@ -2149,6 +2153,7 @@ function detach() {
   if (!hero) return;
   noteStopped();
   hero.removeEventListener('pointerdown', onPointerDown);
+  hero.removeEventListener('pointermove', onPointerMove);
   for (const t of ['pointerup', 'pointercancel', 'pointerleave']) hero.removeEventListener(t, peekEnd);
   resizer.unobserve(hero);
   delete hero.dataset.focus;
@@ -2167,9 +2172,9 @@ export const office = {
   setReducedMotion(v) { reduced = !!v; setAgents([...people.values()].sort((a, b) => a.slot - b.slot).map((p) => p.agent)); },
   setPaused(v) { paused = !!v; if (running()) { refreshAutoSky(); catchUp(false); invalidate(); } else noteStopped(); },
   setInsets(v) { insets = { top: 0, right: 0, bottom: 0, left: 0, ...v }; layout(); },
-  // 押しているあいだ、押した所を全体の 2 倍にして見続け、離して 1 秒で全体へ戻る。x, y は枠の左上からの CSS px
+  // 押しているあいだ、押した所を全体の 2 倍にして見続け（なぞると拡大する所も付いて動く）、離して 1 秒で全体へ戻る。x, y は枠の左上からの CSS px
   // （アプリの WebView はタッチを受けないので、アプリが指の位置を渡す）
-  peekAt, peekEnd,
+  peekAt, peekMove, peekEnd,
   /** その人へ同じ寄り方で寄る。holdMs は寄り切ってから全体へ戻るまで（省けば押したときと同じ 4 秒）。 */
   focus(id, holdMs) { focusOn(id, holdMs ?? SHOT_HOLD_MS); },
 };

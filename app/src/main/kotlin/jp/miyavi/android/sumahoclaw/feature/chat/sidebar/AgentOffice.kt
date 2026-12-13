@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
@@ -132,9 +133,9 @@ internal const val TAB_FOCUS_HOLD_MS = 2_000
 /**
  * サイドパネルの頭の看板に置くバーチャルオフィス。同梱の HTML（assets/office）を WebView で見る専用に描く。
  * - 外へは通信しない。同梱のファイルだけを、決まった https の住所に見せかけて渡す（ES モジュールは file:// では読めない）
- * - タッチは受けない（下のサイドパネルにそのまま渡す。閉じる横のスワイプも邪魔しない）。指を置いた位置だけを `office.peekAt` で渡し、
- *   押しているあいだその所を全体の 2 倍にして見続ける。離す（または指が動いてスワイプになる）と `office.peekEnd` で、1 秒後に全体へ戻る
- *   （マスター指定 2026-12-13。以前は押した人へ寄って 4 秒で戻った）。指の動きは消費しないので、スワイプはそのまま
+ * - WebView はタッチを受けない。指の位置だけを渡す: 押したら `office.peekAt` で、その所を全体の 2 倍にして見続け、なぞると
+ *   `office.peekMove` で拡大する所も指に付いて動き、離すと `office.peekEnd` で 1 秒後に全体へ戻る（マスター指定 2026-12-13。
+ *   以前は押した人へ寄って 4 秒で戻った）。なぞる動きはオフィスで受けるので、オフィスの上から始めたスワイプではパネルは閉じない
  * - 下のタブで選んだエージェント（[focusAgentId]）が変わったら、押したときと同じ寄り方でその人へ寄る。戻るまでは半分の 2 秒
  *   （パネルが見えているときだけ。開いたときや、裏で選び直されたときは寄らない。マスター指定 2026-12-13）
  * - Gateway にはつながない。アプリが状態だけを `office.setAgents` で流し込む
@@ -246,7 +247,8 @@ internal fun AgentOffice(
             // 位置は WebView の左上から（上へはみ出した分を含む）。WebView の CSS の 1px は 1dp
             .pointerInput(ready) {
                 if (!ready) return@pointerInput
-                // 押しているあいだ、押した所を 2 倍にして見続ける。離す・動いてスワイプになる・ほかに取られたら終える（消費はしない）
+                // 押しているあいだ、押した所を 2 倍にして見続け、なぞると拡大する所も付いて動く。離す・ほかに取られたら終える。
+                // なぞる動きは消費する（パネルを閉じるスワイプに渡さない。マスター指定 2026-12-13）
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     webView.call("office.peekAt(${down.position.x / density}, ${down.position.y / density})")
@@ -254,7 +256,10 @@ internal fun AgentOffice(
                         while (true) {
                             val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
                             if (!change.pressed || change.isConsumed) break
-                            if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) break
+                            if (change.positionChanged()) {
+                                change.consume()
+                                webView.call("office.peekMove(${change.position.x / density}, ${change.position.y / density})")
+                            }
                         }
                     } finally {
                         webView.call("office.peekEnd()")

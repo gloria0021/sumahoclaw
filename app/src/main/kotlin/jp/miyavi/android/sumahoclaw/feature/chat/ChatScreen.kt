@@ -570,9 +570,12 @@ fun ChatContent(
     // 添付の PDF・HTML の全画面（マスター指定 2026-12-12）
     var openedDocument by remember(imageSource) { mutableStateOf<jp.miyavi.android.sumahoclaw.feature.chat.message.DocumentRequest?>(null) }
     val openDocument = remember(imageSource) { { request: jp.miyavi.android.sumahoclaw.feature.chat.message.DocumentRequest -> openedDocument = request } }
+    // 利用者のメッセージの頭のコマンドを見分ける名前（小文字。別名を含む）
+    val commandNames = remember(slashCommands) { slashCommands.flatMap { it.allNames }.mapTo(HashSet()) { it.lowercase() } }
     CompositionLocalProvider(
         LocalInboundImages provides imageSource,
         jp.miyavi.android.sumahoclaw.feature.chat.message.LocalDocumentViewer provides openDocument,
+        jp.miyavi.android.sumahoclaw.feature.chat.message.LocalCommandNames provides commandNames,
     ) {
     ProvideScreenHaze(hazeState) {
         // 会話の上に重ねず、会話を右へ押し出して横から出す（Gemini 型。暗くしない）。M3 の標準部品のまま

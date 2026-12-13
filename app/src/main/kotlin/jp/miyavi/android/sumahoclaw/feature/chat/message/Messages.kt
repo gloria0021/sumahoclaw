@@ -109,6 +109,9 @@ fun UserMessage(
         files.forEach { FileAttachment(it, message.id, Modifier.padding(bottom = Spacing.s)) }
         message.parts.filterIsInstance<MessagePart.Video>().forEach { MessageVideo(it.url, onOpenVideo) }
         val text = bodyText ?: message.text
+        // 頭のスラッシュコマンドは、名前を面に入れて出す（コピー・入力欄へ写すのは元の文のまま。マスター指定 2026-12-13）
+        val commandNames = LocalCommandNames.current
+        val command = remember(text, commandNames) { commandHead(text, commandNames) }
         if (text.isNotBlank()) {
             // 利用者のメッセージの面はテーマの濃い色（OpenClaw なら赤み）。背景のオフホワイトと見分けやすくする
             val accent = accentContainer()
@@ -126,6 +129,12 @@ fun UserMessage(
                         if (decorate != null) {
                             // 検索で当たった行は、一致に色を付けた素の文字で（リンクの飾りより一致を見せる）
                             Text(decorate(AnnotatedString(text)), style = bodyTextStyle(), modifier = Modifier.padding(horizontal = Spacing.l).padding(top = Spacing.s + topInset, bottom = Spacing.s))
+                        } else if (command != null) {
+                            // 面が行の中に入るぶん上下が詰まって見えるので、コマンドのある吹き出しだけ上下を Spacing.m に広げる
+                            LinkText(
+                                command.args, style = bodyTextStyle(), command = command.name,
+                                modifier = Modifier.padding(horizontal = Spacing.l).padding(top = Spacing.m + topInset, bottom = Spacing.m),
+                            )
                         } else {
                             LinkText(text, style = bodyTextStyle(), modifier = Modifier.padding(horizontal = Spacing.l).padding(top = Spacing.s + topInset, bottom = Spacing.s))
                         }

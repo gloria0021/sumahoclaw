@@ -457,11 +457,12 @@ class ChatViewModel(
                 ?: agents.agents.first().id
             applyAgent(agentId, saved.selectedSessionKeyByAgent[agentId])
         }
-        // 「/」か「$」を打ち始めたら、そのエージェントのコマンド（スキルを含む）の一覧を読む（読めなかったら、次に打ったときに読み直す）
+        // エージェントを開いたら、そのエージェントのコマンド（スキルを含む）の一覧を読む（会話の頭のコマンドを見分けるのにも使う。
+        // マスター指定 2026-12-13）。読めなかったら、「/」か「$」を打ち始めたときにもう一度読む
         viewModelScope.launch {
             combine(_composer.map { it.text.startsWith("/") || '$' in it.text }.distinctUntilChanged(), selectedAgentId) { slash, agentId ->
-                agentId.takeIf { slash }
-            }.distinctUntilChanged().collect { agentId ->
+                agentId to slash
+            }.distinctUntilChanged().collect { (agentId, _) ->
                 if (agentId != null && agentId !in commandsByAgent.value) loadSlashCommands(agentId)
             }
         }

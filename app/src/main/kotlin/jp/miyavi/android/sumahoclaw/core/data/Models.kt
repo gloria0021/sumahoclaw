@@ -175,6 +175,8 @@ data class ChatMessage(
      * 見回り（`sessions_send`）と同じく、送り元のジョブの名前と顔を上に出すのに使う（マスター指定 2026-12-10）。
      */
     val automationJobId: String? = null,
+    /** Claude CLI の記録から取り込んだもの（`__openclaw.importedFrom = claude-cli`）。 */
+    val importedFromCli: Boolean = false,
 ) {
     enum class Role { USER, ASSISTANT, TOOL_RESULT, SYSTEM }
 
@@ -481,6 +483,7 @@ internal object Parse {
                 automation.string("jobId")?.takeIf(String::isNotBlank)
                     ?: automation.string("runId")?.split(':')?.takeIf { it.size >= 3 && it[0] == "cron" }?.get(1)?.takeIf(String::isNotBlank)
             },
+            importedFromCli = meta?.string("importedFrom") == "claude-cli",
         )
     }
 

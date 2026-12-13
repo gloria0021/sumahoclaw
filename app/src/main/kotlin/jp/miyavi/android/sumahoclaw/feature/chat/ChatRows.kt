@@ -68,15 +68,35 @@ data class ReplyChain(
 }
 
 /**
+ * スラッシュコマンドの直後に Claude CLI の記録から取り込まれた、そのコマンドの引数と同じ文の利用者の発言を除く
+ * （`/goal 全部進めて` の次に「全部進めて」だけの吹き出しが重なって出ていた。マスター指摘 2026-12-13）。
+ */
+internal fun dropCliCommandEchoes(messages: List<ChatMessage>): List<ChatMessage> {
+    if (messages.none { it.importedFromCli }) return messages
+    return messages.filterIndexed { i, message ->
+        val previous = messages.getOrNull(i - 1)
+        !(message.importedFromCli && message.role == ChatMessage.Role.USER && previous != null && previous.role == ChatMessage.Role.USER &&
+            !previous.importedFromCli && previous.text.startsWith("/") && commandArguments(previous.text).let { it.isNotEmpty() && it == message.text.trim() })
+    }
+}
+
+/** `/名前 引数` の引数（空白で区切った後ろ。無ければ空）。 */
+private fun commandArguments(text: String): String {
+    val end = text.indexOfFirst(Char::isWhitespace)
+    return if (end < 0) "" else text.substring(end).trim()
+}
+
+/**
  * 記録から一覧の行を作る。前の行と中身が同じメッセージは前の [MessageUi] を、メッセージが全部同じ行は前の [ChatRow] をそのまま使う。
  * Markdown の解析は作り直したメッセージだけ。メインスレッドの外で呼ぶ。
  */
 internal fun buildChatRows(
-    messages: List<ChatMessage>,
+    recorded: List<ChatMessage>,
     previous: List<ChatRow>,
     timeFormatter: (Long) -> String,
     parseMarkdown: (ChatMessage) -> List<com.mikepenz.markdown.model.State>,
 ): List<ChatRow> {
+    val messages = dropCliCommandEchoes(recorded)
     val oldItems = previous.flatMap { it.items }
     val oldByKey = chatRowKeys(oldItems.map { it.message.id }).zip(oldItems).toMap()
     val keys = chatRowKeys(messages.map { it.id })

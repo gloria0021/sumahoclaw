@@ -28,6 +28,7 @@ import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.em
 import coil3.compose.AsyncImage
@@ -49,17 +50,44 @@ private data class LinkLabel(val start: Int, val end: Int)
  * タイトルは送ったあとに端末から読む。読めるまでと読めないときは、ドメインを出す。押すとアプリ内のブラウザで開く。
  */
 @Composable
-internal fun LinkText(text: String, style: TextStyle, modifier: Modifier = Modifier) {
+internal fun LinkText(
+    text: String,
+    style: TextStyle,
+    modifier: Modifier = Modifier,
+    /** 頭のスラッシュコマンドの名前（`/` なし）。あれば [text] を引数として、前にコマンド名の面を付ける（[CommandHead]）。 */
+    command: String? = null,
+) {
     val links = remember(text) { findWebLinks(text).map { text.substring(it) }.distinct() }
+    val commandStyle = commandSpanStyle()
+    val prefix = remember(command, text, commandStyle) {
+        command?.let { name -> buildAnnotatedString { withStyle(commandStyle) { append(commandPrefix(name, text.isNotEmpty())) } } }
+    }
+    val chipLength = command?.let(::commandChipLength) ?: 0
+    val chipColor = commandChipColor()
+    val chipShape = commandChipShape()
     if (links.isEmpty()) {
-        Text(text, style = style, modifier = modifier)
+        if (prefix == null) {
+            Text(text, style = style, modifier = modifier)
+        } else {
+            var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+            Text(
+                remember(prefix, text) { prefix + AnnotatedString(text) },
+                style = style,
+                onTextLayout = { layout = it },
+                modifier = modifier.drawBehind { layout?.let { drawCommandChip(it, chipLength, chipColor, chipShape) } },
+            )
+        }
         return
     }
     val loader = (LocalContext.current.applicationContext as SumahoClawApp).container.linkPreviews
     val previews by produceState(links.associateWith { loader.cached(it) }, links) {
         value = coroutineScope { links.map { url -> async { url to loader.load(url) } }.awaitAll() }.toMap()
     }
-    val (annotated, labels) = remember(text, previews) { linkAnnotated(text, previews) }
+    val (annotated, labels) = remember(text, previews, prefix) {
+        val (body, found) = linkAnnotated(text, previews)
+        if (prefix == null) body to found
+        else (prefix + body) to found.map { LinkLabel(it.start + prefix.length, it.end + prefix.length) }
+    }
     val inline = remember(previews) {
         links.mapIndexed { index, url ->
             iconId(index) to InlineTextContent(Placeholder(ICON_EM.em, ICON_EM.em, PlaceholderVerticalAlign.TextCenter)) {
@@ -76,6 +104,7 @@ internal fun LinkText(text: String, style: TextStyle, modifier: Modifier = Modif
         onTextLayout = { layout = it },
         modifier = modifier.drawBehind {
             val result = layout ?: return@drawBehind
+            drawCommandChip(result, chipLength, chipColor, chipShape)
             val dash = Spacing.xs.toPx() / 2
             val effect = PathEffect.dashPathEffect(floatArrayOf(dash, dash))
             val stroke = Dimens.hairline.toPx()

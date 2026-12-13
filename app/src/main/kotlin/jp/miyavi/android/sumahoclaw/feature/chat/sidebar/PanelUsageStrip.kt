@@ -3,10 +3,14 @@ package jp.miyavi.android.sumahoclaw.feature.chat.sidebar
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
@@ -31,9 +35,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextOverflow
@@ -144,7 +145,9 @@ private fun UsageBar(front: Float, back: Float?, numbers: List<String>, modifier
     // 線は数字の左の幅だけで 0〜100% を表す（数字の後ろまで含めて測ると、隠れた分だけ多く塗って見えた。マスター指摘 2026-12-11）
     // 2 本の線はそれぞれ 4dp で、くっつけて数字の行の真ん中に置く（マスター指定 2026-12-11）
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
-        // 上に 5時間、下に 1週間の 2 本の細い線（重ねると数字より細く見えたので上下に並べた。マスター指定 2026-12-11）
+        // 上に 5時間、下に 1週間の 2 本の細い線（重ねると数字より細く見えたので上下に並べた。マスター指定 2026-12-11）。
+        // 2 本はくっつけて 1 つのかたまりにし、外側の角を丸める。塗りの先端だけを丸め、地との間は空けない（マスター指定 2026-12-13。
+        // 標準の進みの形（隙間と止まりの点）は、線が切れてどこまでが値か分かりにくかった）
         Column(
             Modifier
                 .weight(1f)
@@ -173,17 +176,20 @@ private fun UsageBar(front: Float, back: Float?, numbers: List<String>, modifier
     }
 }
 
-/** 1 本の細い線（地の上に使った割合だけ塗る）。[fraction] は描くときに読む（伸びるあいだ再構成しない）。 */
+/** 1 本の細い線（地の上に使った割合だけ塗り、塗りの先端を丸める）。[fraction] は描くときに読む（伸びるあいだ再構成しない）。 */
 @Composable
 private fun UsageLineTrack(fraction: () -> Float, color: androidx.compose.ui.graphics.Color, track: androidx.compose.ui.graphics.Color, modifier: Modifier = Modifier) {
-    // 角は 2 本を包む面（親の clip）で丸める。線どうしはくっつけて四角のまま
+    // 外側の角は 2 本を包む面（親の clip）で丸める。塗りは左端を外へはみ出させ、右の先端だけが丸く見えるようにする
     Box(
         modifier
             .fillMaxWidth()
             .drawBehind {
                 drawRect(track)
                 val width = size.width * fraction()
-                if (width > 0f) drawRect(color, size = Size(width, size.height))
+                if (width > 0f) {
+                    val radius = CornerRadius(size.height / 2)
+                    drawRoundRect(color, topLeft = Offset(-radius.x, 0f), size = Size(width + radius.x, size.height), cornerRadius = radius)
+                }
             },
     )
 }

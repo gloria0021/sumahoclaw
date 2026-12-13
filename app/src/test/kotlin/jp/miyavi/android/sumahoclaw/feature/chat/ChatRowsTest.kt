@@ -125,4 +125,17 @@ class ChatRowsTest {
         val rows = build(listOf(forwardedRun("f1", "r1"), replyRun("a1", "other")))
         assertEquals(listOf(listOf("f1"), listOf("a1")), rows.map { r -> r.items.map { it.message.id } })
     }
+
+    // /goal の直後に CLI の記録から取り込まれた同じ文は出さない（マスター指摘 2026-12-13）
+    @Test fun cliEchoOfCommandArguments_isDropped() {
+        val sent = user("u1", "/goal 全部進めてOK")
+        val echo = message("""{"role":"user","content":"全部進めてOK","__openclaw":{"id":"e1","importedFrom":"claude-cli"}}""")
+        val rows = build(listOf(sent, echo, reply("a1", "了解")))
+        assertEquals(listOf("u1", "a1"), rows.flatMap { it.items }.map { it.message.id })
+        // 違う文・コマンドでない直前・利用者が自分で送った同じ文は残す
+        val other = message("""{"role":"user","content":"別の文","__openclaw":{"id":"e2","importedFrom":"claude-cli"}}""")
+        assertEquals(2, dropCliCommandEchoes(listOf(sent, other)).size)
+        assertEquals(2, dropCliCommandEchoes(listOf(user("u2", "全部進めてOK"), echo)).size)
+        assertEquals(2, dropCliCommandEchoes(listOf(sent, user("u3", "全部進めてOK"))).size)
+    }
 }

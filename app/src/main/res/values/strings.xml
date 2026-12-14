@@ -147,6 +147,10 @@
     <string name="link_copy">リンクアドレスをコピー</string>
     <string name="link_download">リンクをダウンロード</string>
     <string name="link_open_browser">リンクをブラウザで開く</string>
+    <string name="link_bubble_cd">前に開いたページ（%1$s）</string>
+    <string name="link_bubble_open">ページを開く</string>
+    <string name="link_bubble_menu">メニューを開く</string>
+    <string name="link_bubble_target_cd">ここで離すと閉じる</string>
     <string name="link_copied">リンクをコピーしました</string>
     <string name="link_download_started">ダウンロードを始めました。終わると通知でお知らせします</string>
     <string name="link_download_failed">このリンクはダウンロードできません</string>
@@ -394,7 +398,7 @@
     <string name="settings_haptics_details">操作の手応えを振動で伝える種類</string>
     <string name="settings_haptics_system_note">振動の強さは端末の設定に従います。端末の「タッチ時のバイブレーション」がオフのときは、ここでオンにしても振動しません</string>
     <string name="haptics_gesture">サイドパネルの開け閉め</string>
-    <string name="haptics_gesture_desc">指で引いて真ん中を越えたとき、素早く払って開く・閉じるが決まったとき</string>
+    <string name="haptics_gesture_desc">指で引いて真ん中を越えたとき、素早く払って開く・閉じるが決まったとき、ページのバブルを閉じる所へ運んだとき</string>
     <string name="haptics_detent">目盛り</string>
     <string name="haptics_detent_desc">スライダーの段が変わったとき、スクロールバーで日時が変わったとき</string>
     <string name="haptics_toggle">スイッチと切り替え</string>

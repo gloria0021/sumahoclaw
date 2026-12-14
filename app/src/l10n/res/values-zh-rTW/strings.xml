@@ -645,7 +645,7 @@
     <string name="haptics_failure">失敗</string>
     <string name="haptics_failure_desc">無法傳送或儲存設定時</string>
     <string name="haptics_gesture">側邊面板開合</string>
-    <string name="haptics_gesture_desc">用手指拖曳越過中間位置時，或快速甩動決定開啟或關閉時</string>
+    <string name="haptics_gesture_desc">用手指拖曳越過中間位置、快速撥動後確定開啟或關閉，以及將頁面泡泡拖到關閉目標時</string>
     <string name="haptics_long_press">長按</string>
     <string name="haptics_long_press_desc">長按開啟選單時</string>
     <string name="haptics_reply_done">回覆完成</string>
@@ -662,6 +662,10 @@
     <string name="licenses_no_text">未附授權條款</string>
     <string name="licenses_open_cd">開啟 %1$s 的授權</string>
     <string name="licenses_title">開放原始碼授權</string>
+    <string name="link_bubble_cd">先前開啟的頁面（%1$s）</string>
+    <string name="link_bubble_menu">開啟選單</string>
+    <string name="link_bubble_open">開啟頁面</string>
+    <string name="link_bubble_target_cd">在此放開即可關閉</string>
     <string name="link_copied">已複製連結</string>
     <string name="link_copy">複製連結網址</string>
     <string name="link_download">下載連結</string>

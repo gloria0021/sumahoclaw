@@ -96,6 +96,8 @@ class AppContainer(app: Application) {
     val linkPreviews = jp.miyavi.android.sumahoclaw.core.data.LinkPreviewLoader(httpClient)
     /** 会話の添付ファイルを保存した先（「開く」を出し続けるため）。 */
     val savedFiles = jp.miyavi.android.sumahoclaw.core.data.SavedFileStore(app.getSharedPreferences("saved_files", Application.MODE_PRIVATE))
+    /** 会話から開いたページのバブル（セッションごとに最後に開いた URL と、置いた所）。 */
+    val linkBubbles = jp.miyavi.android.sumahoclaw.core.data.LinkBubbleStore(app.getSharedPreferences("link_bubbles", Application.MODE_PRIVATE))
     val gatewayControl = GatewayControlRepository(gateway)
     /** オフィスのキャラクターと、タブ・オフィスに出すエージェントの並び。Gateway に Claws Office プラグインがあれば共有し、無ければ端末だけ（spec 009）。 */
     val clawsOffice = jp.miyavi.android.sumahoclaw.core.data.ClawsOfficeSync(gateway, settings.clawsOfficeStore, appScope)

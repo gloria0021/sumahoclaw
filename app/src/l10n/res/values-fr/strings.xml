@@ -655,7 +655,7 @@
     <string name="haptics_failure">Échecs</string>
     <string name="haptics_failure_desc">Quand l\'envoi ou l\'enregistrement des réglages échoue</string>
     <string name="haptics_gesture">Ouverture et fermeture du panneau latéral</string>
-    <string name="haptics_gesture_desc">Quand vous tirez au-delà du milieu, ou balayez d\'un geste rapide pour ouvrir ou fermer</string>
+    <string name="haptics_gesture_desc">Quand vous tirez au-delà du milieu, quand un geste rapide décide de l\'ouverture ou de la fermeture, et quand vous amenez la bulle d\'une page sur la cible de fermeture</string>
     <string name="haptics_long_press">Appui long</string>
     <string name="haptics_long_press_desc">Quand un appui long ouvre un menu</string>
     <string name="haptics_reply_done">Réponse terminée</string>
@@ -672,6 +672,10 @@
     <string name="licenses_no_text">Aucun texte de licence inclus</string>
     <string name="licenses_open_cd">Ouvrir la licence de %1$s</string>
     <string name="licenses_title">Licences open source</string>
+    <string name="link_bubble_cd">Page ouverte précédemment (%1$s)</string>
+    <string name="link_bubble_menu">Ouvrir le menu</string>
+    <string name="link_bubble_open">Ouvrir la page</string>
+    <string name="link_bubble_target_cd">Relâchez ici pour fermer</string>
     <string name="link_copied">Lien copié</string>
     <string name="link_copy">Copier l\'adresse du lien</string>
     <string name="link_download">Télécharger le lien</string>

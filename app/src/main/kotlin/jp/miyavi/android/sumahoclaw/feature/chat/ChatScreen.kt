@@ -531,7 +531,21 @@ fun ChatContent(
     }
     val linkFailed = stringResource(R.string.chat_link_failed)
     val onLinkError: () -> Unit = { scope.launch { snackbar.showSnackbar(linkFailed) } }
-    val openLink by rememberUpdatedState(rememberChatLinkOpener(onLinkError))
+    // 会話から開いたページは、閉じたあともバブルで会話の上に残す（セッションごとに最後の 1 つ。マスター指定 2026-12-14）
+    val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    val linkBubbles = remember(appContext) { (appContext as? jp.miyavi.android.sumahoclaw.SumahoClawApp)?.container?.linkBubbles }
+    val bubbleKey = jp.miyavi.android.sumahoclaw.core.data.LinkBubbleStore.key(endpoint, state.currentSessionKey)
+    var bubbleUrl by remember(linkBubbles, bubbleKey) { mutableStateOf(bubbleKey?.let { linkBubbles?.url(it) }) }
+    var bubblePlace by remember(linkBubbles) {
+        mutableStateOf(linkBubbles?.place() ?: jp.miyavi.android.sumahoclaw.core.data.LinkBubblePlace(end = true, fraction = 1f))
+    }
+    val keepBubble by rememberUpdatedState { uri: android.net.Uri ->
+        if (bubbleKey != null && linkBubbles != null) {
+            linkBubbles.put(bubbleKey, uri.toString())
+            bubbleUrl = uri.toString()
+        }
+    }
+    val openLink by rememberUpdatedState(rememberChatLinkOpener(onLinkError, onOpened = { keepBubble(it) }))
     val linkError by rememberUpdatedState(onLinkError)
     val uriHandler = remember {
         object : UriHandler {
@@ -959,6 +973,24 @@ fun ChatContent(
                     }
                     Box(Modifier.align(Alignment.BottomCenter).padding(bottom = padding.calculateBottomPadding())) {
                         ScrollToBottomButton(listState, hazeState, detached = state.chat?.detached == true, onReturnToLatest = actions.returnToLatest)
+                    }
+                    if (linkBubbles != null) key(bubbleKey) {
+                        jp.miyavi.android.sumahoclaw.feature.chat.message.LinkBubbleLayer(
+                            url = bubbleUrl,
+                            hazeState = hazeState,
+                            padding = padding,
+                            place = bubblePlace,
+                            onPlaceChange = { place ->
+                                bubblePlace = place
+                                linkBubbles.putPlace(place)
+                            },
+                            onOpen = { url -> webUri(url)?.let(openLink) ?: linkError() },
+                            onCopy = linkActions.copy,
+                            onDismiss = {
+                                bubbleKey?.let(linkBubbles::remove)
+                                bubbleUrl = null
+                            },
+                        )
                     }
                 }
             }

@@ -645,7 +645,7 @@
     <string name="haptics_failure">失败</string>
     <string name="haptics_failure_desc">发送或保存设置失败时</string>
     <string name="haptics_gesture">侧边栏的展开与收起</string>
-    <string name="haptics_gesture_desc">用手指拖过中点，或快速轻扫确定打开或关闭时</string>
+    <string name="haptics_gesture_desc">用手指拖过中点时、快速轻扫确定展开或收起时，以及将页面气泡拖到关闭区域时</string>
     <string name="haptics_long_press">长按</string>
     <string name="haptics_long_press_desc">长按打开菜单时</string>
     <string name="haptics_reply_done">回复完成</string>
@@ -662,6 +662,10 @@
     <string name="licenses_no_text">未附带许可文本</string>
     <string name="licenses_open_cd">打开 %1$s 的许可证</string>
     <string name="licenses_title">开源许可证</string>
+    <string name="link_bubble_cd">之前打开的页面（%1$s）</string>
+    <string name="link_bubble_menu">打开菜单</string>
+    <string name="link_bubble_open">打开页面</string>
+    <string name="link_bubble_target_cd">在此处松手即可关闭</string>
     <string name="link_copied">已复制链接</string>
     <string name="link_copy">复制链接地址</string>
     <string name="link_download">下载链接</string>

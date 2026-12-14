@@ -645,7 +645,7 @@
     <string name="haptics_failure">실패</string>
     <string name="haptics_failure_desc">전송이나 설정 저장에 실패했을 때</string>
     <string name="haptics_gesture">사이드 패널 열기/닫기</string>
-    <string name="haptics_gesture_desc">손가락으로 끌어 중간 지점을 넘었을 때, 또는 빠르게 튕겨 열기·닫기가 정해졌을 때</string>
+    <string name="haptics_gesture_desc">손가락으로 끌어 가운데를 넘을 때, 빠르게 튕겨 열기·닫기가 정해질 때, 페이지 버블을 닫는 곳으로 옮겼을 때</string>
     <string name="haptics_long_press">길게 누르기</string>
     <string name="haptics_long_press_desc">길게 눌러 메뉴가 열렸을 때</string>
     <string name="haptics_reply_done">응답 완료</string>
@@ -662,6 +662,10 @@
     <string name="licenses_no_text">라이선스 전문이 포함되어 있지 않습니다</string>
     <string name="licenses_open_cd">%1$s 라이선스 열기</string>
     <string name="licenses_title">오픈 소스 라이선스</string>
+    <string name="link_bubble_cd">이전에 연 페이지(%1$s)</string>
+    <string name="link_bubble_menu">메뉴 열기</string>
+    <string name="link_bubble_open">페이지 열기</string>
+    <string name="link_bubble_target_cd">여기서 놓으면 닫힘</string>
     <string name="link_copied">링크를 복사했습니다</string>
     <string name="link_copy">링크 주소 복사</string>
     <string name="link_download">링크 다운로드</string>

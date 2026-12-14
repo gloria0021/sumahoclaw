@@ -650,7 +650,7 @@
     <string name="haptics_failure">Fehler</string>
     <string name="haptics_failure_desc">Wenn Senden oder Speichern von Einstellungen fehlschlägt</string>
     <string name="haptics_gesture">Seitenleiste öffnen und schließen</string>
-    <string name="haptics_gesture_desc">Wenn du über die Mitte ziehst oder zum Öffnen oder Schließen wischst</string>
+    <string name="haptics_gesture_desc">Wenn du über die Mitte hinauszieht, wenn eine schnelle Wischgeste das Öffnen oder Schließen festlegt und wenn du eine Seitenblase zum Schließen-Ziel trägst</string>
     <string name="haptics_long_press">Langes Drücken</string>
     <string name="haptics_long_press_desc">Wenn ein langes Drücken ein Menü öffnet</string>
     <string name="haptics_reply_done">Antwort abgeschlossen</string>
@@ -667,6 +667,10 @@
     <string name="licenses_no_text">Kein Lizenztext enthalten</string>
     <string name="licenses_open_cd">Lizenz für %1$s öffnen</string>
     <string name="licenses_title">Open-Source-Lizenzen</string>
+    <string name="link_bubble_cd">Zuvor geöffnete Seite (%1$s)</string>
+    <string name="link_bubble_menu">Menü öffnen</string>
+    <string name="link_bubble_open">Seite öffnen</string>
+    <string name="link_bubble_target_cd">Hier loslassen, um zu schließen</string>
     <string name="link_copied">Link kopiert</string>
     <string name="link_copy">Linkadresse kopieren</string>
     <string name="link_download">Link herunterladen</string>

@@ -650,7 +650,7 @@
     <string name="haptics_failure">Failures</string>
     <string name="haptics_failure_desc">When sending or saving settings fails</string>
     <string name="haptics_gesture">Side panel open and close</string>
-    <string name="haptics_gesture_desc">When you drag past the midpoint, or flick to open or close</string>
+    <string name="haptics_gesture_desc">When you drag past the midpoint, when a quick flick settles open or closed, and when you carry a page bubble to the close target</string>
     <string name="haptics_long_press">Long press</string>
     <string name="haptics_long_press_desc">When a long press opens a menu</string>
     <string name="haptics_reply_done">Reply finished</string>
@@ -667,6 +667,10 @@
     <string name="licenses_no_text">No license text included</string>
     <string name="licenses_open_cd">Open license for %1$s</string>
     <string name="licenses_title">Open source licenses</string>
+    <string name="link_bubble_cd">Previously opened page (%1$s)</string>
+    <string name="link_bubble_menu">Open menu</string>
+    <string name="link_bubble_open">Open page</string>
+    <string name="link_bubble_target_cd">Release here to close</string>
     <string name="link_copied">Link copied</string>
     <string name="link_copy">Copy link address</string>
     <string name="link_download">Download link</string>

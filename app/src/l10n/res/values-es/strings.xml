@@ -655,7 +655,7 @@
     <string name="haptics_failure">Errores</string>
     <string name="haptics_failure_desc">Cuando falla el envío o el guardado de los ajustes</string>
     <string name="haptics_gesture">Abrir y cerrar el panel lateral</string>
-    <string name="haptics_gesture_desc">Al arrastrar más allá del punto medio, o al deslizar rápido para abrir o cerrar</string>
+    <string name="haptics_gesture_desc">Al arrastrar con el dedo más allá del punto medio, al decidirse abrir o cerrar con un gesto rápido, y al llevar una burbuja de página al destino de cierre</string>
     <string name="haptics_long_press">Pulsación larga</string>
     <string name="haptics_long_press_desc">Cuando una pulsación larga abre un menú</string>
     <string name="haptics_reply_done">Respuesta completada</string>
@@ -672,6 +672,10 @@
     <string name="licenses_no_text">No se incluye el texto de la licencia</string>
     <string name="licenses_open_cd">Abrir la licencia de %1$s</string>
     <string name="licenses_title">Licencias de código abierto</string>
+    <string name="link_bubble_cd">Página abierta anteriormente (%1$s)</string>
+    <string name="link_bubble_menu">Abrir menú</string>
+    <string name="link_bubble_open">Abrir página</string>
+    <string name="link_bubble_target_cd">Suelta aquí para cerrar</string>
     <string name="link_copied">Enlace copiado</string>
     <string name="link_copy">Copiar dirección del enlace</string>
     <string name="link_download">Descargar enlace</string>

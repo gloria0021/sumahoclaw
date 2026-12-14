@@ -17,9 +17,9 @@ internal fun webUri(url: String): Uri? = Uri.parse(url).takeIf {
         !it.host.isNullOrBlank()
 }
 
-/** Gerbil と同じ Partial Custom Tabs でブラウザを開く。 */
+/** Gerbil と同じ Partial Custom Tabs でブラウザを開く。開けたら [onOpened]（会話のバブルに残す。マスター指定 2026-12-14）。 */
 @Composable
-internal fun rememberChatLinkOpener(onFailure: () -> Unit): (Uri) -> Unit {
+internal fun rememberChatLinkOpener(onFailure: () -> Unit, onOpened: (Uri) -> Unit = {}): (Uri) -> Unit {
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {}
     val toolbar = MaterialTheme.colorScheme.surfaceContainer.toArgb()
     val height = (LocalWindowInfo.current.containerSize.height * BROWSER_HEIGHT_FRACTION).toInt().coerceAtLeast(1)
@@ -32,6 +32,7 @@ internal fun rememberChatLinkOpener(onFailure: () -> Unit): (Uri) -> Unit {
             .build()
         try {
             launcher.launch(tab.intent.setData(uri).addFlags(Intent.FLAG_ACTIVITY_NO_HISTORY))
+            onOpened(uri)
         } catch (_: ActivityNotFoundException) {
             onFailure()
         }

@@ -29,6 +29,8 @@ object Dimens {
     val sidebarWidth = 320.dp
     val sidebarAppIcon = compactTouchTarget * 1.2f
     val floatingButtonSize = 48.dp
+    /** 会話から開いたページのバブルの中のファビコン（M3 のアイコンと同じ大きさ）。 */
+    val linkBubbleIcon = 24.dp
     val composerMaxWidth = 720.dp
     /** 入力欄が伸びる上限の行数ぶんの高さ。 */
     val composerMaxHeight = 160.dp

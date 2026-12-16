@@ -103,7 +103,12 @@ internal fun AgentAvatar(
             // 外に描くときは、顔の大きさから枠の大きさを決めて箱からはみ出させる（重なり順は顔の後ろ）
             val ringSize = if (ringOutside) size * (AmoebaFrameRadius / AmoebaFaceRadius) + Dimens.amoebaReach * 2 else size
             // 色は利用者のメッセージの面と同じ（マスター指定 2026-11-26。以前は送信ボタンの primary）
-            AmoebaRing(jp.miyavi.android.sumahoclaw.core.designsystem.accentContainer().container, Modifier.requiredSize(ringSize))
+            // 内側は顔と同じ形・大きさでくり抜く（選んだタブのクッキー形の凹みに隙間を出さない。マスター指摘 2026-12-14）
+            AmoebaRing(
+                jp.miyavi.android.sumahoclaw.core.designsystem.accentContainer().container,
+                Modifier.requiredSize(ringSize),
+                faceShape = if (chosen != null) ({ chosenProgress }) else null,
+            )
         }
         Box(
             Modifier.graphicsLayer {
@@ -143,9 +148,14 @@ private class ChosenShape(private val progress: Float) : androidx.compose.ui.gra
 /** 選ばれていないタブの顔の不透明度（AGENTS.md 2.2: 無効・折りたたみは 0.6 まで）。 */
 private const val DimmedFaceAlpha = 0.6f
 
-/** 顔を囲むアメーバと枠。時間は描画の段階で読み、再構成を起こさない（AGENTS.md 2.8）。 */
+/**
+ * 顔を囲むアメーバと枠。時間は描画の段階で読み、再構成を起こさない（AGENTS.md 2.8）。
+ * [faceShape] は選んだタブの顔の形の進み（0 = 丸、1 = クッキー形。描くときに読む）。あれば内側を顔と同じ形と大きさ
+ * （[ChosenFaceScale] 倍まで）でくり抜く。null ならいつもの丸。
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun AmoebaRing(color: Color, modifier: Modifier) {
+private fun AmoebaRing(color: Color, modifier: Modifier, faceShape: (() -> Float)? = null) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val still = remember(context) {
         android.provider.Settings.Global.getFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
@@ -162,8 +172,31 @@ private fun AmoebaRing(color: Color, modifier: Modifier) {
         val reach = Dimens.amoebaReach.toPx()
         val unit = (this.size.minDimension / 2f - reach) / AmoebaFrameRadius
         val middle = androidx.compose.ui.geometry.Offset(this.size.width / 2f, this.size.height / 2f)
+        val faceRadius = AmoebaFaceRadius * unit
         val face = Path().apply {
-            addOval(androidx.compose.ui.geometry.Rect(middle, AmoebaFaceRadius * unit))
+            addOval(androidx.compose.ui.geometry.Rect(middle, faceRadius))
+        }
+        // 顔の形のくり抜き。形の進みが変わったときだけ作り直す。顔の縁より半分の hairline だけ内側にして、
+        // 縁の滑らかにする所（アンチエイリアス）で地が透けないよう顔の下へ少し潜らせる
+        val inset = Dimens.hairline.toPx()
+        var shapedAt = Float.NaN
+        val shaped = Path()
+        fun holeFor(progress: Float): Path {
+            if (progress <= 0f) return face
+            if (progress != shapedAt) {
+                shapedAt = progress
+                val scale = 1f + (ChosenFaceScale - 1f) * progress
+                val side = faceRadius * 2f * scale - inset
+                shaped.rewind()
+                shaped.addPath(ChosenMorph.toPath(progress.coerceIn(0f, 1f)))
+                shaped.transform(
+                    androidx.compose.ui.graphics.Matrix().apply {
+                        translate(middle.x - side / 2f, middle.y - side / 2f)
+                        scale(side, side)
+                    },
+                )
+            }
+            return shaped
         }
         val path = Path()
         val xs = FloatArray(AmoebaSamples)
@@ -192,8 +225,8 @@ private fun AmoebaRing(color: Color, modifier: Modifier) {
                 )
             }
             path.close()
-            // 顔の円の内側は塗らない（透けた顔の画像の後ろに色が出ないように）
-            clipPath(face, ClipOp.Difference) { drawPath(path, color) }
+            // 顔の内側は塗らない（透けた顔の画像の後ろに色が出ないように）。選んだタブは顔のクッキー形に合わせる
+            clipPath(if (faceShape == null) face else holeFor(faceShape()), ClipOp.Difference) { drawPath(path, color) }
         }
     })
 }

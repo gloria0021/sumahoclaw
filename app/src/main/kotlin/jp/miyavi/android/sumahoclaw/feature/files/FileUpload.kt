@@ -32,7 +32,7 @@ private enum class ConflictPolicy { OVERWRITE, RENAME, SKIP }
 
 /**
  * アップロードの流れ（マスター指定 2026-11-26）: 端末のファイル選択（複数可）→ 同じ名前があればまとめて確認
- * （上書き・別名で保存・飛ばす）→ [onUpload]。12 MB を超えるファイルは送らず、最後のお知らせの件数に入れる。
+ * （上書き・別名で保存・飛ばす）→ [onUpload]。上限（[MAX_UPLOAD_BYTES]）を超えるファイルは送らず、最後のお知らせの件数に入れる。
  */
 @Composable
 internal fun rememberUploadLauncher(
@@ -57,7 +57,7 @@ internal fun rememberUploadLauncher(
             }
             taken += name
             UploadFile(file.name, name, file.size, overwrite = exists && policy == ConflictPolicy.OVERWRITE) {
-                withContext(Dispatchers.IO) { readLimited(resolver, file.uri) }
+                resolver.openInputStream(file.uri)
             }
         }
         onUpload(target, files)
@@ -111,11 +111,6 @@ private fun describe(resolver: ContentResolver, uri: Uri): PickedFile? = runCatc
         val size = if (c.isNull(1)) null else c.getLong(1)
         PickedFile(uri, name, size)
     }
-}.getOrNull()
-
-/** 上限を 1 バイト超えるところまで読む（超えたかは受け取る側で確かめる。大きさが分からないファイルもここで止まる）。 */
-private fun readLimited(resolver: ContentResolver, uri: Uri): ByteArray? = runCatching {
-    resolver.openInputStream(uri)?.use { input -> input.readNBytes(MAX_UPLOAD_BYTES + 1) }
 }.getOrNull()
 
 /** 「名前 (2).拡張子」のように、まだ無い名前にする。 */

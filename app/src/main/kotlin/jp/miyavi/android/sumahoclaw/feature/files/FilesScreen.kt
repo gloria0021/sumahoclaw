@@ -148,6 +148,8 @@ private fun android.content.Context.operationMessage(op: FileOp, result: FileOpR
         is FileOp.Rename -> getString(R.string.files_op_renamed, op.newName)
         is FileOp.Delete -> getString(R.string.files_op_deleted, op.path.substringAfterLast('/'))
         is FileOp.Place -> getString(R.string.files_op_created, op.name)
+        // アップロードの内側でだけ使い、結果を知らせない
+        is FileOp.Discard -> ""
     }
     FileOpResult.AlreadyExists -> getString(R.string.files_name_error_exists)
     FileOpResult.OutsideRoot -> getString(R.string.files_op_outside)

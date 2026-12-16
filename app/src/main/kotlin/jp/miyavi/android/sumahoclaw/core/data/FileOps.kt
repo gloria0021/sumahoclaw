@@ -10,10 +10,14 @@ sealed interface FileOp {
     data class Rename(val path: String, val newName: String) : FileOp
     data class Delete(val path: String, val isDirectory: Boolean) : FileOp
     /**
-     * ホストの一時置き場（[staged]）にあるアップロードしたファイルを、[parent] に [name] で置く。
+     * ホストの一時置き場（[staged]）にあるアップロードしたファイルを、[parent] に [name] で置く。大きなファイルは分けて
+     * 送るので、[staged] の断片を順につなげて 1 つにする（送った断片は消す）。
      * [overwrite] なら同じ名前のファイルを置き換える（フォルダは置き換えない）。
      */
-    data class Place(val parent: String, val name: String, val staged: String, val overwrite: Boolean) : FileOp
+    data class Place(val parent: String, val name: String, val staged: List<String>, val overwrite: Boolean) : FileOp
+
+    /** 送り終えなかったアップロードの断片（一時置き場の [staged]）を消す。 */
+    data class Discard(val staged: List<String>) : FileOp
 }
 
 sealed interface FileOpResult {
@@ -59,8 +63,13 @@ fun fileOpCommand(op: FileOp, root: String, nonce: String): String {
         is FileOp.Rename -> Triple("rename", op.path, op.newName)
         is FileOp.Delete -> Triple("delete", op.path, "")
         is FileOp.Place -> Triple("place", op.parent.ifEmpty { "." }, op.name)
+        is FileOp.Discard -> Triple("discard", ".", "")
     }
-    val extra = (op as? FileOp.Place)?.let { listOf(it.staged, if (it.overwrite) "overwrite" else "keep") }.orEmpty()
+    val extra = when (op) {
+        is FileOp.Place -> listOf(if (op.overwrite) "overwrite" else "keep") + op.staged
+        is FileOp.Discard -> op.staged
+        else -> emptyList()
+    }
     val args = (listOf(name, root, rel, arg) + extra).joinToString(" ", transform = ::shellQuote)
     // 先に履歴のファイルを外す（使い捨てのシェルの入力を、利用者のシェルの履歴に残さない）
     return "unset HISTFILE\rstty -echo; sh -c ${shellQuote(FILE_OP_SCRIPT)} sumahoclaw-op $args; printf '\\036%s:%s\\036\\n' ${shellQuote(nonce)} \"$?\"\r"
@@ -121,17 +130,19 @@ case "${"$"}op" in
     if [ -d "${"$"}dir/${"$"}base" ] && [ ! -L "${"$"}dir/${"$"}base" ]; then rm -rf -- "${"$"}dir/${"$"}base" || exit 1
     else rm -f -- "${"$"}dir/${"$"}base" || exit 1; fi ;;
   place)
-    staged=${"$"}5 mode=${"$"}6
+    # 6 番目からは一時置き場の断片（大きなファイルは分けて送る。順につなげて 1 つにする）
+    mode=${"$"}5; shift 5
+    [ ${"$"}# -gt 0 ] || exit 64
     dir=${"$"}(cd -P -- "${"$"}rel" 2>/dev/null && pwd -P) || exit 5
     inside "${"$"}dir" || exit 3
-    [ -f "${"$"}staged" ] || exit 5
+    for part in "${"$"}@"; do [ -f "${"$"}part" ] || exit 5; done
     target="${"$"}dir/${"$"}name"
     if [ -e "${"$"}target" ] || [ -L "${"$"}target" ]; then
       [ "${"$"}mode" = overwrite ] && [ -f "${"$"}target" ] && [ ! -L "${"$"}target" ] || exit 2
     fi
     # 一時ファイルは作業フォルダの中に、まだ無い名前で新しく作る（mktemp。既にあるリンクの先に書かない）
     tmp=${"$"}(mktemp "${"$"}dir/.sumahoclaw-upload.XXXXXXXX") || exit 1
-    cat -- "${"$"}staged" > "${"$"}tmp" || { rm -f -- "${"$"}tmp"; exit 1; }
+    cat -- "${"$"}@" > "${"$"}tmp" || { rm -f -- "${"$"}tmp"; exit 1; }
     chmod "${"$"}(printf '%o' ${"$"}((0666 & ~0${"$"}(umask))))" "${"$"}tmp" 2>/dev/null
     # 置く先は 1 つの名前として確定する（-T。確かめたあとにフォルダやフォルダへのリンクに変わっても、その中に置かない）。
     # -T の無い環境では安全に確定できないので、置かずに失敗にする（CJ レビュー 2026-11-26）
@@ -142,7 +153,10 @@ case "${"$"}op" in
       if ln -T -- "${"$"}tmp" "${"$"}target" 2>/dev/null; then rm -f -- "${"$"}tmp"
       else rm -f -- "${"$"}tmp"; { [ -e "${"$"}target" ] || [ -L "${"$"}target" ]; } && exit 2; exit 1; fi
     fi
-    rm -f -- "${"$"}staged" ;;
+    rm -f -- "${"$"}@" ;;
+  discard)
+    shift 4
+    rm -f -- "${"$"}@" ;;
   *) exit 64 ;;
 esac
 exit 0

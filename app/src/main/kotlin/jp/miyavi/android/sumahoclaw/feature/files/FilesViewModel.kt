@@ -83,7 +83,8 @@ data class FilesUiState(
 }
 
 /** アップロードの進み。[index] は 0 始まり、[size] は今送っているファイルの大きさ（分かれば）。 */
-data class UploadStatus(val parent: String, val index: Int, val total: Int, val name: String, val size: Long? = null)
+/** アップロードの進み。[sent] は今の件を送ったバイト数（分けて送るので、断片を送るたびに増える）。 */
+data class UploadStatus(val parent: String, val index: Int, val total: Int, val name: String, val size: Long? = null, val sent: Long = 0)
 
 sealed interface FilesEvent {
     /**
@@ -304,6 +305,8 @@ class FilesViewModel(
             is FileOp.Rename -> op.path
             is FileOp.Delete -> op.path
             is FileOp.Place -> childPath(op.parent, op.name)
+            // アップロードの内側だけで使う（利用者の操作ではない）
+            is FileOp.Discard -> return
         }
         val parent = when (op) {
             is FileOp.CreateFile -> op.parent
@@ -311,6 +314,7 @@ class FilesViewModel(
             is FileOp.Rename -> op.path.substringBeforeLast('/', "")
             is FileOp.Delete -> op.path.substringBeforeLast('/', "")
             is FileOp.Place -> op.parent
+            is FileOp.Discard -> return
         }
         _state.update { it.copy(pendingOp = target) }
         viewModelScope.launch {
@@ -335,7 +339,7 @@ class FilesViewModel(
                         if (openedPath == target) openFile(childPath(parent, op.newName))
                     }
                     is FileOp.Delete -> if (openedPath == target || openedPath?.startsWith("$target/") == true) closeFile()
-                    is FileOp.CreateFolder, is FileOp.Place -> Unit
+                    is FileOp.CreateFolder, is FileOp.Place, is FileOp.Discard -> Unit
                 }
             }
             _events.tryEmit(FilesEvent.Operated(op, result))
@@ -357,8 +361,8 @@ class FilesViewModel(
             var cancelled = false
             try {
                 results = runCatchingNonCancel {
-                    repo.upload(agentId, root, parent, files) { index, file ->
-                        _state.update { it.copy(upload = UploadStatus(parent, index, files.size, file.name, file.size)) }
+                    repo.upload(agentId, root, parent, files) { index, file, sent ->
+                        _state.update { it.copy(upload = UploadStatus(parent, index, files.size, file.name, file.size, sent)) }
                     }
                 } ?: List(files.size) { FileOpResult.Unknown }
             } catch (e: kotlinx.coroutines.CancellationException) {

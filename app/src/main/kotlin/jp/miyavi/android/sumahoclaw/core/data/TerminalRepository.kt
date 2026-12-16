@@ -325,7 +325,7 @@ class TerminalRepository(private val gateway: GatewayClient, private val ids: Te
         const val MAX_DIMENSION = 2_000
         private const val ONE_SHOT_COLUMNS = 200
         private const val ONE_SHOT_ROWS = 24
-        /** 1 ファイル（最大 12 MB）を送り終えるまで待つ時間。 */
+        /** 1 通（アップロードの断片 1 つ。最大 12 MB）を送り終えるまで待つ時間。 */
         private const val UPLOAD_TIMEOUT_MS = 180_000L
 
         /** 作業フォルダへ移る入力。パスはシングルクォートで包み、中の ' は '\'' にする。 */

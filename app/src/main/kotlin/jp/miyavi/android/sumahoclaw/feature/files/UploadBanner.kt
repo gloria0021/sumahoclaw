@@ -106,9 +106,10 @@ private fun ProgressRow(status: UploadStatus, onCancel: () -> Unit) {
                     maxLines = 1,
                 )
             }
-            // 1 件ごとに送るので、進みは件数で出す（1 件だけのときは動き続ける帯）
-            if (status.total > 1) {
-                val fraction by animateFloatAsState(status.index.toFloat() / status.total, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "uploadProgress")
+            // 進みは件数と、今の件の送った量で出す（12 MB ずつ分けて送る。大きさが分からず 1 件だけのときは動き続ける帯）
+            val part = status.size?.takeIf { it > 0 }?.let { (status.sent.toFloat() / it).coerceIn(0f, 1f) }
+            if (status.total > 1 || part != null) {
+                val fraction by animateFloatAsState((status.index + (part ?: 0f)) / status.total, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "uploadProgress")
                 LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth())
             } else {
                 LinearProgressIndicator(Modifier.fillMaxWidth())

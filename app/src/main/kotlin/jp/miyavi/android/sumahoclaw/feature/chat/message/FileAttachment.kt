@@ -130,6 +130,7 @@ internal fun rememberAttachmentSaving(file: MessagePart.File, messageId: String)
 /**
  * 会話の中の添付ファイル（Web 版と同じく、種類のアイコン・名前・種類と大きさ。マスター指定 2026-11-26）。
  * 押すと端末の「ダウンロード」に保存してから、そのファイルを開けるアプリで開く。右のボタンは保存だけ。
+ * zip は押しても保存するだけで開かない（外のアプリに渡すと解凍が始まるため。Sapiens と同じ。マスター指定 2026-12-16）。
  * 文字のファイル（txt・md など）は、押すと保存せずにその場で中身をシートで見せる（マスター指定 2026-11-28）。
  * PDF・HTML は行の上に 1 ページ目（HTML はページの上の部分）の縮小を載せ、押すと全画面で見る（マスター指定 2026-12-12）。
  * 受け取っているあいだは、ボタンの場所に割合の輪を出す（もう一度押すと中止）。
@@ -179,6 +180,7 @@ internal fun FileAttachment(
                     when {
                         viewable -> R.string.chat_document_view_cd
                         preview != null -> R.string.chat_text_preview_cd
+                        savesInsteadOfOpening(file) && state !is FileState.Saved -> R.string.chat_file_save_cd
                         else -> R.string.chat_file_open
                     },
                 ),
@@ -186,6 +188,8 @@ internal fun FileAttachment(
                 when {
                     viewable -> openDocument?.invoke(DocumentRequest(file, document!!, messageId))
                     preview != null -> previewing = true
+                    // zip はまだなら保存だけ、保存済みなら「ダウンロード」の画面（open が受け持つ）
+                    savesInsteadOfOpening(file) -> saving.save(state is FileState.Saved)
                     else -> saving.save(true)
                 }
             },
@@ -239,10 +243,11 @@ internal fun SaveIcon(state: FileState) {
 }
 
 /** 保存したファイルを開く。APK は端末の「ダウンロード」の画面から入れる（直接インストーラーを呼ぶには
- * REQUEST_INSTALL_PACKAGES が要り、Google Play の制限の対象になるため）。開けるアプリが無ければ同じ画面を開く。 */
+ * REQUEST_INSTALL_PACKAGES が要り、Google Play の制限の対象になるため）。zip も同じ画面を出す（外のアプリに渡すと
+ * 解凍が始まるため。マスター指定 2026-12-16）。開けるアプリが無ければ同じ画面を開く。 */
 private fun open(context: android.content.Context, file: MessagePart.File, uri: Uri) {
     val apk = file.mimeType == APK_MIME || file.name.endsWith(".apk", ignoreCase = true)
-    if (apk) {
+    if (apk || savesInsteadOfOpening(file)) {
         runCatching { context.startActivity(jp.miyavi.android.sumahoclaw.core.data.downloadsFolderIntent()) }
         return
     }
@@ -276,6 +281,11 @@ internal fun fileMeta(file: MessagePart.File, state: FileState, pages: Int? = nu
 
 private const val MAX_EXTENSION = 8
 private const val APK_MIME = "application/vnd.android.package-archive"
+private const val ZIP_MIME = "application/zip"
+
+/** 押しても開かず、保存だけするファイル（zip。名前か種類のどちらかで分かれば。Sapiens の savesInsteadOfOpening と同じ判定）。 */
+internal fun savesInsteadOfOpening(file: MessagePart.File): Boolean =
+    file.mimeType?.substringBefore(';')?.trim()?.lowercase() == ZIP_MIME || file.name.endsWith(".zip", ignoreCase = true)
 
 /** Gateway が受け付けなかった添付。理由とファイル名だけを出す（保存はできない）。 */
 @Composable

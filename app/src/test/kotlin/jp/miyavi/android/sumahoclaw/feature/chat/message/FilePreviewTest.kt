@@ -19,6 +19,15 @@ class FilePreviewTest {
         assertNull(textPreviewOf(file("doc.pdf", "application/pdf")))
     }
 
+    /** zip だけを開かずに保存する（名前か種類のどちらかで分かれば保存。ほかは今までどおり開く）。 */
+    @Test fun onlyZipIsSavedInsteadOfOpened() {
+        org.junit.Assert.assertTrue(savesInsteadOfOpening(file("資料.zip", "application/zip")))
+        org.junit.Assert.assertTrue(savesInsteadOfOpening(file("ARCHIVE.ZIP")))
+        org.junit.Assert.assertTrue(savesInsteadOfOpening(file("名前だけ", "application/zip")))
+        org.junit.Assert.assertFalse(savesInsteadOfOpening(file("資料.pdf", "application/pdf")))
+        org.junit.Assert.assertFalse(savesInsteadOfOpening(file("zip.txt", "text/plain")))
+    }
+
     @Test fun tooLargeFallsBackToDownload() {
         assertNull(textPreviewOf(file("big.txt", size = TEXT_PREVIEW_MAX_BYTES + 1)))
         assertEquals(TextPreview.PLAIN, textPreviewOf(file("ok.txt", size = TEXT_PREVIEW_MAX_BYTES)))

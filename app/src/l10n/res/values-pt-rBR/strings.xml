@@ -218,6 +218,7 @@
     <string name="chat_file_copy_too_long">Longo demais para copiar. Baixe e abra o arquivo</string>
     <string name="chat_file_failed">Não foi possível salvar</string>
     <string name="chat_file_kind">Arquivo</string>
+    <string name="chat_file_menu">Abrir menu</string>
     <string name="chat_file_open">Abrir</string>
     <string name="chat_file_preview_failed">Não foi possível mostrar o conteúdo. Baixe o arquivo para abri-lo.</string>
     <string name="chat_file_save_cd">Baixar</string>

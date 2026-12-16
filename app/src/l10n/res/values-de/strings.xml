@@ -216,6 +216,7 @@
     <string name="chat_file_copy_too_long">Zu lang zum Kopieren. Lade die Datei stattdessen herunter und öffne sie</string>
     <string name="chat_file_failed">Speichern fehlgeschlagen</string>
     <string name="chat_file_kind">Datei</string>
+    <string name="chat_file_menu">Menü öffnen</string>
     <string name="chat_file_open">Öffnen</string>
     <string name="chat_file_preview_failed">Der Inhalt konnte nicht angezeigt werden. Lade die Datei herunter, um sie zu öffnen.</string>
     <string name="chat_file_save_cd">Herunterladen</string>

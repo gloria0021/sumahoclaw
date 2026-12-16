@@ -218,6 +218,7 @@
     <string name="chat_file_copy_too_long">Trop long pour être copié. Téléchargez-le et ouvrez-le</string>
     <string name="chat_file_failed">Enregistrement impossible</string>
     <string name="chat_file_kind">Fichier</string>
+    <string name="chat_file_menu">Ouvrir le menu</string>
     <string name="chat_file_open">Ouvrir</string>
     <string name="chat_file_preview_failed">Impossible d\'afficher le contenu. Téléchargez le fichier pour l\'ouvrir.</string>
     <string name="chat_file_save_cd">Télécharger</string>

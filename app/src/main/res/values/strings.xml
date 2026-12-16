@@ -314,6 +314,7 @@
     <string name="chat_image_failed">表示できません</string>
     <string name="chat_file_open">開く</string>
     <string name="chat_file_save_cd">ダウンロード</string>
+    <string name="chat_file_menu">メニューを開く</string>
     <string name="chat_file_saved">保存しました</string>
     <string name="chat_document_view_cd">開いて見る</string>
     <string name="chat_document_download">ダウンロード</string>

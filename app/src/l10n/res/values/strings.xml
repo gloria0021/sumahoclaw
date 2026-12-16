@@ -216,6 +216,7 @@
     <string name="chat_file_copy_too_long">Too long to copy. Download and open it instead</string>
     <string name="chat_file_failed">Couldn\'t save</string>
     <string name="chat_file_kind">File</string>
+    <string name="chat_file_menu">Open menu</string>
     <string name="chat_file_open">Open</string>
     <string name="chat_file_preview_failed">Couldn\'t show the contents. Download the file to open it.</string>
     <string name="chat_file_save_cd">Download</string>

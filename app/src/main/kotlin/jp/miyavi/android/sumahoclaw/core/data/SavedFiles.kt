@@ -17,12 +17,13 @@ class SavedFileStore(private val prefs: SharedPreferences) {
 
     fun forget(source: String) = prefs.edit().remove(source).apply()
 
-    /** 覚えている先がまだあればその Uri。端末から消されていたら忘れて null。 */
+    /** 覚えている先がまだあればその Uri。端末から消されていたら（ゴミ箱に入れたものも）忘れて null。 */
     suspend fun existing(resolver: ContentResolver, source: String): Uri? {
         val uri = get(source) ?: return null
         val alive = withContext(Dispatchers.IO) {
             runCatching {
-                resolver.query(uri, arrayOf(android.provider.MediaStore.MediaColumns._ID), null, null, null)?.use { it.count > 0 } == true
+                val columns = arrayOf(android.provider.MediaStore.MediaColumns._ID, android.provider.MediaStore.MediaColumns.IS_TRASHED)
+                resolver.query(uri, columns, null, null, null)?.use { it.moveToFirst() && it.getInt(1) == 0 } == true
             }.getOrDefault(false)
         }
         if (!alive) forget(source)

@@ -6,7 +6,7 @@ import android.net.Uri
 import android.text.format.Formatter
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,6 +41,7 @@ import jp.miyavi.android.sumahoclaw.core.data.MessagePart
 import jp.miyavi.android.sumahoclaw.core.designsystem.Dimens
 import jp.miyavi.android.sumahoclaw.core.designsystem.Spacing
 import jp.miyavi.android.sumahoclaw.core.designsystem.bodyContainerColor
+import kotlinx.coroutines.launch
 
 /** 添付ファイルの受け取りの状態（カードごと）。 */
 internal sealed interface FileState {
@@ -55,7 +56,10 @@ internal class AttachmentSaving(
     val state: FileState,
     /** 保存する。[openAfter] なら保存できたら外のアプリで開く。保存できていれば開くだけ、受け取り中なら中止。 */
     val save: (openAfter: Boolean) -> Unit,
+    /** 保存したファイルを開く。保存した先が消えていたら（ゴミ箱も）保存し直してから開く。 */
     val open: (Uri) -> Unit,
+    /** 保存済みでも、もう一度「ダウンロード」に保存する（札の長押しのメニュー。受け取り中は何もしない）。 */
+    val saveAgain: () -> Unit,
 )
 
 /**
@@ -104,16 +108,10 @@ internal fun rememberAttachmentSaving(file: MessagePart.File, messageId: String)
         failed -> FileState.Failed
         else -> FileState.Idle
     }
-    val openUri: (Uri) -> Unit = { open(context, file, it) }
-    val save: (Boolean) -> Unit = save@{ openAfter ->
-        if (state is FileState.Saved) {
-            if (openAfter) openUri(state.uri)
-            return@save
-        }
-        // 受け取り中にもう一度押したら中止
-        task?.let { center.cancel(it.id); return@save }
-        val key = storageKey ?: return@save
-        val src = source ?: return@save
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    fun start(openAfter: Boolean) {
+        val key = storageKey ?: return
+        val src = source ?: return
         val resolver = context.applicationContext.contentResolver
         failed = false
         openWhenSaved = openAfter
@@ -124,7 +122,29 @@ internal fun rememberAttachmentSaving(file: MessagePart.File, messageId: String)
             }
         }
     }
-    return AttachmentSaving(state, save, openUri)
+    // 開く前に保存した先がまだあるか確かめる。記録は札を描いたときに 1 回しか見ないので、その後に消されていても
+    // 「開く」が残る。消えていたら保存し直してから開く（マスター指摘 2026-12-16）
+    val openUri: (Uri) -> Unit = { uri ->
+        val key = storageKey
+        scope.launch {
+            if (key == null || store.existing(context.contentResolver, key) != null) open(context, file, uri)
+            else {
+                savedUri = null
+                start(openAfter = true)
+            }
+        }
+    }
+    val save: (Boolean) -> Unit = save@{ openAfter ->
+        if (state is FileState.Saved) {
+            if (openAfter) openUri(state.uri)
+            return@save
+        }
+        // 受け取り中にもう一度押したら中止
+        task?.let { center.cancel(it.id); return@save }
+        start(openAfter)
+    }
+    val saveAgain: () -> Unit = { if (task == null) start(openAfter = false) }
+    return AttachmentSaving(state, save, openUri, saveAgain)
 }
 
 /**
@@ -134,6 +154,7 @@ internal fun rememberAttachmentSaving(file: MessagePart.File, messageId: String)
  * 文字のファイル（txt・md など）は、押すと保存せずにその場で中身をシートで見せる（マスター指定 2026-11-28）。
  * PDF・HTML は行の上に 1 ページ目（HTML はページの上の部分）の縮小を載せ、押すと全画面で見る（マスター指定 2026-12-12）。
  * 受け取っているあいだは、ボタンの場所に割合の輪を出す（もう一度押すと中止）。
+ * 長押しでガラスのメニューに「ダウンロード」を出す。保存済み（右が「開く」）でも保存し直せる（マスター指定 2026-12-16）。
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -170,12 +191,20 @@ internal fun FileAttachment(
         )
     }
     val viewable = document != null && openDocument != null && thumb !is DocumentThumbState.Failed
+    val haptics = jp.miyavi.android.sumahoclaw.core.designsystem.LocalAppHaptics.current
+    var menu by remember { mutableStateOf(false) }
     Column(
         modifier
             .then(if (document != null) Modifier.width(Dimens.messageImageMax) else Modifier.widthIn(max = Dimens.messageImageMax))
             .clip(MaterialTheme.shapes.large)
             .background(bodyContainerColor())
-            .clickable(
+            .combinedClickable(
+                onLongClickLabel = stringResource(R.string.chat_file_menu),
+                hapticFeedbackEnabled = false,
+                onLongClick = {
+                    haptics.longPress()
+                    menu = true
+                },
                 onClickLabel = stringResource(
                     when {
                         viewable -> R.string.chat_document_view_cd
@@ -194,6 +223,17 @@ internal fun FileAttachment(
                 }
             },
     ) {
+        jp.miyavi.android.sumahoclaw.core.designsystem.GlassDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            androidx.compose.material3.DropdownMenuItem(
+                text = { Text(stringResource(R.string.chat_file_save_cd)) },
+                leadingIcon = { Icon(painterResource(R.drawable.ic_huge_download), contentDescription = null) },
+                enabled = state !is FileState.Saving,
+                onClick = {
+                    menu = false
+                    saving.saveAgain()
+                },
+            )
+        }
         if (thumb != null) DocumentThumbnail(file, thumb)
         Row(
             Modifier.padding(start = Spacing.m, top = Spacing.xs, bottom = Spacing.xs),

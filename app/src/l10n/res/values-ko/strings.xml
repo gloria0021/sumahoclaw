@@ -214,6 +214,7 @@
     <string name="chat_file_copy_too_long">너무 길어서 복사할 수 없습니다. 다운로드해서 여세요</string>
     <string name="chat_file_failed">저장하지 못했습니다</string>
     <string name="chat_file_kind">파일</string>
+    <string name="chat_file_menu">메뉴 열기</string>
     <string name="chat_file_open">열기</string>
     <string name="chat_file_preview_failed">내용을 표시할 수 없습니다. 파일을 다운로드하여 열어 주세요.</string>
     <string name="chat_file_save_cd">다운로드</string>

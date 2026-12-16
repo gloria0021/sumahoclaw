@@ -214,6 +214,7 @@
     <string name="chat_file_copy_too_long">內容過長，無法複製。請下載後開啟</string>
     <string name="chat_file_failed">無法儲存</string>
     <string name="chat_file_kind">檔案</string>
+    <string name="chat_file_menu">開啟選單</string>
     <string name="chat_file_open">開啟</string>
     <string name="chat_file_preview_failed">無法顯示內容，請下載檔案後開啟。</string>
     <string name="chat_file_save_cd">下載</string>

@@ -1,29 +1,19 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { agentNames, approvalEvent, automationJobId, readApproval, readSession, SessionTracker } from '../lib/detect.mjs';
+import { agentIdOfKey, agentNames, approvalEvent, automationDestination, automationJobId, automationRun, readApproval, readSession, SessionTracker } from '../lib/detect.mjs';
 
 test('SessionTracker reports run completion, not first sight', () => {
   const tracker = new SessionTracker();
   const s = (running) => readSession({ key: 'k', agentId: 'a', hasActiveRun: running });
-  assert.equal(tracker.observe(s(false)), null);
-  assert.equal(tracker.observe(s(true)), null);
-  assert.deepEqual(tracker.observe(s(false)), { kind: 'completed' });
-  assert.equal(tracker.observe(s(false)), null);
+  assert.equal(tracker.observe(s(false)), false);
+  assert.equal(tracker.observe(s(true)), false);
+  assert.equal(tracker.observe(s(false)), true);
+  assert.equal(tracker.observe(s(false)), false);
+  assert.equal(tracker.observe(s(true)), false);
+  assert.equal(tracker.observe(s(false), { notify: false }), false);
   const fresh = new SessionTracker();
-  assert.equal(fresh.observe(readSession({ key: 'x', status: 'idle' })), null);
+  assert.equal(fresh.observe(readSession({ key: 'x', status: 'idle' })), false);
   assert.equal(readSession({ key: 'q', status: 'queued' }).running, true);
-});
-
-test('SessionTracker reports new activity while idle with the previous time', () => {
-  const tracker = new SessionTracker();
-  const s = (at) => readSession({ key: 'agent:a:main', agentId: 'a', lastActivityAt: at, updatedAt: 1 });
-  assert.equal(tracker.observe(s(10)), null);
-  assert.deepEqual(tracker.observe(s(20)), { kind: 'committed', since: 10 });
-  assert.equal(tracker.observe(s(20)), null);
-  // 差分の行で時刻が省かれていれば、変わっていないとみなす
-  assert.equal(tracker.observe(readSession({ key: 'agent:a:main', agentId: 'a' })), null);
-  assert.deepEqual(tracker.observe(s(30)), { kind: 'committed', since: 20 });
-  assert.equal(tracker.observe(s(40), { notify: false }), null);
 });
 
 test('SessionTracker ignores automation work sessions (not shown as conversations)', () => {
@@ -32,8 +22,27 @@ test('SessionTracker ignores automation work sessions (not shown as conversation
   assert.equal(job(false).automation, true);
   assert.equal(readSession({ key: 'agent:a:dashboard:x', createdVia: 'cron' }).automation, true);
   assert.equal(readSession({ key: 'agent:a:main' }).automation, false);
-  assert.equal(tracker.observe(job(true)), null);
-  assert.equal(tracker.observe(job(false)), null);
+  assert.equal(tracker.observe(job(true)), false);
+  assert.equal(tracker.observe(job(false)), false);
+});
+
+test('automationRun reads every finished run, delivered or not', () => {
+  const finished = { action: 'finished', jobId: 'j', status: 'ok', delivered: true, deliveryStatus: 'delivered', runAtMs: 100, job: { id: 'j', name: '朝の予定', agentId: 'oracle' } };
+  assert.deepEqual(automationRun(finished), { jobId: 'j', name: '朝の予定', agentId: 'oracle', runAt: 100, delivered: true });
+  // 報告なし・失敗・届け方 none も流す（出すかはアプリが決める）
+  assert.equal(automationRun({ ...finished, delivered: false, deliveryStatus: 'not-delivered' }).delivered, false);
+  assert.equal(automationRun({ action: 'finished', job: { id: 'k', state: { lastRunAtMs: 7 } }, status: 'error' }).runAt, 7);
+  assert.equal(automationRun({ action: 'started', jobId: 'j' }), null);
+  assert.equal(automationRun({ action: 'finished' }), null);
+  assert.equal(automationRun(null), null);
+});
+
+test('automationDestination and agentIdOfKey', () => {
+  assert.equal(automationDestination({ owner: { sessionKey: 'agent:oracle:main' }, sessionKey: 'agent:x:main' }), 'agent:oracle:main');
+  assert.equal(automationDestination({ sessionKey: 'agent:x:main' }), 'agent:x:main');
+  assert.equal(automationDestination({}), null);
+  assert.equal(agentIdOfKey('agent:oracle:main'), 'oracle');
+  assert.equal(agentIdOfKey('global'), null);
 });
 
 test('readSession takes the first non-empty title', () => {

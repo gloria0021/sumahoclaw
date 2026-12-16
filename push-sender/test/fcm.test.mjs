@@ -65,4 +65,6 @@ test('buildMessage stringifies data and drops nulls', () => {
   assert.deepEqual(message.data, { v: '1', b: 'x' });
   assert.equal(message.android.ttl, '60s');
   assert.equal(message.android.priority, 'HIGH');
+  // 通知を出さないものは通常の優先度（高優先度を後回しにされないよう）
+  assert.equal(buildMessage({ token: 't', data: {}, ttlSeconds: 1, collapseKey: 'k', urgent: false }).android.priority, 'NORMAL');
 });

@@ -93,8 +93,11 @@ export class FcmClient {
   }
 }
 
-/** 端末へのメッセージ（contracts/fcm-message.md）。値はすべて文字列。 */
-export function buildMessage({ token, data, ttlSeconds, collapseKey }) {
+/**
+ * 端末へのメッセージ（contracts/fcm-message.md）。値はすべて文字列。
+ * urgent でないものは通常の優先度にする（高優先度で受けて通知を出さないことが続くと、端末がそのアプリの高優先度を後回しにする）。
+ */
+export function buildMessage({ token, data, ttlSeconds, collapseKey, urgent = true }) {
   const strings = Object.fromEntries(Object.entries(data).filter(([, v]) => v !== undefined && v !== null).map(([k, v]) => [k, String(v)]));
-  return { token, data: strings, android: { priority: 'HIGH', ttl: `${Math.max(1, Math.round(ttlSeconds))}s`, collapse_key: collapseKey } };
+  return { token, data: strings, android: { priority: urgent ? 'HIGH' : 'NORMAL', ttl: `${Math.max(1, Math.round(ttlSeconds))}s`, collapse_key: collapseKey } };
 }

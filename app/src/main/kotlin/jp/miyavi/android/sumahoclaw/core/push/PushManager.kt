@@ -8,6 +8,7 @@ import jp.miyavi.android.sumahoclaw.core.gateway.GatewayClient
 import jp.miyavi.android.sumahoclaw.core.gateway.long
 import jp.miyavi.android.sumahoclaw.core.gateway.string
 import jp.miyavi.android.sumahoclaw.core.notify.Notifier
+import jp.miyavi.android.sumahoclaw.core.notify.showsAutomation
 import jp.miyavi.android.sumahoclaw.core.security.SecretStore
 import jp.miyavi.android.sumahoclaw.core.settings.SettingsStore
 import kotlinx.coroutines.CoroutineScope
@@ -265,17 +266,13 @@ internal class PushManager(
                 val sessionKey = message.sessionKey ?: return
                 // その種類（応答の完了・自動化の結果）がオフなら、解きもつなぎもしない
                 if (!notifier.wantsReply(message.automation)) return
-                val content = plain?.let(::parseReplyContent)
-                if (content != null) notifier.showPushReply(message.agentId, sessionKey, message.automation, content)
-                else {
-                    // Gateway から取る。取れなかった・時間が尽きたら題だけ出す（題だけの分の時間を残す。CJ 再レビュー 2026-12-06）
-                    val result = withTimeoutOrNull(FALLBACK_TIMEOUT_MS) {
-                        notifier.withConnection(CONNECT_TIMEOUT_MS) { notifier.notifyReplyFromGateway(sessionKey, FALLBACK_REQUEST_TIMEOUT_MS) }
-                    }
-                    if (result != Notifier.ReplyResult.SHOWN && result != Notifier.ReplyResult.SUPPRESSED) {
-                        notifier.showPushPlaceholder(PushKind.REPLY, sessionKey, message.agentId, message.automation)
-                    }
-                }
+                showReply(message, sessionKey, message.automation, plain)
+            }
+            PushKind.AUTOMATION -> {
+                // 送り手は実行の終わりを全部流してくる。出すのは会話に結果が届いたものだけ（006 FR-021。マスター指定 2026-12-15）
+                val sessionKey = message.sessionKey
+                if (!showsAutomation(message.delivered, sessionKey)) return
+                showReply(message, sessionKey ?: return, automation = true, plain)
             }
             PushKind.APPROVAL -> {
                 val key = message.approvalKey ?: return
@@ -292,6 +289,19 @@ internal class PushManager(
                 if (listed != true) notifier.showPushPlaceholder(PushKind.APPROVAL, message.ref, message.agentId)
             }
             else -> Unit
+        }
+    }
+
+    /** 応答（会話に届いた自動化の結果も）を通知する。本文が無ければ Gateway から取り、取れなければ題だけ出す。 */
+    private suspend fun showReply(message: PushMessage, sessionKey: String, automation: Boolean, plain: String?) {
+        val content = plain?.let(::parseReplyContent)
+        if (content != null) return notifier.showPushReply(message.agentId, sessionKey, automation, content)
+        // Gateway から取る。取れなかった・時間が尽きたら題だけ出す（題だけの分の時間を残す。CJ 再レビュー 2026-12-06）
+        val result = withTimeoutOrNull(FALLBACK_TIMEOUT_MS) {
+            notifier.withConnection(CONNECT_TIMEOUT_MS) { notifier.notifyReplyFromGateway(sessionKey, FALLBACK_REQUEST_TIMEOUT_MS) }
+        }
+        if (result != Notifier.ReplyResult.SHOWN && result != Notifier.ReplyResult.SUPPRESSED) {
+            notifier.showPushPlaceholder(PushKind.REPLY, sessionKey, message.agentId, automation)
         }
     }
 

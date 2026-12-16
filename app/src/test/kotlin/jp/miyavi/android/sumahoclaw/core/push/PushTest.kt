@@ -49,6 +49,12 @@ class PushTest {
         // 自動化の失敗はやめた（会話に出ないものは通知しない。マスター指摘 2026-12-13）。古い送り手から届いても何もしない
         assertNull(parsePushMessage(mapOf("kind" to "automation-failure", "jobId" to "j", "at" to "1")))
         assertTrue(parsePushMessage(mapOf("kind" to "reply", "at" to "1", "sessionKey" to "s", "automation" to "1"))!!.automation)
+        // 自動化の実行の終わりは全部届く。識別はジョブと実行の始まり（送り手の refOf と同じ）
+        val run = parsePushMessage(mapOf("v" to "1", "kind" to "automation", "at" to "1", "jobId" to "j", "runAt" to "100", "delivered" to "1", "sessionKey" to "agent:o:main"))!!
+        assertEquals(PushKind.AUTOMATION, run.kind)
+        assertEquals("j:100", run.ref)
+        assertTrue(run.delivered)
+        assertFalse(parsePushMessage(mapOf("kind" to "automation", "at" to "1", "jobId" to "j", "delivered" to "0"))!!.delivered)
         assertFalse(reply.automation)
         assertFalse(parsePushMessage(mapOf("v" to "2", "kind" to "reply", "at" to "1"))!!.supported)
         assertTrue(reply.expired(1796513583849 + PushProtocol.MAX_AGE_MS + 1))

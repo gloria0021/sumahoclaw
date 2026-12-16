@@ -16,7 +16,7 @@ import kotlinx.serialization.json.jsonObject
 
 /** 送り手から届く出来事の種類（spec 011 contracts/fcm-message.md）。 */
 internal enum class PushKind(val wire: String) {
-    REPLY("reply"), APPROVAL("approval"), APPROVAL_RESOLVED("approval-resolved"), TEST("test");
+    REPLY("reply"), APPROVAL("approval"), APPROVAL_RESOLVED("approval-resolved"), AUTOMATION("automation"), TEST("test");
 
     companion object {
         fun of(wire: String?): PushKind? = entries.firstOrNull { it.wire == wire }
@@ -34,6 +34,11 @@ internal data class PushMessage(
     val approvalId: String?,
     /** 応答が会話に届いた自動化の結果か（通知の種類「自動化」で決める）。 */
     val automation: Boolean,
+    /** 自動化の実行の終わり（[PushKind.AUTOMATION]）のジョブと実行の始まり。送り手は全部流し、出すかはアプリが決める。 */
+    val jobId: String? = null,
+    val runAt: String? = null,
+    /** Gateway が結果を届けたか。届け先の会話にその回の結果があれば [sessionKey] と本文が付く。 */
+    val delivered: Boolean = false,
     val body: String?,
 ) {
     /** この版の本文を読めるか。知らない版なら題だけの通知にする（黙って捨てない）。 */
@@ -43,6 +48,7 @@ internal data class PushMessage(
     val ref: String get() = when (kind) {
         PushKind.REPLY -> sessionKey.orEmpty()
         PushKind.APPROVAL, PushKind.APPROVAL_RESOLVED -> "${approvalKind?.let(::approvalWire).orEmpty()}:${approvalId.orEmpty()}"
+        PushKind.AUTOMATION -> "${jobId.orEmpty()}:${runAt.orEmpty()}"
         PushKind.TEST -> ""
     }
 
@@ -79,6 +85,9 @@ internal fun parsePushMessage(data: Map<String, String>): PushMessage? {
         },
         approvalId = data["approvalId"]?.takeIf(String::isNotBlank),
         automation = data["automation"] == "1",
+        jobId = data["jobId"]?.takeIf(String::isNotBlank),
+        runAt = data["runAt"]?.takeIf(String::isNotBlank),
+        delivered = data["delivered"] == "1",
         body = data["body"]?.takeIf(String::isNotBlank),
     )
 }

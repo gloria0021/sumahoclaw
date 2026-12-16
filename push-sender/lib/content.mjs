@@ -19,6 +19,7 @@ export function refOf(kind, data) {
     case 'reply': return data.sessionKey ?? '';
     case 'approval':
     case 'approval-resolved': return `${data.approvalKind ?? ''}:${data.approvalId ?? ''}`;
+    case 'automation': return `${data.jobId ?? ''}:${data.runAt ?? ''}`;
     default: return '';
   }
 }
@@ -136,8 +137,25 @@ export function isAutomationResult(message) {
 }
 
 /**
+ * 自動化の実行の結果として会話に届いたメッセージ（そのジョブの、実行の始まり以降のもの。アプリの automationResultFor と同じ）。
+ * 無ければ null。形は replyToNotify と同じ。
+ */
+export function automationResultFor(messages, jobId, runAt) {
+  const list = messages ?? [];
+  for (let index = list.length - 1; index >= 0; index--) {
+    const message = list[index];
+    if (!isAutomationResult(message) || message.openclawAutomation?.jobId !== jobId) continue;
+    if (typeof runAt === 'number' && (typeof message.timestamp === 'number' ? message.timestamp : 0) < runAt) continue;
+    const { texts, image } = partsOf(message);
+    if (texts.length === 0 && !image) continue;
+    return { id: messageId(message, index), markdown: texts.join('\n'), image, automation: true };
+  }
+  return null;
+}
+
+/**
  * 通知にする応答。最後の利用者の文より後の、最後のエージェントの応答（エラー・お知らせは除く）。
- * automation は自動化の結果か（通知の種類「自動化」で決める）、timestamp は記録の時刻。
+ * automation は自動化の結果か（通知の種類「自動化」で決める）。
  */
 export function replyToNotify(messages) {
   const list = (messages ?? []).map((message, index) => ({ message, index }));
@@ -153,7 +171,6 @@ export function replyToNotify(messages) {
       markdown: texts.join('\n'),
       image,
       automation: isAutomationResult(message),
-      timestamp: typeof message.timestamp === 'number' ? message.timestamp : null,
     };
   }
   return null;

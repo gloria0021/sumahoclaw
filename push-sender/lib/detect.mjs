@@ -1,6 +1,6 @@
 // Gateway の出来事から、端末に知らせるものを見つける（spec 011 research R4）。
-// 判定はアプリの core/notify（Notifier・ReplyCompletion・ApprovalsRepository）と同じ。
-// 知らせるのは「会話に出たメッセージ」だけ。アプリの一覧に出さない自動化の会話（作業用）は見ない（マスター指摘 2026-12-13）。
+// 判定はアプリの core/notify（Notifier・ReplyCompletion・AutomationRun・ApprovalsRepository）と同じ。
+// アプリの一覧に出さない自動化の会話（作業用）の応答は知らせない。自動化は実行の終わりを全部流し、出すかはアプリが決める（2026-12-15）。
 
 /** 自動化の会話（`agent:<id>:cron:<ジョブの id>…`）のジョブの id。自動化でなければ null（アプリの isAutomationSessionKey と同じ）。 */
 export function automationJobId(key) {
@@ -16,40 +16,64 @@ export function readSession(row) {
   const title = ['label', 'displayName', 'derivedTitle', 'autoLabel']
     .map((k) => (typeof row[k] === 'string' ? row[k].trim() : ''))
     .find(Boolean) ?? null;
-  const updatedAt = [row.lastActivityAt, row.updatedAt].find((v) => typeof v === 'number') ?? null;
   return {
     key,
     agentId: typeof row.agentId === 'string' ? row.agentId : null,
     title,
     running: row.hasActiveRun === true || row.status === 'running' || row.status === 'queued',
-    updatedAt,
     // アプリの SessionSummary.isAutomation と同じ見分け方
     automation: row.createdVia === 'cron' || automationJobId(key) !== null,
   };
 }
 
 /**
- * 会話ごとの「実行中か」と最後の動きの時刻を覚え、知らせる契機を返す（アプリの Notifier.onSession と同じ）。
- * - `{ kind: 'completed' }`: 実行中 → 止まった（応答の完了）
- * - `{ kind: 'committed', since }`: 止まったまま新しい動きがあった（自動化の結果が会話に届いたかもしれない。since より新しいものだけ）
- * 初めて見た会話と、自動化の会話では何も返さない。
+ * 会話ごとの「実行中か」を覚え、実行中 → 止まった を応答の完了として返す（アプリの Notifier.onSession と同じ）。
+ * 初めて見た会話と、自動化の会話（作業用）では返さない。自動化の結果は `cron` の終了の知らせで扱う（[automationRun]）。
  */
 export class SessionTracker {
-  #seen = new Map();
+  #running = new Map();
 
+  /** @returns 完了なら true */
   observe(session, { notify = true } = {}) {
-    if (session.automation) return null;
-    const prev = this.#seen.get(session.key);
-    // 行に時刻が無ければ変わっていない（差分の行は省いた項目を「変化なし」とする）
-    const updatedAt = session.updatedAt ?? prev?.updatedAt ?? null;
-    this.#seen.set(session.key, { running: session.running, updatedAt });
-    if (!notify || !prev || session.running) return null;
-    if (prev.running) return { kind: 'completed' };
-    if (updatedAt !== null && prev.updatedAt !== null && updatedAt > prev.updatedAt) return { kind: 'committed', since: prev.updatedAt };
-    return null;
+    if (session.automation) return false;
+    const was = this.#running.get(session.key);
+    this.#running.set(session.key, session.running);
+    return notify && was === true && !session.running;
   }
 
-  get size() { return this.#seen.size; }
+  get size() { return this.#running.size; }
+}
+
+/**
+ * `cron` の出来事が実行の終わりなら、その中身（アプリの automationRun と同じ）。終わりでなければ null。
+ * 送り手は判定せずに全部端末へ流し、出すかどうかはアプリが決める（マスター指定 2026-12-15）。
+ * delivered: Gateway が結果を届けたか（報告なし・失敗・届け方 none は false）
+ */
+export function automationRun(payload) {
+  if (!payload || payload.action !== 'finished') return null;
+  const job = payload.job;
+  const jobId = payload.jobId ?? job?.id;
+  if (typeof jobId !== 'string' || !jobId) return null;
+  const runAt = [payload.runAtMs, job?.state?.lastRunAtMs].find((v) => typeof v === 'number') ?? null;
+  return {
+    jobId,
+    name: typeof job?.name === 'string' ? job.name : null,
+    agentId: typeof job?.agentId === 'string' ? job.agentId : null,
+    runAt,
+    delivered: payload.delivered === true || payload.deliveryStatus === 'delivered',
+  };
+}
+
+/** ジョブの結果の届け先の会話（`cron.get` の job。作った会話）。無ければ null（アプリの automationDestination と同じ）。 */
+export function automationDestination(job) {
+  const key = job?.owner?.sessionKey ?? job?.sessionKey;
+  return typeof key === 'string' && key ? key : null;
+}
+
+/** 会話のキー（`agent:<id>:…`）のエージェントの id。 */
+export function agentIdOfKey(key) {
+  const parts = typeof key === 'string' ? key.split(':') : [];
+  return parts[0] === 'agent' && parts[1] ? parts[1] : null;
 }
 
 const APPROVAL_KINDS = { 'exec.approval': 'exec', 'plugin.approval': 'plugin' };

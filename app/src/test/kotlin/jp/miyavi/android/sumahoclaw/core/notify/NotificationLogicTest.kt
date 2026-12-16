@@ -6,6 +6,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import org.junit.Test
 
 class NotificationLogicTest {
@@ -19,24 +21,49 @@ class NotificationLogicTest {
     )
 
     @Test
-    fun sessionChange_completionAndIdleActivity() {
-        fun o(running: Boolean, at: Long?) = ObservedSession(running, at)
-        assertNull(sessionChange(null, o(false, 5)))
-        assertNull(sessionChange(o(false, 5), o(true, 6)))
-        assertEquals(SessionChange.Completed, sessionChange(o(true, 6), o(false, 7)))
-        assertEquals(SessionChange.Committed(7), sessionChange(o(false, 7), o(false, 9)))
-        assertNull(sessionChange(o(false, 9), o(false, 9)))
-        assertNull(sessionChange(o(false, null), o(false, 9)))
+    fun runCompleted_onlyRunningToStopped() {
+        assertTrue(isRunCompleted(true, false))
+        assertFalse(isRunCompleted(null, false))
+        assertFalse(isRunCompleted(false, false))
+        assertFalse(isRunCompleted(true, true))
     }
 
-    // 止まったままの動きでは、それより新しく会話に届いた自動化の結果だけを通知する（マスター指摘 2026-12-13）
+    // 自動化は実行の終わりを全部受け、会話に結果が届いたものだけ通知する（マスター指定 2026-12-15）
     @Test
-    fun idleActivity_onlyNewAutomationResults() {
+    fun automationRun_readsEveryFinishedRun() {
+        val job = buildJsonObject {
+            put("id", "j"); put("name", "朝の予定"); put("agentId", "oracle")
+            put("state", buildJsonObject { put("lastRunAtMs", 7) })
+        }
+        val delivered = automationRun(buildJsonObject {
+            put("action", "finished"); put("jobId", "j"); put("delivered", true); put("deliveryStatus", "delivered"); put("runAtMs", 100); put("job", job)
+        })
+        assertEquals(AutomationRun("j", "朝の予定", "oracle", 100, delivered = true), delivered)
+        val silent = automationRun(buildJsonObject { put("action", "finished"); put("deliveryStatus", "not-delivered"); put("job", job) })
+        assertEquals(AutomationRun("j", "朝の予定", "oracle", 7, delivered = false), silent)
+        assertNull(automationRun(buildJsonObject { put("action", "started"); put("jobId", "j") }))
+        assertNull(automationRun(buildJsonObject { put("action", "finished") }))
+        assertTrue(showsAutomation(true, "agent:oracle:main"))
+        assertFalse(showsAutomation(false, "agent:oracle:main"))
+        assertFalse(showsAutomation(true, null))
+    }
+
+    @Test
+    fun automationDestinationAndResult() {
+        assertEquals("agent:o:main", automationDestination(buildJsonObject {
+            put("owner", buildJsonObject { put("sessionKey", "agent:o:main") }); put("sessionKey", "agent:x:main")
+        }))
+        assertEquals("agent:x:main", automationDestination(buildJsonObject { put("sessionKey", "agent:x:main") }))
+        assertNull(automationDestination(buildJsonObject { }))
+        assertEquals("oracle", agentIdOfKey("agent:oracle:main"))
+        assertNull(agentIdOfKey("global"))
         val a = ChatMessage.Role.ASSISTANT
-        assertTrue(isNewAutomationResult(msg("r", a, "今日の予定", timestamp = 10, automation = true), since = 5))
-        assertFalse(isNewAutomationResult(msg("r", a, "今日の予定", timestamp = 5, automation = true), since = 5))
-        assertFalse(isNewAutomationResult(msg("r", a, "普段の応答", timestamp = 10), since = 5))
-        assertFalse(isNewAutomationResult(msg("r", a, "時刻なし", automation = true), since = 5))
+        fun result(id: String, job: String, at: Long) = msg(id, a, "結果", timestamp = at, automation = true).copy(automationJobId = job)
+        val messages = listOf(result("old", "j", 50), msg("u", ChatMessage.Role.USER, "q", timestamp = 120), result("new", "j", 150), result("other", "k", 160))
+        assertEquals("new", automationResultFor(messages, "j", 100)?.id)
+        assertNull(automationResultFor(listOf(result("old", "j", 50)), "j", 100))
+        assertNull(automationResultFor(listOf(msg("r", a, "普段の応答", timestamp = 200)), "j", 100))
+        assertNull(automationResultFor(messages, "z", 0))
     }
 
     @Test

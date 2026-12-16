@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// SumahoClaw の即時通知の送り手（spec 011）。Gateway に operator としてつなぎ、応答の完了・自動化の結果・承認待ちを
+// SumahoClaw の即時通知の送り手（spec 011）。Gateway に operator としてつなぎ、応答の完了・自動化の実行の終わり・承認待ちを
 // 登録された端末へ FCM で送る。本文は端末ごとの鍵で暗号化する。OpenClaw には手を入れない。
 //
 //   node sender.mjs            # 常駐（systemd のユーザーサービスから）
@@ -10,8 +10,8 @@
 import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { aadOf, encryptBody, fitApproval, MESSAGE_VERSION, refOf, replyBody, replyToNotify } from './lib/content.mjs';
-import { agentNames, approvalEvent, readApproval, readSession, SessionTracker } from './lib/detect.mjs';
+import { aadOf, automationResultFor, encryptBody, fitApproval, MESSAGE_VERSION, refOf, replyBody, replyToNotify } from './lib/content.mjs';
+import { agentIdOfKey, agentNames, approvalEvent, automationDestination, automationRun, readApproval, readSession, SessionTracker } from './lib/detect.mjs';
 import { buildMessage, DATA_LIMIT_BYTES, dataBytes, FcmClient } from './lib/fcm.mjs';
 import { createDeviceIdentity, GatewayConnection } from './lib/gateway.mjs';
 import { createHandler, listen } from './lib/http.mjs';
@@ -20,7 +20,11 @@ import { readJson, Registry, writeJsonPrivate } from './lib/registry.mjs';
 const VERSION = '1.0.0';
 const HISTORY_LIMIT = 6;
 const CATCH_UP_LIMIT = 200;
-const TTL = { reply: 3600, 'approval-resolved': 600, test: 60 };
+const TTL = { reply: 3600, automation: 3600, 'approval-resolved': 600, test: 60 };
+/** ジョブの届け先を覚えておく時間（届け先はめったに変わらない）。 */
+const DESTINATION_CACHE_MS = 10 * 60_000;
+/** 結果の書き込みが終わりの知らせより遅れたときに、もう一度だけ探すまでの待ち時間。 */
+const RESULT_RETRY_MS = 1_000;
 
 const log = (text) => console.log(`${new Date().toISOString()} ${text}`);
 const expandHome = (path) => (path?.startsWith('~/') ? join(homedir(), path.slice(2)) : path);
@@ -114,7 +118,7 @@ async function main() {
   };
 
   /** 登録された端末すべてへ送る。本文は端末ごとの鍵で暗号化する。 */
-  const broadcast = async (kind, fields, body, ttlSeconds) => {
+  const broadcast = async (kind, fields, body, ttlSeconds, { urgent = true } = {}) => {
     const at = String(Date.now());
     const ref = refOf(kind, fields);
     for (const entry of registry.devices.filter((d) => allowed(d.deviceId))) {
@@ -125,7 +129,7 @@ async function main() {
         log(`fcm: ${kind} body too large, sending without body`);
         delete data.body;
       }
-      const result = await fcm.send(buildMessage({ token: entry.fcmToken, data, ttlSeconds, collapseKey: `${kind === 'approval-resolved' ? 'approval' : kind}:${ref}`.slice(0, 200) }))
+      const result = await fcm.send(buildMessage({ token: entry.fcmToken, data, ttlSeconds, urgent, collapseKey: `${kind === 'approval-resolved' ? 'approval' : kind}:${ref}`.slice(0, 200) }))
         .catch((error) => (log(`fcm: ${error.message}`), 'failed'));
       const who = entry.deviceId.slice(0, 8);
       if (result === 'invalid') {
@@ -138,11 +142,8 @@ async function main() {
     }
   };
 
-  /**
-   * 会話に出たメッセージを知らせる（マスター指摘 2026-12-13。会話に無いものを知らせると、開いても見当たらず混乱する）。
-   * 応答の完了は最後の応答を、止まったままの動き（[since] あり）は、それより新しい自動化の結果だけを知らせる。
-   */
-  const onSessionActivity = async (session, since) => {
+  /** 応答の完了を知らせる（最後の応答。自動化の結果なら印を付け、アプリが「自動化」の設定で決める）。 */
+  const onReplyCompleted = async (session) => {
     if (!session.agentId || registry.devices.length === 0) return;
     let payload;
     try {
@@ -153,7 +154,6 @@ async function main() {
     }
     const reply = replyToNotify(payload?.messages);
     if (!reply || lastReply.get(session.key) === reply.id) return;
-    if (since !== undefined && !(reply.automation && (reply.timestamp ?? 0) > since)) return;
     lastReply.set(session.key, reply.id);
     const body = replyBody(reply, { agentName: await agentName(session.agentId), sessionTitle: session.title ?? titles.get(session.key) ?? null });
     const fields = { agentId: session.agentId, sessionKey: session.key, ...(reply.automation ? { automation: '1' } : {}) };
@@ -164,15 +164,73 @@ async function main() {
     const session = readSession(row);
     if (!session) return;
     if (session.title) titles.set(session.key, session.title);
-    const change = tracker.observe(session, { notify });
-    if (change) onSessionActivity(session, change.since).catch((e) => log(`reply: ${e.message}`));
+    if (tracker.observe(session, { notify })) onReplyCompleted(session).catch((e) => log(`reply: ${e.message}`));
+  };
+
+  // ジョブごとの届け先の会話（id → [調べた時刻, 会話のキー]）
+  const destinations = new Map();
+  const destinationOf = async (jobId) => {
+    const cached = destinations.get(jobId);
+    if (cached && Date.now() - cached[0] < DESTINATION_CACHE_MS) return cached[1];
+    const res = await gateway.request('cron.get', { id: jobId });
+    const key = automationDestination(res?.job ?? res);
+    destinations.set(jobId, [Date.now(), key]);
+    return key;
+  };
+
+  /** 届け先の会話から、その回の結果を探す。終わりの知らせより書き込みが遅れたときのため、一度だけ待って探し直す。 */
+  const findResult = async (sessionKey, agentId, run) => {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      if (attempt > 0) await new Promise((done) => setTimeout(done, RESULT_RETRY_MS));
+      const payload = await gateway.request('chat.history', { sessionKey, agentId, limit: HISTORY_LIMIT });
+      const result = automationResultFor(payload?.messages, run.jobId, run.runAt);
+      if (result) return result;
+    }
+    return null;
+  };
+
+  /**
+   * 自動化の実行の終わりを、判定せずに全部端末へ流す。出すかどうかはアプリが決める（マスター指定 2026-12-15）。
+   * 結果が会話に届いていれば、届け先の会話と本文を付けて高優先度で送る。それ以外（報告なし・失敗・届け方 none・
+   * 外のチャンネルだけに届けた）は印だけを通常の優先度で送る。
+   * Gateway は結果を届け先の会話に書き込んでも、その会話の sessions.changed を出さない（2026.12.10 で確認）ので、
+   * 会話の変化からは見つけられない。
+   */
+  const onAutomationFinished = async (run) => {
+    if (registry.devices.length === 0) return;
+    let sessionKey = null;
+    let body = null;
+    if (run.delivered) {
+      try {
+        const destination = await destinationOf(run.jobId);
+        const agentId = agentIdOfKey(destination) ?? run.agentId;
+        const result = destination && agentId ? await findResult(destination, agentId, run) : null;
+        if (result) {
+          sessionKey = destination;
+          // 同じメッセージを応答の完了として知らせ直さない
+          lastReply.set(destination, result.id);
+          body = replyBody(result, { agentName: await agentName(agentId), sessionTitle: titles.get(destination) ?? null });
+        }
+      } catch (error) {
+        log(`automation: ${error.message}`);
+      }
+    }
+    const fields = {
+      jobId: run.jobId,
+      runAt: run.runAt ?? '',
+      delivered: run.delivered ? '1' : '0',
+      ...(run.agentId ? { agentId: run.agentId } : {}),
+      ...(sessionKey ? { sessionKey } : {}),
+    };
+    if (process.env.SUMAHOCLAW_PUSH_DEBUG) log(`debug automation ${run.jobId} delivered=${run.delivered} session=${sessionKey} body=${body !== null}`);
+    await broadcast('automation', fields, body, TTL.automation, { urgent: sessionKey !== null });
   };
 
   gateway.on('hello', async () => {
     try {
       await gateway.request('sessions.subscribe', {});
       await refreshAgents();
-      // 切れていたあいだに終わった応答・届いた自動化の結果を補う（初めて見た会話では出さない）
+      // 切れていたあいだに終わった応答を補う（初めて見た会話では出さない）
       const list = await gateway.request('sessions.list', { limit: CATCH_UP_LIMIT });
       for (const row of list?.sessions ?? []) observeSession(row);
       if (process.env.SUMAHOCLAW_PUSH_DEBUG) log(`debug seeded ${list?.sessions?.length ?? 0} sessions, running ${(list?.sessions ?? []).filter((r) => readSession(r)?.running).map((r) => r.key).join(' ')}`);
@@ -189,6 +247,11 @@ async function main() {
         log(`debug sessions.changed top=${Object.keys(payload ?? {}).join(',')} key=${row?.key ?? payload?.key} hasActiveRun=${row?.hasActiveRun}/${payload?.hasActiveRun} status=${row?.status}/${payload?.status}`);
       }
       if (payload?.session) observeSession(payload.session);
+      return;
+    }
+    if (name === 'cron') {
+      const run = automationRun(payload);
+      if (run) onAutomationFinished(run).catch((e) => log(`automation: ${e.message}`));
       return;
     }
     const approval = approvalEvent(name);

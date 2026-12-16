@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { aadOf, BODY_LIMIT_BYTES, decryptBody, encryptBody, fitApproval, plainText, refOf, replyBody, replyToNotify } from '../lib/content.mjs';
+import { aadOf, automationResultFor, BODY_LIMIT_BYTES, decryptBody, encryptBody, fitApproval, plainText, refOf, replyBody, replyToNotify } from '../lib/content.mjs';
 
 // アプリの PushCryptoTest と同じ試験の値（送り手で作ったものを端末で解けることを、両方のテストで確かめる）
 export const VECTOR = {
@@ -25,6 +25,7 @@ test('refOf matches per kind', () => {
   assert.equal(refOf('reply', { sessionKey: 's' }), 's');
   assert.equal(refOf('approval', { approvalKind: 'exec', approvalId: 'a' }), 'exec:a');
   assert.equal(refOf('approval-resolved', { approvalKind: 'exec', approvalId: 'a' }), 'exec:a');
+  assert.equal(refOf('automation', { jobId: 'j', runAt: 5 }), 'j:5');
   assert.equal(refOf('test', {}), '');
 });
 
@@ -59,7 +60,19 @@ test('replyToNotify marks automation results delivered into a conversation', () 
   ]);
   assert.equal(reply.id, 'r1');
   assert.equal(reply.automation, true);
-  assert.equal(reply.timestamp, 9);
+});
+
+test('automationResultFor picks the result of that job and run', () => {
+  const result = (id, jobId, ts, text = '結果') => ({ role: 'assistant', content: [{ type: 'text', text }], timestamp: ts, openclawAutomation: { kind: 'cron', jobId }, __openclaw: { id } });
+  const messages = [result('old', 'j', 50), { role: 'user', content: 'q', timestamp: 120 }, result('new', 'j', 150, '今日'), result('other', 'k', 160)];
+  const found = automationResultFor(messages, 'j', 100);
+  assert.equal(found.id, 'new');
+  assert.equal(found.markdown, '今日');
+  assert.equal(found.automation, true);
+  // 実行の始まりより前の結果・別のジョブ・ふつうの応答は選ばない
+  assert.equal(automationResultFor([result('old', 'j', 50)], 'j', 100), null);
+  assert.equal(automationResultFor([{ role: 'assistant', content: 'x', timestamp: 200 }], 'j', 100), null);
+  assert.equal(automationResultFor(messages, 'z', 0), null);
 });
 
 test('replyBody clips to 300 chars and marks image-only replies', () => {

@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 起動画面の消え方（SplashReveal）でくり抜く穴の形。目の穴が無い塗りつぶしの影絵を使う
+     （テーマのアイコンの launcher_mascot_monochrome は目をくり抜いてあるので、穴の中に目の点が残る） -->
 <bitmap xmlns:android="http://schemas.android.com/apk/res/android"
-    android:src="@drawable/launcher_mascot_monochrome"
+    android:src="@drawable/launcher_mascot_silhouette"
     android:filter="true" />

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- テーマのアイコン（単色）も前景と同じ大きさにそろえる -->
+<!-- テーマのアイコン（単色）も前景と同じ大きさにそろえる。目はくり抜いてあり、下地の色で見える（塗りつぶすと目が消えるため。マスター指摘 2026-12-18） -->
 <inset xmlns:android="http://schemas.android.com/apk/res/android" android:inset="3%">
     <bitmap android:src="@drawable/launcher_mascot_monochrome" android:filter="true" />
 </inset>

@@ -75,7 +75,7 @@ private fun parseNumbers(field: String, range: IntRange): List<Int>? {
 }
 
 /** 曜日の指定（`1,3,5`・`1-5`・`MON`）を 0〜6 の並びにする。7 は日曜。 */
-private fun parseDays(field: String): List<Int>? {
+internal fun parseDays(field: String): List<Int>? {
     val names = listOf("SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT")
     fun day(token: String): Int? = token.toIntOrNull()?.takeIf { it in 0..7 }?.let { it % 7 }
         ?: names.indexOf(token.uppercase()).takeIf { it >= 0 }

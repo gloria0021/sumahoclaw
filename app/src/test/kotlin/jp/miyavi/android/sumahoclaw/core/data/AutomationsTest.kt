@@ -131,23 +131,34 @@ class AutomationsTest {
         assertEquals(listOf("offOld", "offNext"), custom[2].jobs.map { it.id })
     }
 
-    @Test fun cadence_followsRunsPerWeek() {
+    @Test fun cadence_followsDaysPerWeekAndRunsPerDay() {
         fun cadence(schedule: CronSchedule, enabled: Boolean = true) =
             cadenceOf(parseAutomation(sample)!!.copy(enabled = enabled, schedule = schedule))
         fun cron(expr: String) = CronSchedule.Cron(expr, null)
         val hour = 3_600_000L
-        // 毎日: 1 日 1 回以上（1時間ごと・平日・90分ごとも）
+        // 毎時: 週 5 日以上、その日に 2 回以上（マスター指定 2026-12-23）
+        assertEquals(AutomationCadence.HOURLY, cadence(cron("0 * * * *")))
+        assertEquals(AutomationCadence.HOURLY, cadence(cron("*/15 * * * *")))
+        assertEquals(AutomationCadence.HOURLY, cadence(cron("0 */6 * * *")))
+        assertEquals(AutomationCadence.HOURLY, cadence(CronSchedule.Every(hour)))
+        assertEquals(AutomationCadence.HOURLY, cadence(CronSchedule.Every(90 * 60_000L)))
+        assertEquals(AutomationCadence.HOURLY, cadence(CronSchedule.Every(12 * hour)))
+        assertEquals(AutomationCadence.HOURLY, cadence(cron("0 8,14 * * *")))
+        assertEquals(AutomationCadence.HOURLY, cadence(cron("0 9-18 * * *")))
+        assertEquals(AutomationCadence.HOURLY, cadence(cron("0 9-18/2 * * 1-5")))
+        // 毎日: 週 5 日以上、その日に 1 回（24時間ごと・平日も）
         assertEquals(AutomationCadence.DAILY, cadence(cron("0 4 * * *")))
-        assertEquals(AutomationCadence.DAILY, cadence(CronSchedule.Every(hour)))
         assertEquals(AutomationCadence.DAILY, cadence(cron("0 9 * * 1-5")))
-        assertEquals(AutomationCadence.DAILY, cadence(CronSchedule.Every(90 * 60_000L)))
-        assertEquals(AutomationCadence.DAILY, cadence(cron("*/15 * * * *")))
-        // 毎週: 週 1〜5 回未満（48時間ごと・3日ごと・月木）
+        assertEquals(AutomationCadence.DAILY, cadence(CronSchedule.Every(24 * hour)))
+        // 毎週: 週 1〜4 日。その日に何回動いても毎週（48時間ごと・3日ごと・月木・月曜に 5 回）
+        assertEquals(AutomationCadence.WEEKLY, cadence(cron("0 8,14 * * 1")))
+        assertEquals(AutomationCadence.WEEKLY, cadence(cron("0 8,10,12,14,16 * * 1")))
         assertEquals(AutomationCadence.WEEKLY, cadence(CronSchedule.Every(48 * hour)))
         assertEquals(AutomationCadence.WEEKLY, cadence(CronSchedule.Every(72 * hour)))
         assertEquals(AutomationCadence.WEEKLY, cadence(cron("0 12 * * 1,4")))
         assertEquals(AutomationCadence.WEEKLY, cadence(cron("0 12 * * 0")))
-        // 毎月: 31 日に 1 回以上
+        // 毎月: 31 日に 1 日以上
+        assertEquals(AutomationCadence.MONTHLY, cadence(cron("0 8,10,12,14,16 1 * *")))
         assertEquals(AutomationCadence.MONTHLY, cadence(cron("0 10 15,30 * *")))
         assertEquals(AutomationCadence.MONTHLY, cadence(cron("0 10 1 * *")))
         assertEquals(AutomationCadence.MONTHLY, cadence(CronSchedule.Every(10 * 24 * hour)))
@@ -155,6 +166,8 @@ class AutomationsTest {
         assertEquals(AutomationCadence.OTHER, cadence(CronSchedule.At("2026-12-24T09:00:00+09:00")))
         assertEquals(AutomationCadence.OTHER, cadence(CronSchedule.Other("event")))
         assertEquals(AutomationCadence.OTHER, cadence(cron("0 0 1 1 *")))
+        assertEquals(AutomationCadence.OTHER, cadence(cron("0 18-9 * * *")))
+        assertEquals(AutomationCadence.OTHER, cadence(cron("0 9 1 * 1")))
         assertEquals(AutomationCadence.OTHER, cadence(CronSchedule.Every(60 * 24 * hour)))
         // 無効はどれでも無効
         assertEquals(AutomationCadence.DISABLED, cadence(cron("0 4 * * *"), enabled = false))

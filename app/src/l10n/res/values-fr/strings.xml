@@ -161,6 +161,7 @@
     <string name="automation_section_basic">Général</string>
     <string name="automation_section_daily">Tous les jours</string>
     <string name="automation_section_delivery">Envoi du résultat</string>
+    <string name="automation_section_hourly">Toutes les heures</string>
     <string name="automation_section_last_error">Dernière erreur</string>
     <string name="automation_section_monthly">Tous les mois</string>
     <string name="automation_section_other">Autres</string>

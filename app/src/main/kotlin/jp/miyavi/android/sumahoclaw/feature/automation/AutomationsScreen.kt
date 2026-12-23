@@ -527,6 +527,7 @@ internal fun automationMessages(): (AutomationEvent) -> String? {
 
 /** まとまりの見出し。 */
 private fun AutomationCadence.label(): Int = when (this) {
+    AutomationCadence.HOURLY -> R.string.automation_section_hourly
     AutomationCadence.DAILY -> R.string.automation_section_daily
     AutomationCadence.WEEKLY -> R.string.automation_section_weekly
     AutomationCadence.MONTHLY -> R.string.automation_section_monthly

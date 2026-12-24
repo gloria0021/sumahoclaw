@@ -19,6 +19,7 @@ import androidx.core.content.ContextCompat
 import jp.miyavi.android.sumahoclaw.R
 import jp.miyavi.android.sumahoclaw.core.data.ApprovalDecision
 import jp.miyavi.android.sumahoclaw.core.data.ApprovalKey
+import jp.miyavi.android.sumahoclaw.core.data.ApprovalKind
 import jp.miyavi.android.sumahoclaw.core.data.PendingApproval
 import jp.miyavi.android.sumahoclaw.core.gateway.ConnectionState
 
@@ -200,12 +201,12 @@ internal class NotificationCenter(private val context: Context) {
         .setContentIntent(open)
         .build()
 
-    /** 承認の全文。コマンドは等幅、続けて対象・警告・会話（長すぎる分は「続きはアプリで」）。 */
+    /** 承認の全文。コマンドは等幅（設定変更の説明は文なのでふつうの字）、続けて対象・警告・会話（長すぎる分は「続きはアプリで」）。 */
     private fun approvalBody(item: PendingApproval, sessionTitle: String?): CharSequence {
         val detail = if (item.detail.length > APPROVAL_TEXT_LIMIT) item.detail.take(APPROVAL_TEXT_LIMIT) + context.getString(R.string.notify_approval_more) else item.detail
         return SpannableStringBuilder().apply {
             append(detail)
-            setSpan(TypefaceSpan(Typeface.MONOSPACE), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            if (item.key.kind != ApprovalKind.SYSTEM_AGENT) setSpan(TypefaceSpan(Typeface.MONOSPACE), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             item.target.forEach { append("\n").append(context.getString(R.string.notify_approval_target, it)) }
             item.warning?.takeIf(String::isNotBlank)?.let { append("\n").append(it) }
             sessionTitle?.let { append("\n").append(context.getString(R.string.notify_approval_session, it)) }

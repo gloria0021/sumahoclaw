@@ -94,6 +94,7 @@
     <string name="approval_once">一度だけ許可</string>
     <string name="approval_pending_banner">承認待ちが %1$d 件あります</string>
     <string name="approval_plugin_title">プラグイン操作の承認待ち</string>
+    <string name="approval_system_agent_title">OpenClaw の設定変更の承認待ち</string>
     <string name="approval_title">承認が必要です</string>
     <string name="automation_delete">削除</string>
     <string name="automation_delete_body">「%1$s」を削除します。実行履歴も見られなくなります。</string>

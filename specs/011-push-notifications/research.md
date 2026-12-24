@@ -54,8 +54,8 @@ Gateway のプラグイン — 承認待ちを拾えない（R4）。
 | 出来事 | 受け取るもの | 判定 |
 |---|---|---|
 | 応答の完了 | `sessions.subscribe` の後の `sessions.changed` | 同じ会話の行が「実行中 → 止まった」（`isRunCompleted`）。初めて見た行では出さない。つなぎ直したら `sessions.list` で前の状態を補う |
-| 承認待ち | `exec.approval.requested` / `plugin.approval.requested` | そのまま |
-| 承認の解決 | `exec.approval.resolved` / `plugin.approval.resolved` | そのまま（端末の通知を消すため） |
+| 承認待ち | `exec.approval.requested` / `plugin.approval.requested` / `openclaw.approval.requested`（設定変更。2026-12-24） | そのまま |
+| 承認の解決 | `exec.approval.resolved` / `plugin.approval.resolved` / `openclaw.approval.resolved` | そのまま（端末の通知を消すため） |
 | 自動化の失敗 | `cron`（`action = finished`、`status = error`） | `automationFailure` と同じ |
 
 - プラグインの仕組み（`api.on`）には、応答の完了の `agent_end` はあるが、承認待ちを拾う Observe の入口が無い（`docs/plugins/hooks/reference.md` の Hook catalog）。そのため使わない

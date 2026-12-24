@@ -14,11 +14,13 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SheetValue
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -38,6 +40,8 @@ import jp.miyavi.android.sumahoclaw.core.data.ApprovalKind
 import jp.miyavi.android.sumahoclaw.core.data.ApprovalsRepository
 import jp.miyavi.android.sumahoclaw.core.data.SessionsRepository
 import jp.miyavi.android.sumahoclaw.core.designsystem.AppBottomSheet
+import jp.miyavi.android.sumahoclaw.core.designsystem.GlassSnackbarHost
+import jp.miyavi.android.sumahoclaw.core.designsystem.LocalScreenHazeState
 import jp.miyavi.android.sumahoclaw.core.designsystem.Spacing
 import jp.miyavi.android.sumahoclaw.core.designsystem.bodyTextStyle
 import jp.miyavi.android.sumahoclaw.core.designsystem.codeTextStyle
@@ -49,8 +53,13 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun ApprovalPrompt(repository: ApprovalsRepository, sessions: SessionsRepository, hazeState: HazeState) {
+internal fun ApprovalPrompt(repository: ApprovalsRepository, sessions: SessionsRepository, hazeState: HazeState, snackbarModifier: Modifier = Modifier) {
     val requests by repository.requests.collectAsStateWithLifecycle()
+    // 選んだ決定より先に決まっていたときの知らせ。シートは閉じるので、画面の側に出す
+    val snackbar = remember { SnackbarHostState() }
+    val promptScope = rememberCoroutineScope()
+    val gone = stringResource(R.string.notify_approval_gone)
+    CompositionLocalProvider(LocalScreenHazeState provides hazeState) { GlassSnackbarHost(snackbar, snackbarModifier) }
     val approval = requests.firstOrNull() ?: return
     val agents by sessions.agents.collectAsStateWithLifecycle()
     val sheetState = rememberModalBottomSheetState(
@@ -62,7 +71,9 @@ internal fun ApprovalPrompt(repository: ApprovalsRepository, sessions: SessionsR
             var busy by remember { mutableStateOf(false) }
             var failed by remember { mutableStateOf(false) }
             var confirmAlways by remember { mutableStateOf(false) }
-            val scope = rememberCoroutineScope()
+            val cardScope = rememberCoroutineScope()
+            // 設定変更は、応答より先に解決の知らせでシートが閉じても、記録された結果を見届ける
+            val scope = if (approval.key.kind == ApprovalKind.SYSTEM_AGENT) promptScope else cardScope
             val agent = agents.agents.firstOrNull { it.id == approval.agentId }
             val agentName = agent?.name ?: approval.agentId
             val haptics = jp.miyavi.android.sumahoclaw.core.designsystem.LocalAppHaptics.current
@@ -74,7 +85,10 @@ internal fun ApprovalPrompt(repository: ApprovalsRepository, sessions: SessionsR
                 busy = true
                 scope.launch {
                     try {
-                        repository.resolve(approval, decision)
+                        if (!repository.resolve(approval, decision)) {
+                            haptics.failure()
+                            promptScope.launch { snackbar.showSnackbar(gone) }
+                        }
                     } catch (_: TimeoutCancellationException) {
                         failed = true
                         haptics.failure()
@@ -102,7 +116,13 @@ internal fun ApprovalPrompt(repository: ApprovalsRepository, sessions: SessionsR
                         verticalArrangement = Arrangement.spacedBy(Spacing.s),
                     ) {
                         Text(
-                            stringResource(if (approval.key.kind == ApprovalKind.EXEC) R.string.approval_exec_title else R.string.approval_plugin_title),
+                            stringResource(
+                                when (approval.key.kind) {
+                                    ApprovalKind.EXEC -> R.string.approval_exec_title
+                                    ApprovalKind.PLUGIN -> R.string.approval_plugin_title
+                                    ApprovalKind.SYSTEM_AGENT -> R.string.approval_system_agent_title
+                                },
+                            ),
                             style = MaterialTheme.typography.titleMedium,
                             modifier = Modifier.semantics { heading() },
                         )

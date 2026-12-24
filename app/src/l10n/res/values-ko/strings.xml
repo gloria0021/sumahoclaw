@@ -94,6 +94,7 @@
     <string name="approval_once">한 번만 허용</string>
     <string name="approval_pending_banner">승인 대기 중인 항목이 %1$d건 있습니다</string>
     <string name="approval_plugin_title">플러그인 작업 승인 대기 중</string>
+    <string name="approval_system_agent_title">OpenClaw 설정 변경 승인 대기 중</string>
     <string name="approval_title">승인이 필요합니다</string>
     <string name="automation_delete">삭제</string>
     <string name="automation_delete_body">\"%1$s\"을(를) 삭제합니다. 실행 기록도 볼 수 없게 됩니다.</string>

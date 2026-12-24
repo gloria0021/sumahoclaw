@@ -47,7 +47,7 @@ internal data class PushMessage(
     /** 出来事の識別（AAD と collapse_key に使う。送り手の refOf と同じ）。 */
     val ref: String get() = when (kind) {
         PushKind.REPLY -> sessionKey.orEmpty()
-        PushKind.APPROVAL, PushKind.APPROVAL_RESOLVED -> "${approvalKind?.let(::approvalWire).orEmpty()}:${approvalId.orEmpty()}"
+        PushKind.APPROVAL, PushKind.APPROVAL_RESOLVED -> "${approvalKind?.wire.orEmpty()}:${approvalId.orEmpty()}"
         PushKind.AUTOMATION -> "${jobId.orEmpty()}:${runAt.orEmpty()}"
         PushKind.TEST -> ""
     }
@@ -64,11 +64,6 @@ internal object PushProtocol {
     const val MAX_AGE_MS = 24 * 60 * 60 * 1000L
 }
 
-private fun approvalWire(kind: ApprovalKind): String = when (kind) {
-    ApprovalKind.EXEC -> "exec"
-    ApprovalKind.PLUGIN -> "plugin"
-}
-
 /** FCM の data を読む。種類が分からなければ null（何もしない）。 */
 internal fun parsePushMessage(data: Map<String, String>): PushMessage? {
     val kind = PushKind.of(data["kind"]) ?: return null
@@ -78,11 +73,7 @@ internal fun parsePushMessage(data: Map<String, String>): PushMessage? {
         at = data["at"].orEmpty(),
         agentId = data["agentId"]?.takeIf(String::isNotBlank),
         sessionKey = data["sessionKey"]?.takeIf(String::isNotBlank),
-        approvalKind = when (data["approvalKind"]) {
-            "exec" -> ApprovalKind.EXEC
-            "plugin" -> ApprovalKind.PLUGIN
-            else -> null
-        },
+        approvalKind = ApprovalKind.ofWire(data["approvalKind"]),
         approvalId = data["approvalId"]?.takeIf(String::isNotBlank),
         automation = data["automation"] == "1",
         jobId = data["jobId"]?.takeIf(String::isNotBlank),

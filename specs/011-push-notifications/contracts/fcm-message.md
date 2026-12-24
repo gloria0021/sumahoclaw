@@ -12,7 +12,7 @@
       "at": "1796513583849",
       "agentId": "architect",
       "sessionKey": "agent:architect:main",
-      "approvalKind": "exec | plugin",
+      "approvalKind": "exec | plugin | system-agent",
       "approvalId": "…",
       "automation": "1",
       "body": "<base64url( nonce 12B ‖ AES-256-GCM の暗号文 ‖ tag 16B )>"
@@ -37,6 +37,7 @@
 - `body` の AAD は `sumahoclaw-push-v1|<kind>|<at>|<ref>`（UTF-8）。`ref` は会話の key（`reply`）、`<approvalKind>:<approvalId>`（`approval`）、`<jobId>:<runAt>`（`automation`）。`approval-resolved` と `test` には `body` を付けない
 - `v` が知らない値なら、端末は題だけの通知を出す（送り手が先に新しくなっても、黙って捨てない）
 - `kind` が知らない値なら、端末は何もしない（2026-12-13 にやめた `automation-failure` も。会話に出ないものは通知しない）
+- `approvalKind` の `system-agent` は OpenClaw の設定変更（2026-12-24）。`approvalId` は `system-agent:<uuid>` の形でコロンを含む。知らない `approvalKind` の知らせは、端末は何もしない（送り手だけ新しいとき、古いアプリには何も出ない）
 - `reply` は応答の完了だけ。自動化の会話（作業用）の実行の完了は送らない。最後の応答が会話に届いた自動化の結果なら `automation: "1"` を付け、端末は `automation` で通知の種類（応答の完了・自動化）を選ぶ
 - `automation` は自動化の実行の終わり（Gateway の `cron` の `finished`）ごとに、判定せずに全部送る。出すかどうかは端末が決める（`delivered` が `1` で `sessionKey` があるものだけ出す。006 FR-021）。`sessionKey` があるものは高優先度、無いもの（報告なし・失敗・届け方 none・外のチャンネルだけ）は通常の優先度で送る（高優先度で受けて通知を出さないことが続くと、端末がアプリの高優先度を後回しにするため）。本文は `reply` と同じ形（2026-12-15。Gateway は結果を届け先の会話に書き込んでもその会話の `sessions.changed` を出さないため、会話の変化からは見つけられない）
 - `at` は送り手が出来事を受けた時刻（ミリ秒）。端末は 1 日より古いものを捨てる
@@ -50,7 +51,7 @@
 | kind | 項目 |
 |---|---|
 | `reply` | `agentName`・`sessionTitle`・`text`（300 文字まで）・`replyId`（履歴の id。006 の通知済みの印に使う）・`image`（文が無く画像だけのとき true） |
-| `approval` | `agentName`・`sessionTitle`・`detail`（コマンドまたは題）・`target`（文字列の配列）・`warning`・`decisions`（`once`・`always`・`deny` の配列）・`expiresAtMs`・`truncated` |
+| `approval` | `agentName`・`sessionTitle`・`detail`（コマンド・プラグインの題・設定変更の中身）・`target`（文字列の配列）・`warning`・`decisions`（`once`・`always`・`deny` の配列）・`expiresAtMs`・`truncated` |
 
 本文の JSON は UTF-8 で 2,800 バイトまで（research R13）。
 

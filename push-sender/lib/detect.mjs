@@ -76,10 +76,16 @@ export function agentIdOfKey(key) {
   return parts[0] === 'agent' && parts[1] ? parts[1] : null;
 }
 
-const APPROVAL_KINDS = { 'exec.approval': 'exec', 'plugin.approval': 'plugin' };
+const APPROVAL_KINDS = { 'exec.approval': 'exec', 'plugin.approval': 'plugin', 'openclaw.approval': 'system-agent' };
+/** 種類ごとの、本文と警告に使う項目。設定変更は題がいつも同じなので、変更の中身（description）を本文にする。 */
+const APPROVAL_TEXT = {
+  exec: { detail: 'command', warning: 'warningText' },
+  plugin: { detail: 'title', warning: 'description' },
+  'system-agent': { detail: 'description', warning: null },
+};
 const DECISIONS = { 'allow-once': 'once', 'allow-always': 'always', deny: 'deny' };
 
-/** `exec.approval.*` / `plugin.approval.*` なら種類と requested / resolved。 */
+/** `exec.approval.*` / `plugin.approval.*` / `openclaw.approval.*` なら種類と requested / resolved。 */
 export function approvalEvent(name) {
   for (const [prefix, kind] of Object.entries(APPROVAL_KINDS)) {
     if (name === `${prefix}.requested`) return { kind, resolved: false };
@@ -92,7 +98,8 @@ export function approvalEvent(name) {
 export function readApproval(kind, row) {
   const request = row?.request;
   if (!request || typeof row.id !== 'string' || !row.id.trim()) return null;
-  const detail = request[kind === 'exec' ? 'command' : 'title'];
+  const text = APPROVAL_TEXT[kind];
+  const detail = request[text.detail];
   if (typeof detail !== 'string' || !detail.trim()) return null;
   const created = row.createdAtMs;
   const expires = row.expiresAtMs;
@@ -103,7 +110,7 @@ export function readApproval(kind, row) {
     : Array.isArray(advertised) ? advertised.map((d) => DECISIONS[d]).filter(Boolean) : [];
   const target = [request.host, request.nodeId, request.cwd, request.resolvedPath, request.pluginId]
     .filter((v) => typeof v === 'string' && v);
-  const warning = request[kind === 'exec' ? 'warningText' : 'description'];
+  const warning = text.warning ? request[text.warning] : null;
   return {
     id: row.id,
     kind,

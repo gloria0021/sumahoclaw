@@ -43,7 +43,7 @@
 | | `sessions.messages.subscribe` / `unsubscribe` | read | 開いている会話のイベント（`includeApprovals: true`） |
 | | `chat.send` | write | 送信（冪等キー付き。添付は `policy.attachments` の上限内。返信は本文の先頭に引用を付け、返信先の専用フィールドは送らない） |
 | | `chat.abort` | write | 停止（`sessionId` ＋ `runId`） |
-| US1 承認 | `approval.get` / `approval.resolve`、`exec.approval.*`、`plugin.approval.*` | approvals | 承認・拒否 |
+| US1 承認 | `exec.approval.*`、`plugin.approval.*`、`openclaw.approval.list`（設定変更。決定は `approval.resolve` に `kind: "system-agent"` を付けて送る）、`approval.get` | approvals | 承認・拒否 |
 | US3 新規セッション | `sessions.create` | dynamic | `agentId`・`cwd`・最初のメッセージ |
 | | `projects.list` | read | 直近のフォルダの候補（`includeObserved: true` のチェックアウト。これまでのセッションの作業フォルダと合わせて 5 つ） |
 | | `fs.listDir` | dynamic | フォルダを辿る（返ったパスをそのまま渡す） |
@@ -74,7 +74,7 @@
 | `tick` | 常に | 生存確認 |
 | `sessions.changed` | 常に（裏でも） | 一覧の更新。`hasActiveRun` の変化で応答の完了を検知し通知（FR-100） |
 | `chat` / `agent` | 会話を開いているときだけ | 応答の逐次表示・ツールの実行 |
-| `session.approval`、`exec.approval.requested` / `resolved`、`plugin.approval.requested` / `resolved` | 常に | 承認待ちの表示と通知（FR-106） |
+| `session.approval`、`exec.approval.requested` / `resolved`、`plugin.approval.requested` / `resolved`、`openclaw.approval.requested` / `resolved` | 常に | 承認待ちの表示と通知（FR-106） |
 | `cron.inventory.changed` | 自動化の画面を開いているとき | 一覧の取り直し |
 | `terminal.data` / `terminal.exit` | ターミナルを開いているとき | 出力 |
 | `device.pair.resolved` | 承認待ちのとき | 承認の結果 |

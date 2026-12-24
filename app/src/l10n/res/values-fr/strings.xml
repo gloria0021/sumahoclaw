@@ -96,6 +96,7 @@
     <string name="approval_once">Autoriser une fois</string>
     <string name="approval_pending_banner">%1$d approbations en attente</string>
     <string name="approval_plugin_title">Approbation de plugin requise</string>
+    <string name="approval_system_agent_title">En attente d\'approbation de la modification des paramètres OpenClaw</string>
     <string name="approval_title">Approbation requise</string>
     <string name="automation_delete">Supprimer</string>
     <string name="automation_delete_body">« %1$s » sera supprimée, ainsi que son historique d\'exécution.</string>

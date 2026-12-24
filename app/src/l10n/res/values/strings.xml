@@ -95,6 +95,7 @@
     <string name="approval_once">Allow once</string>
     <string name="approval_pending_banner">%1$d approvals pending</string>
     <string name="approval_plugin_title">Plugin approval required</string>
+    <string name="approval_system_agent_title">Waiting for approval of OpenClaw settings change</string>
     <string name="approval_title">Approval needed</string>
     <string name="automation_delete">Delete</string>
     <string name="automation_delete_body">\u201c%1$s\u201d will be deleted, along with its run history.</string>

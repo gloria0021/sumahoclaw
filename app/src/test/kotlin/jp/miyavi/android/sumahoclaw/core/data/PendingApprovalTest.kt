@@ -31,4 +31,22 @@ class PendingApprovalTest {
             {"id":"a1","createdAtMs":100,"expiresAtMs":99,"request":{"command":"git status"}}
         """)))
     }
+
+    /** 設定変更は題が固定なので、変更の中身を本文にする。警告（エラー色）には入れない。 */
+    @Test fun systemAgentShowsTheChangeItself() {
+        val item = parsePendingApproval(ApprovalKind.SYSTEM_AGENT, Json.parseToJsonElement("""
+            {"approvalKind":"system-agent","id":"system-agent:0b1c","createdAtMs":100,"expiresAtMs":200,"request":{
+                "title":"OpenClaw change","description":"Set tools.exec.reviewer.model\nto openai/x","command":"Set tools.exec.reviewer.model\nto openai/x",
+                "proposalHash":"ab","allowedDecisions":["allow-once","deny"],"agentId":"architect","sessionKey":"agent:architect:main","runId":null}}
+        """))!!
+        assertEquals("Set tools.exec.reviewer.model\nto openai/x", item.detail)
+        assertNull(item.warning)
+        assertEquals("architect", item.agentId)
+        assertEquals("agent:architect:main", item.sessionKey)
+        assertEquals(setOf(ApprovalDecision.DENY, ApprovalDecision.ONCE), item.decisions)
+        // 中身が読めないものは、見ないまま許可させない
+        assertNull(parsePendingApproval(ApprovalKind.SYSTEM_AGENT, Json.parseToJsonElement("""
+            {"id":"system-agent:1","createdAtMs":100,"expiresAtMs":200,"request":{"title":"OpenClaw change"}}
+        """)))
+    }
 }

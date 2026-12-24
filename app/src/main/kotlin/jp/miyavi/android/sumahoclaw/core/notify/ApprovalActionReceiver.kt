@@ -67,8 +67,7 @@ class ApprovalActionReceiver : BroadcastReceiver() {
     private suspend fun send(container: jp.miyavi.android.sumahoclaw.AppContainer, notifier: Notifier, item: PendingApproval, decision: ApprovalDecision): Outcome {
         notifier.decidedApprovals += item.key
         return try {
-            container.approvals.resolve(item, decision, timeoutMs = RESOLVE_TIMEOUT_MS)
-            Outcome.SENT
+            if (container.approvals.resolve(item, decision, timeoutMs = RESOLVE_TIMEOUT_MS)) Outcome.SENT else Outcome.GONE
         } catch (_: kotlinx.coroutines.TimeoutCancellationException) {
             Outcome.UNCONFIRMED
         } catch (e: jp.miyavi.android.sumahoclaw.core.gateway.GatewayRpcException) {

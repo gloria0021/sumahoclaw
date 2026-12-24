@@ -95,6 +95,7 @@
     <string name="approval_once">Einmal zulassen</string>
     <string name="approval_pending_banner">%1$d Genehmigungen ausstehend</string>
     <string name="approval_plugin_title">Genehmigung für Plugin-Aktion erforderlich</string>
+    <string name="approval_system_agent_title">Warten auf Genehmigung der OpenClaw-Einstellungsänderung</string>
     <string name="approval_title">Genehmigung erforderlich</string>
     <string name="automation_delete">Löschen</string>
     <string name="automation_delete_body">„%1$s“ wird samt Ausführungsverlauf gelöscht.</string>

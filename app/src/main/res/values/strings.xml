@@ -790,6 +790,7 @@
     <string name="settings_appearance_label">外観</string>
     <string name="approval_exec_title">コマンド実行の承認待ち</string>
     <string name="approval_plugin_title">プラグイン操作の承認待ち</string>
+    <string name="approval_system_agent_title">OpenClaw の設定変更の承認待ち</string>
     <string name="approval_count">承認待ち %1$d 件</string>
     <string name="approval_always">常に許可</string>
     <string name="approval_once">一度だけ許可</string>

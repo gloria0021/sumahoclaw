@@ -67,6 +67,24 @@ test('approval events and rows', () => {
   assert.equal(readApproval('plugin', row), null);
 });
 
+test('system-agent approvals carry the change itself, not a warning', () => {
+  assert.deepEqual(approvalEvent('openclaw.approval.requested'), { kind: 'system-agent', resolved: false });
+  assert.deepEqual(approvalEvent('openclaw.approval.resolved'), { kind: 'system-agent', resolved: true });
+  const row = {
+    approvalKind: 'system-agent', id: 'system-agent:u-1', createdAtMs: 1, expiresAtMs: 100,
+    request: { title: 'OpenClaw change', description: 'Set tools.exec.reviewer.model', agentId: 'architect', sessionKey: 's', allowedDecisions: ['allow-once', 'deny'] },
+  };
+  const item = readApproval('system-agent', row);
+  assert.equal(item.id, 'system-agent:u-1');
+  assert.equal(item.kind, 'system-agent');
+  assert.equal(item.detail, 'Set tools.exec.reviewer.model');
+  assert.equal(item.warning, null);
+  assert.deepEqual(item.decisions, ['once', 'deny']);
+  assert.equal(readApproval('system-agent', { ...row, request: { title: 'OpenClaw change' } }), null);
+  // これまでの種類は変えない
+  assert.equal(readApproval('plugin', { ...row, request: { title: 'T', description: 'D' } }).warning, 'D');
+});
+
 test('agentNames prefers identity name', () => {
   const names = agentNames({ agents: [{ id: 'a', identity: { name: 'キノ' } }, { id: 'b', name: 'B' }, { id: 'c' }] });
   assert.equal(names.get('a'), 'キノ');

@@ -62,6 +62,15 @@ class PushTest {
         assertTrue(parsePushMessage(mapOf("kind" to "reply"))!!.expired(0))
     }
 
+    /** 設定変更の id はコロンを含む。ref は送り手の refOf と同じ形（AAD に使う）。 */
+    @Test fun systemAgentApprovalKeepsColonsInTheId() {
+        val message = parsePushMessage(mapOf("v" to "1", "kind" to "approval", "at" to "5", "approvalKind" to "system-agent", "approvalId" to "system-agent:u-1"))!!
+        assertEquals(ApprovalKind.SYSTEM_AGENT, message.approvalKey!!.kind)
+        assertEquals("system-agent:u-1", message.approvalKey!!.id)
+        assertEquals("system-agent:system-agent:u-1", message.ref)
+        assertNull(parsePushMessage(mapOf("kind" to "approval", "approvalKind" to "future", "approvalId" to "x"))!!.approvalKey)
+    }
+
     @Test fun approvalContentBuildsPendingApproval() {
         val message = parsePushMessage(mapOf("v" to "1", "kind" to "approval", "at" to "10", "approvalKind" to "plugin", "approvalId" to "p", "agentId" to "a", "sessionKey" to "s"))!!
         val content = parseApprovalContent(

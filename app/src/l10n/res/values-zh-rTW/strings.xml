@@ -94,6 +94,7 @@
     <string name="approval_once">允許一次</string>
     <string name="approval_pending_banner">有 %1$d 項待核准</string>
     <string name="approval_plugin_title">等待核准外掛操作</string>
+    <string name="approval_system_agent_title">等待核准 OpenClaw 設定變更</string>
     <string name="approval_title">需要核准</string>
     <string name="automation_delete">刪除</string>
     <string name="automation_delete_body">將刪除「%1$s」，執行紀錄也會一併無法檢視。</string>

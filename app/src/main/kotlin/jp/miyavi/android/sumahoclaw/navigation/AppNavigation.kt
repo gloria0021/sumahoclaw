@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -68,6 +69,7 @@ import jp.miyavi.android.sumahoclaw.R
 import jp.miyavi.android.sumahoclaw.core.data.RestartResult
 import jp.miyavi.android.sumahoclaw.core.designsystem.FloatingIconButton
 import jp.miyavi.android.sumahoclaw.core.designsystem.ScreenMotionScheme
+import jp.miyavi.android.sumahoclaw.core.designsystem.Dimens
 import jp.miyavi.android.sumahoclaw.core.designsystem.Spacing
 import jp.miyavi.android.sumahoclaw.core.gateway.ConnectionState
 import jp.miyavi.android.sumahoclaw.core.gateway.asObject
@@ -158,7 +160,10 @@ fun AppNavigation(container: AppContainer) {
             jp.miyavi.android.sumahoclaw.core.designsystem.DownloadBanner(
                 container.downloads, approvalHaze, Modifier.align(Alignment.TopCenter),
             )
-            ApprovalPrompt(container.approvals, container.sessions, approvalHaze)
+            ApprovalPrompt(
+                container.approvals, container.sessions, approvalHaze,
+                Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = Dimens.minTouchTarget + Spacing.l),
+            )
             // 承認を先に出す。承認が無いときだけ質問のシートを出す（シートを重ねない）
             val approvals by container.approvals.requests.collectAsStateWithLifecycle()
             if (approvals.isEmpty()) QuestionPrompt(container.questions, container.sessions, approvalHaze)

@@ -113,6 +113,13 @@ class ApprovalsRepositoryTest {
         assertTrue(repo.requests.value.isEmpty())
     }
 
+    /** 名乗らない接続には、Gateway がプラグインと設定変更の承認のイベントを送らない（canDeliverApprovals）。 */
+    @Test fun advertisesThatItCanHandleApprovals() = runBlocking {
+        connect()
+        val caps = gateway.connectParams.last()["caps"] as JsonArray
+        assertTrue(kotlinx.serialization.json.JsonPrimitive("approvals") in caps)
+    }
+
     @Test fun readsPendingOnesAfterReconnect() = runBlocking {
         var rows = JsonArray(emptyList())
         connect { rows }

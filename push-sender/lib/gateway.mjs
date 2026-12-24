@@ -8,6 +8,8 @@ export const PROTOCOL_VERSION = 4;
 export const ROLE = 'operator';
 /** 読むだけと、承認の出来事を受けるだけ（書き込み・管理の権限は持たない）。 */
 export const SCOPES = ['operator.read', 'operator.approvals'];
+/** 名乗らないと、Gateway は承認のイベントを（コマンドの分も）送ってこない。 */
+export const CAPS = ['approvals'];
 const CLIENT = { id: 'cli', mode: 'cli', platform: 'linux', deviceFamily: 'server' };
 const HANDSHAKE_TIMEOUT_MS = 30_000;
 const REQUEST_TIMEOUT_MS = 30_000;
@@ -207,7 +209,7 @@ export class GatewayConnection extends EventEmitter {
         mode: CLIENT.mode,
         instanceId: identity.deviceId.slice(0, 16),
       },
-      caps: [],
+      caps: CAPS,
       role: ROLE,
       scopes: SCOPES,
       auth: { ...(this.#token ? { token: this.#token } : {}), ...(identity.deviceToken ? { deviceToken: identity.deviceToken } : {}) },

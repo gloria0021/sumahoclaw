@@ -754,7 +754,9 @@ class GatewayClient(
         val SCOPES = listOf("operator.admin", "operator.approvals", "operator.read", "operator.write")
         val CAPS = listOf("agent-kind", "usage-refreshing", "health-summary", "hello-health-on-demand", "presence-deltas", "model-selection-policy",
             // 応答の文字は chat の流れだけから描くので、agent の文字の重複を受け取らない（spec 006 R3）
-            "chat-only-assistant-text")
+            "chat-only-assistant-text",
+            // 名乗らないと、Gateway はプラグインと設定変更の承認のイベントを送ってこない（コマンドの承認だけは Android に届く。2026-12-24）
+            "approvals")
         const val DEFAULT_HANDSHAKE_TIMEOUT_MS = 30_000L
         const val DEFAULT_REQUEST_TIMEOUT_MS = 30_000L
         const val DEFAULT_TICK_INTERVAL_MS = 30_000L

@@ -70,6 +70,8 @@ test('connects, signs the challenge, requests and receives events', async () => 
   const hello = new Promise((r) => gateway.once('hello', r));
   gateway.start();
   await hello;
+  // 名乗らないと Gateway は承認のイベントを送ってこない
+  assert.deepEqual(connectParams.caps, ['approvals']);
   assert.equal(identity.deviceToken, 'dt');
   assert.deepEqual(connectParams.scopes, SCOPES);
   assert.equal(connectParams.auth.token, 'gt');

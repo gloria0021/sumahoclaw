@@ -756,7 +756,10 @@ class GatewayClient(
             // 応答の文字は chat の流れだけから描くので、agent の文字の重複を受け取らない（spec 006 R3）
             "chat-only-assistant-text",
             // 名乗らないと、Gateway はプラグインと設定変更の承認のイベントを送ってこない（コマンドの承認だけは Android に届く。2026-12-24）
-            "approvals")
+            "approvals",
+            // ピン留めを利用者ごとのもの（`ui.railShortcuts`）で読み書きし、Web 版とそろえる。名乗らないとセッションに付く
+            // 旧方式の共有のピンになる。古い Gateway は知らない名乗りを無視し、共有のピンのまま動く（マスター指定 2026-12-26）
+            "personal-session-pins")
         const val DEFAULT_HANDSHAKE_TIMEOUT_MS = 30_000L
         const val DEFAULT_REQUEST_TIMEOUT_MS = 30_000L
         const val DEFAULT_TICK_INTERVAL_MS = 30_000L

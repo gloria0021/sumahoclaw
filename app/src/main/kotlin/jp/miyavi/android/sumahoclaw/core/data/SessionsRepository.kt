@@ -32,7 +32,9 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 
 /** エージェントの一覧（US1）。 */
@@ -153,6 +155,10 @@ class SessionsRepository(
                 when (event.name) {
                     "sessions.changed" -> onSessionsChanged(event.payload.asObject())
                     "cron" -> onCron(event.payload.asObject())
+                    // ほかの端末・Web 版でピン留めが変わった（利用者ごとのピンは sessions.changed では届かない）
+                    "users.prefs.changed" -> if (changesPins(event.payload.asObject())) {
+                        scope.launch { _sessions.value.keys.forEach { refresh(it) } }
+                    }
                     "config.changed" -> {
                         _configRevision.update { it + 1 }
                         // 一覧は重いので、取っているあいだもほかの出来事を受け取れるよう別に走らせる（重なれば 1 回にまとまる）
@@ -292,18 +298,24 @@ class SessionsRepository(
     }
 
     private fun onSessionsChanged(payload: JsonObject?) {
-        val row = Parse.session(payload?.obj("session"))
-        if (row == null) {
+        val session = payload?.obj("session")
+        val parsed = Parse.session(session)
+        if (parsed == null) {
             // 行の無い通知は、読み込み済みの一覧を取り直す
             scope.launch { _sessions.value.keys.forEach { refresh(it) } }
             return
         }
-        val agentId = row.agentId ?: payload?.string("agentId") ?: return
+        val agentId = parsed.agentId ?: payload?.string("agentId") ?: return
+        // 利用者ごとのピンは、全員に配るこのイベントの行には載らない。載っていなければ手元の値を保つ（外れて見えるのを防ぐ）
+        val pinKnown = session?.bool("pinned") != null
         // 自動化の会話は一覧に混ぜない（FR-117）。実行中かだけを、エージェントの作業中の印に使う
-        if (row.isAutomation) return markAutomationRun(agentId, "session:${row.key}", row.running)
-        refreshHeadBranches(listOf(row))
+        if (parsed.isAutomation) return markAutomationRun(agentId, "session:${parsed.key}", parsed.running)
+        refreshHeadBranches(listOf(parsed))
         _sessions.update { all ->
             val current = all[agentId] ?: return@update all
+            val row = if (pinKnown) parsed else parsed.copy(
+                pinned = (current.sessions + current.archived + listOfNotNull(current.home)).firstOrNull { it.key == parsed.key }?.pinned == true,
+            )
             if (row.isMain) return@update all + (agentId to current.copy(home = row))
             val active = current.sessions.filterNot { it.key == row.key }
             val archived = current.archived.filterNot { it.key == row.key }
@@ -316,6 +328,9 @@ class SessionsRepository(
         }
     }
 
+
+    private fun changesPins(payload: JsonObject?): Boolean =
+        payload?.array("keys").orEmpty().any { (it as? JsonPrimitive)?.contentOrNull == PINS_PREFERENCE_KEY }
 
     private fun markAutomationRun(agentId: String, id: String, running: Boolean) {
         automationRuns.update { all ->
@@ -464,7 +479,7 @@ class SessionsRepository(
 
     suspend fun markRead(session: SessionSummary) = patch(session) { put("unread", false) }
 
-    /** ピン留めする・外す。先に手元の一覧で変え、失敗したら取り直す。 */
+    /** ピン留めする・外す（利用者ごとのピン。ほかの項目と一緒に送ると断られる）。先に手元の一覧で変え、失敗したら取り直す。 */
     suspend fun setPinned(session: SessionSummary, pinned: Boolean) {
         val agentId = session.agentId
         if (agentId != null) _sessions.update { all ->
@@ -695,6 +710,8 @@ class SessionsRepository(
 
     private companion object {
         const val MAX_FOLDER_CANDIDATES = 5
+        /** 利用者ごとのピン（Web 版の並びと同じもの）が入っている設定の名前。 */
+        const val PINS_PREFERENCE_KEY = "ui.railShortcuts"
         /** ワークツリーの名前が使用中だったときに番号を進めて作り直す回数。 */
         const val WORKTREE_NAME_RETRIES = 5
         /** Gateway の「名前は使用中」のエラーの文言（details に種類が無いため文言で見分ける）。 */

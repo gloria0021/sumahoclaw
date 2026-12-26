@@ -31,7 +31,8 @@
 | US1 エージェント | `agents.list` | read | タブの一覧 |
 | US1 セッション一覧 | `sessions.subscribe` | read | 初回の一覧＋`sessions.changed` の購読（`sortBy: "activity"`） |
 | | `sessions.list` | read | 再取得・ページ送り |
-| | `sessions.patch` | dynamic | 改名（`label`）・アーカイブ（`archived` ＋ `expectedSessionId`）・ピン留め（`pinned`）・既読 |
+| | `sessions.patch` | dynamic | 改名（`label`）・アーカイブ（`archived` ＋ `expectedSessionId`）・ピン留め（`pinned`。ほかの項目と混ぜない）・既読 |
+| | `users.prefs.changed`（イベント） | read | 接続で `personal-session-pins` を名乗り、ピン留めは利用者ごとのもの（`ui.railShortcuts`）を Web 版と共有する。`keys` にこの名前があれば一覧を取り直す。`sessions.changed` の行には `pinned` が載らないので、手元の値を保つ。古い Gateway では共有のピン（`pinnedAt`）のまま動く（2026-12-26） |
 | | `sessions.delete` | dynamic | 削除（確認付き） |
 | US1 セッションのメニュー | `sessions.diff` | read | 変更量（`scope: "all"`、`poll: true`。メニューの合計は `summaryOnly: true`、集計中（`computing: true`。2 秒で終わらないと 0 件で返る）は 1 秒おきに 10 回まで取り直し、尽きたら「取れない」として扱う。0 件の差分として使わない） |
 | | `terminal.open` / `terminal.input` / `terminal.data` / `terminal.close` | admin | 履歴（使い捨てのシェルで `git log` / `git show`）と、並行開発を終える前のマージの確認（`merged`）。詳しくは `contracts/git-history-shell.md`。`sessions.diff` の `scope: "commit"` は既定のブランチより先のコミットしか受け付けないので使わない |
